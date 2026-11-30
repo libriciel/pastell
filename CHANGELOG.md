@@ -74,7 +74,7 @@
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N) #2647
 - Renforcement des contrôles au retour d'une télétransmission par lot
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2647
-- Faille de traversée de chemin
+- Failles de traversée de chemin
   (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2649
 
 ## [4.1.25] - 2026-11-02
