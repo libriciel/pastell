@@ -231,7 +231,7 @@ services:
       - ${LOCAL_CACERTS_PATH:-local_cacerts}:/usr/local/share/ca-certificates:rw,noexec,nosuid,nodev
 
   libriciel-feedback:
-    image: 'registry.libriciel.fr/public/libriciel/deploiement/libriciel-feedback:2.1.0@sha256:ce61a78f5987ea19f50c79469bf7f1aea3215eb6254509988ca50b29bfaf248b'
+    image: 'registry.libriciel.fr/public/libriciel/deploiement/libriciel-feedback:2.1.1@sha256:9068a0dd666d21ba9c363e2d64df20a40fb504ee76f5760949be317e450a5d5b'
     restart: unless-stopped
     read_only: true
     cap_drop:
