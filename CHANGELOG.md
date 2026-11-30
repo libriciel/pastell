@@ -12,6 +12,8 @@
 
 ### Dépréciations
 
+- Paramètre `file_name` contenant un chemin dans les API d'envoi de fichier des dossiers et des connecteurs : seul
+  le nom de base est conservé ; un tel paramètre sera refusé en 6.0 #2650
 - Classe `DocumentEmail` dépréciée au profit de `DocumentEmailSQL` et des services `DocumentEmailService` et
   `DocumentEmailReadService` #2610
 - Classe `DocumentActionEntite` dépréciée au profit de `DocumentActionEntiteSQL` et des services `DocumentEntiteService`
