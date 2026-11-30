@@ -205,6 +205,58 @@ abstract class AbstractSedaGeneratorConnectorTestCase extends PastellTestCase
 
     /**
      * @throws NotFoundException
+     * @throws DonneesFormulaireException
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    public function testFileNameWithPathKeepsOnlyBaseName(): void
+    {
+        $sentFiles = [];
+        $this->setCurl(function (array $json_data) use (&$sentFiles) {
+            \array_walk_recursive($json_data, function ($value, $key) use (&$sentFiles) {
+                if (\in_array($key, ['Filename', 'Uri'], true)) {
+                    $sentFiles[] = $value;
+                }
+            });
+            return true;
+        });
+
+        $id_ce = $this->createSedaGeneriqueConnector();
+        $connecteurConfig = $this->getConnecteurFactory()->getConnecteurConfig($id_ce);
+        $connecteurConfig->addFileFromCopy(
+            'files',
+            'file.xml',
+            __DIR__ . '/fixtures/seda-test-cases/nominal/files.xml',
+        );
+        $connecteurConfig->addFileFromCopy(
+            'data',
+            'data.json',
+            __DIR__ . '/fixtures/seda-test-cases/nominal/data.json',
+        );
+
+        /** @var AbstractSedaGeneratorConnector $sedaGeneriqueConnector */
+        $sedaGeneriqueConnector = $this->getConnecteurFactory()->getConnecteurById($id_ce);
+        $id_d = $this->createDossier();
+        $docDonneesFormulaire = $this->getDonneesFormulaireFactory()->get($id_d);
+        $docDonneesFormulaire->addFileFromData('arrete', '../../data/config/zz.php', '<?php // content');
+        $sedaGeneriqueConnector->setDocDonneesFormulaire($docDonneesFormulaire);
+
+        $fluxData = new FluxDataTestSedaGenerique();
+        $sedaGeneriqueConnector->getBordereau($fluxData);
+
+        self::assertContains('zz.php', $sentFiles);
+        foreach ($sentFiles as $name) {
+            self::assertStringNotContainsString('..', $name);
+        }
+        $archiveNames = \array_column($fluxData->getFileList(), 'filename');
+        self::assertNotEmpty($archiveNames);
+        foreach ($archiveNames as $name) {
+            self::assertStringNotContainsString('..', $name);
+        }
+    }
+
+    /**
+     * @throws NotFoundException
      * @throws SimpleXMLWrapperException
      * @throws DonneesFormulaireException
      * @throws JsonException

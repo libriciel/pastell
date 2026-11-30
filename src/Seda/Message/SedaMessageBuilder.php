@@ -259,6 +259,7 @@ class SedaMessageBuilder
                 continue;
             }
             foreach ($this->getDonneesFormulaire()->get($field) as $filenum => $filename) {
+                $filename = \basename((string)$filename);
                 $file = new File(($this->idGeneratorFunction)());
                 $file->filename = $filename;
                 $file->messageDigest = $this->getDonneesFormulaire()->getFileDigest($field, $filenum, $this->algorithm);
