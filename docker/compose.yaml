@@ -130,7 +130,7 @@ services:
       - "${HTTPS_PORT:-443}:443"
 
   db:
-    image: 'hubdocker.libriciel.fr/mariadb:11.4.13-noble@sha256:a8992b5e5404d11e03c54a31d0c1bdea3fd116d283aa6d1a627551f29045309b'
+    image: 'hubdocker.libriciel.fr/mariadb:11.4.14-noble@sha256:3142de550b6cd60c30636e2b260eb2f923fe10a5675e88dc86a8ea09eacda8c5'
     restart: unless-stopped
     command:
       - "--character-set-server=utf8mb4"
@@ -204,7 +204,7 @@ services:
       - no-new-privileges:true
 
   pes-viewer:
-    image: 'registry.libriciel.fr/public/signature/pes-viewer:4.1.3@sha256:9c1c49b8c53339d96df374a0b167e01f4752daf0c8cb0f9ded3e5f959d4bec89'
+    image: 'registry.libriciel.fr/public/signature/pes-viewer:4.1.5@sha256:c33dee22b30bd77a73ccc90430c5ae713c8f473e6c13a1640fab5f432eb6fd81'
     restart: unless-stopped
     cap_drop:
       - ALL
@@ -231,7 +231,7 @@ services:
       - ${LOCAL_CACERTS_PATH:-local_cacerts}:/usr/local/share/ca-certificates:rw,noexec,nosuid,nodev
 
   libriciel-feedback:
-    image: 'registry.libriciel.fr/public/libriciel/deploiement/libriciel-feedback:2.1.0@sha256:ce61a78f5987ea19f50c79469bf7f1aea3215eb6254509988ca50b29bfaf248b'
+    image: 'registry.libriciel.fr/public/libriciel/deploiement/libriciel-feedback:2.1.1@sha256:9068a0dd666d21ba9c363e2d64df20a40fb504ee76f5760949be317e450a5d5b'
     restart: unless-stopped
     read_only: true
     cap_drop:
