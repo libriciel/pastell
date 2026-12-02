@@ -84,6 +84,9 @@ class DocumentEmailService
     {
         $recipient_list = $this->documentEmailSQL->getAllByDocument($id_d);
         foreach ($recipient_list as $i => $recipient_info) {
+            if ($recipient_info['last_error'] !== null) {
+                $recipient_list[$i]['last_error'] = $this->getLastErrorWithoutKey($recipient_info);
+            }
             unset($recipient_list[$i]['key']);
         }
         return $recipient_list;
