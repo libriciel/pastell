@@ -499,6 +499,12 @@ class DocumentAPIController extends BaseAPIController
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
 
+        $not_possible_reason = $this->documentActionService
+            ->getActionNotPossibleReason($id_e, $this->getUserId(), $id_d, Action::MODIFICATION);
+        if ($not_possible_reason !== null) {
+            throw new ForbiddenException("L'action « modification »  n'est pas permise : $not_possible_reason");
+        }
+
         $this->actionExecutorFactory->goChoice(
             $id_e,
             $this->getUserId(),
