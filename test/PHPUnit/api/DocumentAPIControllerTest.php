@@ -158,6 +158,20 @@ class DocumentAPIControllerTest extends PastellTestCase
         );
     }
 
+    public function testPatchExternalDataNotModifiable(): void
+    {
+        $id_d = $this->createDocument('actes-generique')['id_d'];
+        $this->getObjectInstancier()->getInstance(ActionChange::class)
+            ->addAction($id_d, self::ID_E_COL, 0, 'send-tdt', 'test');
+
+        $this->expectException(ForbiddenException::class);
+        $this->expectExceptionMessage("L'action « modification »  n'est pas permise : ");
+        $this->getInternalAPI()->patch(
+            "entite/1/document/$id_d/externalData/type_piece",
+            ['type_pj' => '[]']
+        );
+    }
+
     public function testEditAction()
     {
         $id_d = $this->createTestDocument();

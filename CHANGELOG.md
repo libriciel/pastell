@@ -132,8 +132,6 @@
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2647
 - Failles de traversée de chemin
   (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2649
-- Faille de traversée de chemin
-  (CVSS 8.5 - criticité HAUTE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:H) #2650
 
 ## [4.1.25] - 2026-11-02
 
