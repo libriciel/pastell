@@ -39,14 +39,23 @@ final class DocumentActionService
     /**
      * @throws UnrecoverableException
      */
-    public function execute(int $id_e, int $id_u, string $id_d, string $action, array $recipient_id_e_list = []): string
-    {
+    public function execute(
+        int $id_e,
+        int $id_u,
+        string $id_d,
+        string $action,
+        array $recipient_id_e_list = [],
+        bool $from_api = false,
+        array $action_params = [],
+    ): string {
         $result = $this->actionExecutorFactory->executeOnDocument(
             $id_e,
             $id_u,
             $id_d,
             $action,
-            $recipient_id_e_list
+            $recipient_id_e_list,
+            $from_api,
+            $action_params
         );
         $message = (string) $this->actionExecutorFactory->getLastMessage();
         if ($action === FatalError::ACTION_ID) {
@@ -56,6 +65,29 @@ final class DocumentActionService
             throw new UnrecoverableException($message);
         }
         return $message;
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function getActionNotPossibleReason(int $id_e, int $id_u, string $id_d, string $action): ?string
+    {
+        if ($this->actionPossible->isActionPossible($id_e, $id_u, $id_d, $action)) {
+            return null;
+        }
+        return (string) $this->actionPossible->getLastBadRule();
+    }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    public function getChoiceActionName(string $type, string $field_name): string
+    {
+        $field = $this->documentTypeFactory->getFluxDocumentType($type)->getFormulaire()->getField($field_name);
+        if (!$field) {
+            throw new UnrecoverableException("Type $field_name introuvable");
+        }
+        return (string) $field->getProperties('choice-action');
     }
 
     /**
@@ -178,10 +210,8 @@ final class DocumentActionService
 
     public function getAllPossibleBatchActions(array $document_list): array
     {
-        $action_list = [];
-        foreach ($document_list as $document_info) {
-            $action_list = array_merge($action_list, $document_info['action_possible']);
-        }
+        $action_possible_list = array_column($document_list, 'action_possible');
+        $action_list = array_merge(...$action_possible_list);
         return array_unique($action_list);
     }
 

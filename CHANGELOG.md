@@ -58,6 +58,8 @@
   l'utilisateur au lieu des seuls droits du rôle #2635
 - Télétransmission par lot : seul le premier dossier passait dans l'état « Tentative de télétransmission sur le TDT »
   #2647
+- API : le passage d'un dossier en erreur fatale (`fatal-error`) supprime désormais ses travaux programmés, comme
+  depuis l'interface web #2648
 
 ### Dépréciations
 
@@ -116,6 +118,9 @@
   `fixModuleChamps()` et `bulkModification()` dépréciées car inutilisées #2647
 - Méthode `chunkUploadAction()` de `DocumentControler` dépréciée au profit de
   `DonneesFormulaireControler::chunkUploadAction()` #2647
+- Méthodes `getAll()`, `externalDataAction()`, `patchExternalData()`, `getFichier()`, `postFile()`,
+  `receiveFileAction()`, `actionAction()` et `postChunk()` de `DocumentAPIController` dépréciées au profit de `get()`,
+  `post()` et `patch()` #2648
 
 ### Sécurité
 
