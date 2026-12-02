@@ -102,4 +102,15 @@ final class DocumentEntiteServiceTest extends PastellTestCase
         static::assertCount(1, $action_list);
         static::assertSame('creation', $action_list[0]['action']);
     }
+
+    public function testGetLastActionInfo(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+
+        self::assertSame(
+            'creation',
+            $this->documentEntiteService->getLastActionInfo(self::ID_E_COL, $id_d)['action']
+        );
+        self::assertNull($this->documentEntiteService->getLastActionInfo(self::ID_E_COL, 'unknown'));
+    }
 }

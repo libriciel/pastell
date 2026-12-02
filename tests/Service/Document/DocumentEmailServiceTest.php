@@ -156,4 +156,16 @@ class DocumentEmailServiceTest extends PastellTestCase
         self::assertCount(1, $response_list);
         self::assertSame($id_d_reponse, current($response_list)['id_d_reponse']);
     }
+
+    public function testGetRecipientsWithoutKey(): void
+    {
+        $id_d = $this->createDocument('mailsec-bidir')['id_d'];
+        $documentEmailService = $this->getObjectInstancier()->getInstance(DocumentEmailService::class);
+        $documentEmailService->addRecipient($id_d, 'johndoe@example.invalid', DocumentEmailRecipientType::TO);
+
+        $recipient_list = $documentEmailService->getRecipientsWithoutKey($id_d);
+
+        self::assertSame('johndoe@example.invalid', $recipient_list[0]['email']);
+        self::assertArrayNotHasKey('key', $recipient_list[0]);
+    }
 }

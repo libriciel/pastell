@@ -93,4 +93,9 @@ class DocumentDeletionServiceTest extends PastellTestCase
         self::assertEmpty($documentEmailResponse->getInfo($id_de));
         self::assertEmpty($this->getObjectInstancier()->getInstance(DocumentSQL::class)->getInfo($id_d_reponse));
     }
+
+    public function testGetDeletionActionName(): void
+    {
+        self::assertSame('supression', $this->getDocumentDeletionService()->getDeletionActionName('test'));
+    }
 }

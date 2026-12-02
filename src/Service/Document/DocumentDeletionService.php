@@ -4,6 +4,7 @@ namespace Pastell\Service\Document;
 
 use DocumentEmailReponseSQL;
 use DocumentSQL;
+use DocumentTypeFactory;
 use DonneesFormulaireFactory;
 use JobManager;
 use NotificationDigestSQL;
@@ -13,6 +14,8 @@ use Pastell\Service\Journal\JournalEntryService;
 
 class DocumentDeletionService
 {
+    private const DELETION_ACTION_LIST = ['supression', 'suppression'];
+
     public function __construct(
         private readonly DocumentSQL $documentSQL,
         private readonly DonneesFormulaireFactory $donneesFormulaireFactory,
@@ -21,7 +24,19 @@ class DocumentDeletionService
         private readonly JournalEntryService $journalEntryService,
         private readonly DocumentEmailReponseSQL $documentEmailReponseSQL,
         private readonly NotificationDigestSQL $notificationDigestSQL,
+        private readonly DocumentTypeFactory $documentTypeFactory,
     ) {
+    }
+
+    public function getDeletionActionName(string $type): ?string
+    {
+        $action_list = $this->documentTypeFactory->getFluxDocumentType($type)->getAction()->getAll();
+        foreach (self::DELETION_ACTION_LIST as $action) {
+            if (\in_array($action, $action_list, true)) {
+                return $action;
+            }
+        }
+        return null;
     }
 
     /**
