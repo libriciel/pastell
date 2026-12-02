@@ -287,4 +287,49 @@ final class DocumentActionServiceTest extends PastellTestCase
         $this->expectExceptionMessage('Vous devez sélectionner au moins un document');
         $this->documentActionService->executeBatch(self::ID_E_COL, self::ID_U_ADMIN, 'test', [], 'ok');
     }
+
+    /**
+     * @throws Exception
+     */
+    public function testActionNotPossibleReason(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+
+        self::assertNull($this->documentActionService->getActionNotPossibleReason(
+            self::ID_E_COL,
+            self::ID_U_ADMIN,
+            $id_d,
+            'ok'
+        ));
+        self::assertSame(
+            "role_id_e n'est pas vérifiée",
+            $this->documentActionService->getActionNotPossibleReason(
+                self::ID_E_COL,
+                self::ID_U_ADMIN,
+                $id_d,
+                'not-possible'
+            )
+        );
+    }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    public function testGetChoiceActionName(): void
+    {
+        self::assertSame(
+            'test-external-data',
+            $this->documentActionService->getChoiceActionName('test', 'test_external_data')
+        );
+    }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    public function testChoiceActionUnknownField(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage('Type foo introuvable');
+        $this->documentActionService->getChoiceActionName('test', 'foo');
+    }
 }

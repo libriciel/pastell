@@ -66,4 +66,49 @@ final class DocumentFileServiceTest extends PastellTestCase
         $this->expectExceptionMessage("Ce fichier n'existe pas");
         $this->documentFileService->getFileToDownload(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'fichier_simple', 0);
     }
+
+    /**
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    public function testGetFileKeepsLongName(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+        $file_name = str_repeat('a', 90) . '.txt';
+        $this->getDonneesFormulaireFactory()->get($id_d)->addFileFromData('fichier_simple', $file_name, 'bar');
+
+        $documentFile = $this->documentFileService
+            ->getFile(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'fichier_simple', 0);
+
+        self::assertSame($file_name, $documentFile->name);
+    }
+
+    /**
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     */
+    public function testGetFileUnknownFile(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("Ce fichier n'existe pas");
+        $this->documentFileService->getFile(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'fichier_simple', 0);
+    }
+
+    /**
+     * @throws NotFoundException
+     * @throws Exception
+     */
+    public function testAddFileFromContent(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+
+        $this->documentFileService
+            ->addFileFromContent(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'fichier', 0, 'foo.txt', 'bar');
+
+        self::assertSame('foo.txt', $this->documentFileService->getFileName($id_d, 'fichier', 0));
+        self::assertSame('bar', $this->documentFileService->getFileContent($id_d, 'fichier', 0));
+    }
 }

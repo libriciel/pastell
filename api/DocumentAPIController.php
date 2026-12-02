@@ -1,62 +1,48 @@
 <?php
 
+use Flow\FileOpenException;
 use Pastell\File\Chunk\ChunkRequest;
-use Pastell\File\Chunk\ChunkUploader;
+use Pastell\Service\Document\DocumentActionService;
 use Pastell\Service\Document\DocumentDeletionService;
+use Pastell\Service\Document\DocumentDetailService;
+use Pastell\Service\Document\DocumentEmailService;
+use Pastell\Service\Document\DocumentFileService;
+use Pastell\Service\Document\DocumentInfoService;
 use Pastell\Service\Document\DocumentRoleService;
 use Pastell\Service\Document\DocumentSearchCriteria;
 use Pastell\Service\Document\DocumentSearchService;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
-use Pastell\Service\Document\DocumentEmailService;
-use Pastell\Service\Journal\JournalEntryService;
+use Pastell\Service\Entite\EntityInfoService;
 
 class DocumentAPIController extends BaseAPIController
 {
     public function __construct(
-        private DocumentActionEntiteSQL $documentActionEntiteSQL,
-        private DocumentSearchService $documentSearchService,
-        private DocumentSQL $document,
-        private DonneesFormulaireFactory $donneesFormulaireFactory,
-        private ActionPossible $actionPossible,
-        private DocumentRoleService $documentRoleService,
-        private DocumentTypeFactory $documentTypeFactory,
-        private ActionExecutorFactory $actionExecutorFactory,
-        private JournalEntryService $journalEntryService,
-        private UtilisateurSQL $utilisateur,
-        private EntiteSQL $entiteSQL,
-        private DocumentCount $documentCount,
-        private DocumentCreationService $documentCreationService,
-        private DocumentModificationService $documentModificationService,
-        private DocumentDeletionService $documentDeletionService,
-        private readonly DocumentEmailSQL $documentEmailSQL,
-        private DocumentEmailReponseSQL $documentEmailReponseSQL,
-        private DocumentEmailService $documentEmailService,
-        private readonly ChunkUploader $chunkUploader,
+        private readonly DocumentSearchService $documentSearchService,
+        private readonly DocumentInfoService $documentInfoService,
+        private readonly DocumentDetailService $documentDetailService,
+        private readonly DocumentRoleService $documentRoleService,
+        private readonly DocumentActionService $documentActionService,
+        private readonly DocumentFileService $documentFileService,
+        private readonly DocumentEmailService $documentEmailService,
+        private readonly DocumentCreationService $documentCreationService,
+        private readonly DocumentModificationService $documentModificationService,
+        private readonly DocumentDeletionService $documentDeletionService,
+        private readonly DocumentCount $documentCount,
+        private readonly ActionExecutorFactory $actionExecutorFactory,
+        private readonly EntityInfoService $entityInfoService,
     ) {
     }
 
     /**
-     * @throws NotFoundException
-     * @throws ForbiddenException
-     */
-    private function checkedEntite()
-    {
-        $id_e = $this->getFromQueryArgs(0) ?: 0;
-        if ($id_e && !$this->entiteSQL->getInfo($id_e)) {
-            throw new NotFoundException("L'entité $id_e n'existe pas");
-        }
-        $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
-        return $id_e;
-    }
-
-    /**
      * @throws ForbiddenException
      * @throws NotFoundException
+     * @throws UnrecoverableException
+     * @throws Exception
      */
     public function get()
     {
-        if ($this->getFromQueryArgs(0) == 'count') {
+        if ($this->getFromQueryArgs(0) === 'count') {
             return $this->count();
         }
 
@@ -68,24 +54,264 @@ class DocumentAPIController extends BaseAPIController
 
         $all_id_d = $this->getFromRequest('id_d', 0);
         if ($all_id_d) {
-            return $this->getAll($id_e, $all_id_d);
+            return $this->getDetailList($id_e, $all_id_d);
         }
 
+        return $this->getDocumentList($id_e);
+    }
+
+    /**
+     * @deprecated 4.1.26 Use get() instead
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws Exception
+     */
+    public function getAll($id_e, $all_id_d)
+    {
+        return $this->getDetailList((int) $id_e, $all_id_d);
+    }
+
+    /**
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     * @throws BadRequestException
+     * @throws FileOpenException
+     * @throws JsonException
+     * @throws Exception
+     */
+    public function post()
+    {
+        $id_e = $this->checkedEntite();
+        $id_d = $this->getFromQueryArgs(2);
+        $type = (string) $this->getFromRequest('type', '');
+
+        if ($id_d) {
+            $this->getDocumentInfo($id_e, $id_d);
+            return match ($this->getFromQueryArgs(3)) {
+                'chunk' => $this->uploadChunk($id_e, $id_d),
+                'action' => $this->executeAction($id_e, $id_d),
+                default => $this->uploadFile($id_e, $id_d),
+            };
+        }
+
+        $id_d = $this->documentCreationService->createDocument($id_e, $this->getUserId(), $type);
+
+        $document_detail = $this->internalDetail($id_e, $id_d);
+        // Compatibility
+        $document_detail['id_d'] = $id_d;
+        return $document_detail;
+    }
+
+    /**
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    public function patch()
+    {
+        $id_e = $this->checkedEntite();
+        $id_d = (string) $this->getFromQueryArgs(2);
+
+        if ($this->getFromQueryArgs(3) === 'externalData') {
+            return $this->updateExternalData($id_e, $id_d);
+        }
+
+        $this->documentModificationService->modifyDocument(
+            $id_e,
+            $this->getUserId(),
+            $id_d,
+            new Recuperateur($this->getRequest()),
+            $this->getFileUploader(),
+            true
+        );
+        return $this->getModificationResult($id_e, $id_d);
+    }
+
+    /**
+     * @deprecated 4.1.26 Use get() instead
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     */
+    public function externalDataAction($id_e, $id_d)
+    {
+        return $this->getExternalData((int) $id_e, (string) $id_d);
+    }
+
+    /**
+     * @deprecated 4.1.26 Use patch() instead
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    public function patchExternalData($id_e, $id_d)
+    {
+        return $this->updateExternalData((int) $id_e, (string) $id_d);
+    }
+
+    /**
+     * @deprecated 4.1.26 Use get() instead
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     */
+    public function getFichier($id_e, $id_d)
+    {
+        return $this->getFile((int) $id_e, (string) $id_d);
+    }
+
+    /**
+     * @deprecated 4.1.26 Use post() instead
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     * @throws BadRequestException
+     * @throws JsonException
+     * @throws Exception
+     */
+    public function postFile($id_e, $id_d)
+    {
+        if ($this->getFromQueryArgs(3) === 'action') {
+            return $this->executeAction((int) $id_e, (string) $id_d);
+        }
+        return $this->uploadFile((int) $id_e, (string) $id_d);
+    }
+
+    /**
+     * @deprecated 4.1.26 Use get() instead
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     */
+    public function receiveFileAction($id_e, $id_d, $field_name, $file_number)
+    {
+        return $this->getFileNameAndContent((int) $id_e, (string) $id_d, (string) $field_name, (int) $file_number);
+    }
+
+    /**
+     * @deprecated 4.1.26 Use post() instead
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    public function actionAction($id_e, $id_d)
+    {
+        return $this->executeAction((int) $id_e, (string) $id_d);
+    }
+
+    /**
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws Exception
+     */
+    public function delete(): array
+    {
+        $id_e = $this->checkedEntite();
+        $id_d = (string) $this->getFromQueryArgs(2);
+
+        $type = $this->getDocumentInfo($id_e, $id_d)['type'];
+        $this->checkDroitFor($id_e, $type, DroitType::EDITION);
+
+        if ($this->getFromQueryArgs(3) === 'file') {
+            return $this->deleteFile($id_e, $id_d);
+        }
+
+        $deletion_action = $this->documentDeletionService->getDeletionActionName($type);
+        $not_possible_reason = $deletion_action === null
+            ? ''
+            : $this->documentActionService->getActionNotPossibleReason($id_e, $this->getUserId(), $id_d, $deletion_action);
+        if ($not_possible_reason !== null) {
+            throw new ForbiddenException("La suppression de ce dossier n'est pas permise : $not_possible_reason");
+        }
+
+        $this->documentDeletionService->delete($id_d);
+        header_wrapper('HTTP/1.1 204 No Content');
+        return [];
+    }
+
+    /**
+     * @deprecated 4.1.26 Use post() instead
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws BadRequestException
+     * @throws FileOpenException
+     * @throws JsonException
+     * @throws Exception
+     */
+    public function postChunk(string $id_e, string $id_d): array
+    {
+        return $this->uploadChunk((int) $id_e, $id_d);
+    }
+
+    private function getUserId(): int
+    {
+        return (int) $this->getUtilisateurId();
+    }
+
+    /**
+     * @throws NotFoundException
+     * @throws ForbiddenException
+     */
+    private function checkedEntite(): int
+    {
+        $id_e = $this->getFromQueryArgs(0) ?: 0;
+        if ($id_e && $this->entityInfoService->getInfo((int) $id_e) === null) {
+            throw new NotFoundException("L'entité $id_e n'existe pas");
+        }
+        $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
+        return (int) $id_e;
+    }
+
+    /**
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     */
+    private function getDocumentInfo(int $id_e, string $id_d): array
+    {
+        $document_info = $this->documentInfoService->getInfo($id_d);
+        if ($document_info === null || !$this->documentRoleService->getRole($id_e, $id_d)) {
+            throw new NotFoundException("Le document $id_d n'appartient pas à l'entité $id_e");
+        }
+        return $document_info;
+    }
+
+    private function resolveTypeDossier(string $id_d, string $type): string
+    {
+        // A document_email_reponse is checked against the rights on its document_email (#2488)
+        return $this->documentEmailService->getDocumentEmailFromIdReponse($id_d)['type'] ?? $type;
+    }
+
+    /**
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws Exception
+     */
+    private function getDocumentList(int $id_e): array
+    {
         $type = $this->getFromRequest('type');
-        $offset = intval($this->getFromRequest('offset', 0));
-        $limit = intval($this->getFromRequest('limit', 100));
+        $offset = (int) $this->getFromRequest('offset', 0);
+        $limit = (int) $this->getFromRequest('limit', 100);
         $search = $this->getFromRequest('search');
-        $lastEtat = $this->getFromRequest('lastetat');
+        $last_state = $this->getFromRequest('lastetat');
         $last_state_begin = $this->getFromRequest('last_state_begin');
         $last_state_end = $this->getFromRequest('last_state_end');
-        $tri = $this->getFromRequest('tri', 'date_dernier_etat');
-        $etatTransit = $this->getFromRequest('etatTransit');
+        $transit_state = $this->getFromRequest('etatTransit');
         $state_begin = $this->getFromRequest('state_begin');
         $state_end = $this->getFromRequest('state_end');
-        $notEtatTransit = $this->getFromRequest('notEtatTransit');
-        $sens_tri = $this->getFromRequest('sens_tri', 'DESC');
+        $not_transit_state = $this->getFromRequest('notEtatTransit');
+        $sort = (string) $this->getFromRequest('tri', 'date_dernier_etat');
+        $sort_direction = (string) $this->getFromRequest('sens_tri', 'DESC');
+        $date_in_fr = (bool) $this->getFromRequest('date_in_fr', false);
 
-        $date_in_fr = $this->getFromRequest('date_in_fr', false);
+        if (!$id_e) {
+            throw new Exception('id_e est obligatoire');
+        }
+        if ($type) {
+            $this->checkDroitFor($id_e, $type, DroitType::LECTURE);
+        }
 
         if ($date_in_fr) {
             $last_state_begin = getDateIso($last_state_begin);
@@ -94,61 +320,50 @@ class DocumentAPIController extends BaseAPIController
             $state_end = getDateIso($state_end);
         }
 
-        if (!$id_e) {
-            throw new Exception('id_e est obligatoire');
-        }
-        $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
-
-        $allDroitEntite = $this->getDroitService()->getAllDocumentLecture($this->getUtilisateurId(), $id_e);
-
-        $indexedFieldValue = [];
+        $index_value_list = [];
         if ($type) {
-            $this->checkDroitFor($id_e, $type, DroitType::LECTURE);
-            $documentType = $this->documentTypeFactory->getFluxDocumentType($type);
-            $indexedFieldsList = $documentType->getFormulaire()->getIndexedFields();
-
-            foreach ($indexedFieldsList as $indexField => $indexLibelle) {
-                $indexedFieldValue[$indexField] = $this->getFromRequest($indexField);
-                if ($documentType->getFormulaire()->getField($indexField)->getType() == 'date' && $date_in_fr) {
-                    $indexedFieldValue[$indexField] = date_fr_to_iso($this->getFromRequest($indexField));
-                }
-            }
+            $index_value_list = $this->documentSearchService->getIndexValuesFromRequest(
+                $type,
+                $this->getRequest(),
+                $date_in_fr
+            );
         }
 
-        $documents = $this->documentSearchService->search(
+        $document_list = $this->documentSearchService->search(
             new DocumentSearchCriteria(
-                allowed_types: $allDroitEntite,
-                id_e: (int) $id_e,
+                allowed_types: $this->getDroitService()->getAllDocumentLecture($this->getUserId(), $id_e),
+                id_e: $id_e,
                 type: $type,
                 search: $search,
-                last_actions: $lastEtat ? explode(',', $lastEtat) : [],
+                last_actions: $last_state ? explode(',', $last_state) : [],
                 last_action_begin: $last_state_begin,
                 last_action_end: $last_state_end,
-                transit_action: $etatTransit,
+                transit_action: $transit_state,
                 transit_begin: $state_begin,
                 transit_end: $state_end,
-                not_transit_action: $notEtatTransit,
-                index_values: $indexedFieldValue,
+                not_transit_action: $not_transit_state,
+                index_values: $index_value_list,
             ),
             $offset,
             $limit,
-            (string) $tri,
-            (string) $sens_tri
+            $sort,
+            $sort_direction
         );
 
-        foreach ($documents as &$document) {
-            $document['id_e'] = (string)$document['id_e'];
-            $document['centre_de_gestion'] = (string)$document['centre_de_gestion'];
-            $document['is_active'] = (bool)$document['is_active'];
+        foreach ($document_list as $i => $document_info) {
+            $document_list[$i]['id_e'] = (string) $document_info['id_e'];
+            $document_list[$i]['centre_de_gestion'] = (string) $document_info['centre_de_gestion'];
+            $document_list[$i]['is_active'] = (bool) $document_info['is_active'];
         }
-        return $documents;
+        return $document_list;
     }
 
     /**
-     * @throws NotFoundException
      * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws Exception
      */
-    private function countByEntityFormat()
+    private function countByEntityFormat(): array
     {
         $id_e = $this->getFromRequest('id_e');
         $type = $this->getFromRequest('type');
@@ -160,491 +375,253 @@ class DocumentAPIController extends BaseAPIController
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
         $this->checkDroitFor($id_e, $type, DroitType::LECTURE);
 
-        $req = $this->getRequest();
-        unset($req['id_e']);
-        unset($req['type']);
-        unset($req['api_function']);
-        unset($req['output']);
+        $filter_list = $this->getRequest();
+        unset($filter_list['id_e'], $filter_list['type'], $filter_list['api_function'], $filter_list['output']);
 
-        return $this->documentCount->getCountByEntityFormat($id_e, $type, $req);
+        return $this->documentCount->getCountByEntityFormat($id_e, $type, $filter_list);
     }
 
-    private function count()
+    /**
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws Exception
+     */
+    private function count(): array
     {
-        $output = $this->getFromRequest('output', 'detail');
-        if ($output === 'simple') {
+        if ($this->getFromRequest('output', 'detail') === 'simple') {
             return $this->countByEntityFormat();
         }
 
         $id_e = $this->getFromRequest('id_e');
         $type = $this->getFromRequest('type');
-        return $this->documentCount->getAll($this->getUtilisateurId(), $id_e, $type);
-    }
-
-    private function detail($id_e, $id_d)
-    {
-        if ('externalData' == $this->getFromQueryArgs(3)) {
-            return $this->externalDataAction($id_e, $id_d);
-        }
-        if ('file' == $this->getFromQueryArgs(3)) {
-            return $this->getFichier($id_e, $id_d);
-        }
-
-        return $this->internalDetail($id_e, $id_d);
+        return $this->documentCount->getAll($this->getUserId(), $id_e, $type);
     }
 
     /**
-     * @param $id_e
-     * @param $id_d
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    private function detail(int $id_e, string $id_d): mixed
+    {
+        return match ($this->getFromQueryArgs(3)) {
+            'externalData' => $this->getExternalData($id_e, $id_d),
+            'file' => $this->getFile($id_e, $id_d),
+            default => $this->internalDetail($id_e, $id_d),
+        };
+    }
+
+    /**
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws Exception
      */
-    private function internalDetail($id_e, $id_d): array
+    private function internalDetail(int $id_e, string $id_d): array
     {
-        $info = $this->getDocumentInfo($id_e, $id_d);
-        $this->checkDroitFor($id_e, $this->resolveTypeDossier($id_d, $info['type']), DroitType::LECTURE);
-        $result['info'] = $info;
-        $donneesFormulaire = $this->donneesFormulaireFactory->get($id_d, $info['type']);
+        $type = $this->getDocumentInfo($id_e, $id_d)['type'];
+        $this->checkDroitFor($id_e, $this->resolveTypeDossier($id_d, $type), DroitType::LECTURE);
 
-        $result['data'] = $donneesFormulaire->getRawDataWithoutPassword();
-
-        $email_info_list = $this->documentEmailSQL->getAllByDocument($id_d);
-
-        foreach ($email_info_list as $num_mail => $email_info) {
-            unset($email_info['key']);
-            $result['email_info'][$num_mail] = $email_info;
-        }
-
-        $all_response = $this->documentEmailReponseSQL->getAllReponse($id_d);
-        if ($all_response) {
-            $result['email_reponse'] = $all_response;
-        }
-
-        $result['action_possible'] = $this->actionPossible->getActionPossible($id_e, $this->getUtilisateurId(), $id_d);
-
-        /* Afin d'assurer la compatibilité V1 !!!*/
-        /* Ne doit jamais être utilisé en V2 */
-        $result['action-possible'] = $result['action_possible'];
-
-        $result['last_action'] = $this->documentActionEntiteSQL->getLastActionInfo($id_e, $id_d) ?? false;
-
-        return $result;
+        $document_detail = $this->documentDetailService->getDetail($id_e, $this->getUserId(), $id_d);
+        // V1 compatibility, must never be used in V2
+        $document_detail['action-possible'] = $document_detail['action_possible'];
+        return $document_detail;
     }
 
-    public function getAll($id_e, $all_id_d)
+    /**
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws Exception
+     */
+    private function getDetailList(int $id_e, mixed $all_id_d): array
     {
-        if (!is_array($all_id_d)) {
+        if (!\is_array($all_id_d)) {
             throw new Exception('Le paramètre id_d[] ne semble pas valide');
         }
 
         $max_execution_time = ini_get('max_execution_time');
-        $result = [];
+        $document_detail_list = [];
         foreach ($all_id_d as $id_d) {
             ini_set('max_execution_time', $max_execution_time);
-            $result[$id_d] = $this->internalDetail($id_e, $id_d);
-            $this->donneesFormulaireFactory->clearCache();
-            $this->document->clearCache();
+            $document_detail_list[$id_d] = $this->internalDetail($id_e, (string) $id_d);
+            $this->documentDetailService->clearCache();
         }
-        return $result;
+        return $document_detail_list;
     }
 
     /**
-     * @return array|mixed
+     * @throws NotFoundException
+     * @throws Exception
+     */
+    private function getModificationResult(int $id_e, string $id_d): array
+    {
+        $validation_error = $this->documentDetailService->getValidationError($id_d);
+        return [
+            'content' => $this->internalDetail($id_e, $id_d),
+            'result' => self::RESULT_OK,
+            'formulaire_ok' => $validation_error === null ? 1 : 0,
+            'message' => $validation_error ?? '',
+        ];
+    }
+
+    /**
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     */
+    private function getExternalData(int $id_e, string $id_d): mixed
+    {
+        $field_name = (string) $this->getFromQueryArgs(4);
+
+        $type = $this->getDocumentInfo($id_e, $id_d)['type'];
+        $this->checkDroitFor($id_e, $type, DroitType::LECTURE);
+
+        return $this->actionExecutorFactory->displayChoice(
+            $id_e,
+            $this->getUserId(),
+            $id_d,
+            $this->documentActionService->getChoiceActionName($type, $field_name),
+            true,
+            $field_name
+        );
+    }
+
+    /**
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
      * @throws Exception
      */
-    public function post()
+    private function updateExternalData(int $id_e, string $id_d): array
     {
-        $id_e = $this->checkedEntite();
+        $field_name = (string) $this->getFromQueryArgs(4);
 
-        $id_d = $this->getFromQueryArgs(2);
-        if ($id_d && $this->getDocumentInfo($id_e, $id_d)) {
-            $file_type = $this->getFromQueryArgs(3);
-            if ($file_type === 'chunk') {
-                return $this->postChunk($id_e, $id_d);
-            }
-            return $this->postFile($id_e, $id_d);
-        }
+        $type = $this->getDocumentInfo($id_e, $id_d)['type'];
+        $this->checkDroitFor($id_e, $type, DroitType::EDITION);
 
-        $type = $this->getFromRequest('type', '');
-
-        $id_d = $this->documentCreationService->createDocument($id_e, $this->getUtilisateurId(), $type);
-
-        $result = $this->internalDetail($id_e, $id_d);
-        $result['id_d'] = $id_d; //Compatibilité...
-
-        return $result;
-    }
-
-
-    /**
-     * @return mixed
-     * @throws ForbiddenException
-     * @throws NotFoundException
-     */
-    public function patch()
-    {
-        $id_e = $this->checkedEntite();
-        $id_d = $this->getFromQueryArgs(2);
-
-        if ('externalData' == $this->getFromQueryArgs(3)) {
-            return $this->patchExternalData($id_e, $id_d);
-        }
-        $this->documentModificationService->modifyDocument(
-            $id_e,
-            $this->getUtilisateurId(),
-            $id_d,
-            new Recuperateur($this->getRequest()),
-            $this->getFileUploader(),
-            true
-        );
-
-        $donneesFormulaire = $this->donneesFormulaireFactory->get($id_d);
-        $result['content'] = $this->internalDetail($id_e, $id_d);
-        $result['result'] = self::RESULT_OK;
-        $result['formulaire_ok'] = $donneesFormulaire->isValidable() ? 1 : 0;
-        if (!$result['formulaire_ok']) {
-            $result['message'] = $donneesFormulaire->getLastError();
-        } else {
-            $result['message'] = '';
-        }
-        return $result;
-    }
-
-
-    /**
-     * @throws ForbiddenException
-     * @throws NotFoundException
-     */
-    public function externalDataAction($id_e, $id_d)
-    {
-        $field = $this->getFromQueryArgs(4);
-
-        $info = $this->getDocumentInfo($id_e, $id_d);
-        $this->checkDroitFor($id_e, $info['type'], DroitType::LECTURE);
-        $documentType = $this->documentTypeFactory->getFluxDocumentType($info['type']);
-        $formulaire = $documentType->getFormulaire();
-        $theField = $formulaire->getField($field);
-
-        if (!$theField) {
-            throw new Exception("Type $field introuvable");
-        }
-
-        $action_name = $theField->getProperties('choice-action');
-        return $this->actionExecutorFactory->displayChoice(
-            $id_e,
-            $this->getUtilisateurId(),
-            $id_d,
-            $action_name,
-            true,
-            $field
-        );
-    }
-
-    /**
-     * @throws NotFoundException
-     * @throws ForbiddenException
-     */
-    public function patchExternalData($id_e, $id_d)
-    {
-        $field = $this->getFromQueryArgs(4);
-        $action_name = $this->getActionNameFromField($id_d, $field);
-        $info = $this->getDocumentInfo($id_e, $id_d);
-        $this->checkDroitFor($id_e, $info['type'], DroitType::EDITION);
         $this->actionExecutorFactory->goChoice(
             $id_e,
-            $this->getUtilisateurId(),
+            $this->getUserId(),
             $id_d,
-            $action_name,
-            $field,
+            $this->documentActionService->getChoiceActionName($type, $field_name),
+            $field_name,
             true,
             0,
             $this->getRequest()
         );
-        $result = $this->internalDetail($id_e, $id_d);
-        $result['result'] = 'ok'; //Compat V1
-        return $result;
-    }
 
-    private function getActionNameFromField($id_d, $field)
-    {
-        $donneesFormulaire = $this->donneesFormulaireFactory->get($id_d);
-
-        $formulaire = $donneesFormulaire->getFormulaire();
-        $theField = $formulaire->getField($field);
-
-        if (!$theField) {
-            throw new Exception("Type $field introuvable");
-        }
-
-        return $theField->getProperties('choice-action');
+        $document_detail = $this->internalDetail($id_e, $id_d);
+        // V1 compatibility
+        $document_detail['result'] = 'ok';
+        return $document_detail;
     }
 
     /**
-     * @throws UnrecoverableException
-     * @throws NotFoundException
      * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
      */
-    public function getFichier($id_e, $id_d)
+    private function getFile(int $id_e, string $id_d): array
     {
-        $field = $this->getFromQueryArgs(4);
-        $num = $this->getFromQueryArgs(5) ?: 0;
+        $field_name = (string) $this->getFromQueryArgs(4);
+        $num = (int) $this->getFromQueryArgs(5);
+        $is_receive_mode = (bool) $this->getFromRequest('receive');
 
-        $info = $this->getDocumentInfo($id_e, $id_d);
-        $this->checkDroitFor($id_e, $this->resolveTypeDossier($id_d, $info['type']), DroitType::LECTURE);
-        $mode_receive = $this->getFromRequest('receive');
-        if ($mode_receive) {
-            return $this->receiveFileAction($id_e, $id_d, $field, $num);
-        }
-        $donneesFormulaire = $this->donneesFormulaireFactory->get($id_d, $info['type']);
+        $type = $this->getDocumentInfo($id_e, $id_d)['type'];
+        $this->checkDroitFor($id_e, $this->resolveTypeDossier($id_d, $type), DroitType::LECTURE);
 
-        $file_path = $donneesFormulaire->getFilePath($field, $num);
-        $file_name_array = $donneesFormulaire->get($field);
-        if (empty($file_name_array[$num])) {
-            throw new NotFoundException("Ce fichier n'existe pas");
-        }
-        $file_name = $file_name_array[$num];
-
-        if (!file_exists($file_path)) {
-            throw new Exception("Ce fichier n'existe pas");
+        if ($is_receive_mode) {
+            return $this->getFileNameAndContent($id_e, $id_d, $field_name, $num);
         }
 
-        $infoUtilisateur = $this->utilisateur->getInfo($this->getUtilisateurId());
-        $nom = $infoUtilisateur['prenom'] . ' ' . $infoUtilisateur['nom'];
+        $documentFile = $this->documentFileService->getFile($id_e, $this->getUserId(), $id_d, $field_name, $num);
 
-        $this->journalEntryService->add(
-            JournalEventType::DOCUMENT_CONSULTATION,
-            $id_e,
-            $id_d,
-            'Consulté',
-            "$nom a consulté le document $file_name"
-        );
-
-        header_wrapper('Content-type: ' . mime_content_type($file_path));
-        header_wrapper("Content-disposition: attachment; filename=\"$file_name\"");
+        header_wrapper('Content-type: ' . mime_content_type($documentFile->path));
+        header_wrapper("Content-disposition: attachment; filename=\"$documentFile->name\"");
         header_wrapper('Expires: 0');
         header_wrapper('Cache-Control: must-revalidate, post-check=0,pre-check=0');
         header_wrapper('Pragma: public');
-
-        readfile($file_path);
-
+        readfile($documentFile->path);
         exit_wrapper(0);
     }
 
     /**
-     * @param $id_e
-     * @param $id_d
-     * @return array|mixed
      * @throws ForbiddenException
+     * @throws NotFoundException
+     */
+    private function getFileNameAndContent(int $id_e, string $id_d, string $field_name, int $num): array
+    {
+        $type = $this->getDocumentInfo($id_e, $id_d)['type'];
+        $this->checkDroitFor($id_e, $type, DroitType::LECTURE);
+
+        return [
+            'file_name' => $this->documentFileService->getFileName($id_d, $field_name, $num),
+            'file_content' => $this->documentFileService->getFileContent($id_d, $field_name, $num),
+        ];
+    }
+
+    /**
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws BadRequestException
+     * @throws JsonException
      * @throws Exception
      */
-    public function postFile($id_e, $id_d)
+    private function uploadFile(int $id_e, string $id_d): array
     {
-        if ('action' == $this->getFromQueryArgs(3)) {
-            return $this->actionAction($id_e, $id_d);
-        }
-        $info = $this->getDocumentInfo($id_e, $id_d);
-        $this->checkDroitFor($id_e, $info['type'], DroitType::EDITION);
-        if (!$this->actionPossible->isActionPossible($id_e, $this->getUtilisateurId(), $id_d, 'modification')) {
+        $field_name = (string) $this->getFromQueryArgs(4);
+        $num = (int) $this->getFromQueryArgs(5);
+        $file_name = (string) $this->getFileNameFromRequest();
+        $file_content = $this->getFileUploader()->getFileContent('file_content')
+            ?: (string) $this->getFromRequest('file_content');
+
+        $type = $this->getDocumentInfo($id_e, $id_d)['type'];
+        $this->checkDroitFor($id_e, $type, DroitType::EDITION);
+
+        $not_possible_reason = $this->documentActionService
+            ->getActionNotPossibleReason($id_e, $this->getUserId(), $id_d, Action::MODIFICATION);
+        if ($not_possible_reason !== null) {
             throw new Exception("L'action « modification »  n'est pas permise");
         }
 
-        $field_name = $this->getFromQueryArgs(4);
-        $file_number = $this->getFromQueryArgs(5) ?: 0;
-
-        $file_name = $this->getFileNameFromRequest();
-
-        $fileUploader = $this->getFileUploader();
-        $file_content = $fileUploader->getFileContent('file_content');
-        if (!$file_content) {
-            $file_content = $this->getFromRequest('file_content');
-        }
-
-        $tmpFolder = new TmpFolder();
-        $tmp_folder = $tmpFolder->create();
-
-        try {
-            $tempFile = $tmp_folder . '/tmp_file';
-            file_put_contents($tempFile, $file_content);
-
-            $this->documentModificationService->addFile(
-                $id_e,
-                $this->getUtilisateurId(),
-                $id_d,
-                $field_name,
-                $file_number,
-                $file_name,
-                $tempFile
-            );
-        } finally {
-            $tmpFolder->delete($tmp_folder);
-        }
-
-        $result['content'] = $this->internalDetail($id_e, $id_d);
-        $result['result'] = self::RESULT_OK;
-
-        $donneesFormulaire = $this->donneesFormulaireFactory->get($id_d);
-        $result['formulaire_ok'] = $donneesFormulaire->isValidable() ? 1 : 0;
-        if (!$result['formulaire_ok']) {
-            $result['message'] = $donneesFormulaire->getLastError();
-        } else {
-            $result['message'] = '';
-        }
-        return $result;
+        $this->documentFileService->addFileFromContent(
+            $id_e,
+            $this->getUserId(),
+            $id_d,
+            $field_name,
+            $num,
+            $file_name,
+            $file_content
+        );
+        return $this->getModificationResult($id_e, $id_d);
     }
 
     /**
      * @throws ForbiddenException
      * @throws NotFoundException
-     */
-    public function receiveFileAction($id_e, $id_d, $field_name, $file_number)
-    {
-        $info = $this->getDocumentInfo($id_e, $id_d);
-        $this->checkDroitFor($id_e, $info['type'], DroitType::LECTURE);
-        $donneesFormulaire = $this->donneesFormulaireFactory->get($id_d);
-
-        $result['file_name'] = $donneesFormulaire->getFileName($field_name, $file_number);
-        $result['file_content'] = $donneesFormulaire->getFileContent($field_name, $file_number);
-
-        return $result;
-    }
-
-    /**
-     * @throws ForbiddenException
+     * @throws BadRequestException
+     * @throws FileOpenException
+     * @throws JsonException
      * @throws Exception
      */
-    private function action(
-        string $documentId,
-        int $entityId,
-        string $action,
-        array $destId = [],
-        array $actionParams = []
-    ): array {
-        $info = $this->getDocumentInfo($entityId, $documentId);
-        $this->checkDroitFor($entityId, $info['type'], DroitType::EDITION);
-        if (!$this->actionPossible->isActionPossible($entityId, $this->getUtilisateurId(), $documentId, $action)) {
-            throw new Exception("L'action « $action »  n'est pas permise : " . $this->actionPossible->getLastBadRule());
-        }
-
-        $result = $this->actionExecutorFactory->executeOnDocument(
-            $entityId,
-            $this->getUtilisateurId(),
-            $documentId,
-            $action,
-            $destId,
-            true,
-            $actionParams
-        );
-        $message = $this->actionExecutorFactory->getLastMessage();
-
-        if (!$result) {
-            throw new Exception($message);
-        }
-        return ['result' => $result, 'message' => $message];
-    }
-
-
-    public function actionAction($id_e, $id_d)
+    private function uploadChunk(int $id_e, string $id_d): array
     {
-        $action = $this->getFromQueryArgs(4);
-        $id_destinataire = $this->getFromRequest('id_destinataire', []);
-        $action_params = $this->getFromRequest('action_params', []);
-
-        return $this->action($id_d, (int)$id_e, $action, $id_destinataire, $action_params);
-    }
-
-
-    /**
-     * @throws ForbiddenException
-     * @throws NotFoundException
-     */
-    public function delete(): array
-    {
-        $id_e = $this->checkedEntite();
-        $id_d = $this->getFromQueryArgs(2);
-        $info = $this->getDocumentInfo($id_e, $id_d);
-        $this->checkDroitFor($id_e, $info['type'], DroitType::EDITION);
-
-        if ($this->getFromQueryArgs(3) === 'file') {
-            return $this->deleteFile($id_d, (int)$id_e);
-        }
-        $deletionAction = $this->getDeletionActionName($info['type']);
-        if (
-            $deletionAction === null
-            || !$this->actionPossible->isActionPossible($id_e, $this->getUtilisateurId(), $id_d, $deletionAction)
-        ) {
-            throw new ForbiddenException(
-                "La suppression de ce dossier n'est pas permise : " . $this->actionPossible->getLastBadRule()
-            );
-        }
-        $this->documentDeletionService->delete($id_d);
-        header_wrapper('HTTP/1.1 204 No Content');
-        return [];
-    }
-
-    private function getDeletionActionName(string $type): ?string
-    {
-        $actions = $this->documentTypeFactory->getFluxDocumentType($type)->getAction()->getAll();
-        foreach (['supression', 'suppression'] as $actionName) {
-            if (\in_array($actionName, $actions, true)) {
-                return $actionName;
-            }
-        }
-        return null;
-    }
-
-    private function deleteFile(
-        string $documentId,
-        int $entityId,
-    ): array {
-        $field = $this->getFromQueryArgs(4);
-        $number = $this->getFromQueryArgs(5) ?: 0;
-
-        $this->documentModificationService->removeFile(
-            $entityId,
-            $this->getUtilisateurId(),
-            $documentId,
-            $field,
-            $number
-        );
-
-        return $this->internalDetail($entityId, $documentId);
-    }
-
-    /**
-     * @throws Exception
-     */
-    public function postChunk(string $id_e, string $id_d): array
-    {
-        $info = $this->getDocumentInfo((int)$id_e, $id_d);
-        $this->checkDroitFor($id_e, $info['type'], DroitType::EDITION);
-        if (!$this->actionPossible->isActionPossible($id_e, $this->getUtilisateurId(), $id_d, 'modification')) {
-            throw new ForbiddenException(
-                "L'action « modification »  n'est pas permise : " . $this->actionPossible->getLastBadRule()
-            );
-        }
-
         $field_name = $this->getFromQueryArgs(4);
-        $file_number = $this->getFromQueryArgs(5);
-        $file_number = $file_number === '' || $file_number === false ? 0 : (int)$file_number;
+        $num = (int) $this->getFromQueryArgs(5);
         $file_name = $this->getFileNameFromRequest();
+
+        $type = $this->getDocumentInfo($id_e, $id_d)['type'];
+        $this->checkDroitFor($id_e, $type, DroitType::EDITION);
 
         if (!isset($field_name, $file_name)) {
             throw new BadRequestException('Les paramètres field_name et file_name sont obligatoires');
         }
 
-        $upload_filepath = sprintf(
-            '%s/%d_%d_%s_%s_%s',
-            $this->chunkUploader->getUploadChunkDirectory(),
-            $id_e,
-            $id_d,
-            $field_name,
-            time(),
-            random_int(0, mt_getrandmax())
-        );
+        $not_possible_reason = $this->documentActionService
+            ->getActionNotPossibleReason($id_e, $this->getUserId(), $id_d, Action::MODIFICATION);
+        if ($not_possible_reason !== null) {
+            throw new ForbiddenException("L'action « modification »  n'est pas permise : $not_possible_reason");
+        }
 
         try {
             $chunkRequest = new ChunkRequest();
@@ -652,56 +629,69 @@ class DocumentAPIController extends BaseAPIController
             header_wrapper('HTTP/1.1 400 Bad Request');
             throw new BadRequestException($e->getMessage());
         }
+        $chunkRequest->setFileNumber($num);
 
-        $chunkRequest->setFileNumber($file_number);
-        $this->chunkUploader->setRequest($chunkRequest->getRequest());
-        if ($this->chunkUploader->uploadChunk($upload_filepath)) {
-            try {
-                $this->documentModificationService->addFile(
-                    $id_e,
-                    $this->getUtilisateurId(),
-                    $id_d,
-                    $field_name,
-                    $file_number,
-                    $file_name,
-                    $upload_filepath,
-                );
-            } finally {
-                unlink($upload_filepath);
-                header_wrapper('HTTP/1.1 201 Created');
-                $response = ['result' => 'success', 'message' => 'File uploaded'];
-            }
-        } else {
-            header_wrapper('HTTP/1.1 200 Ok');
-            $response = ['result' => 'success', 'message' => 'Chunk uploaded'];
+        $is_file_complete = $this->documentFileService->addFileFromChunk(
+            $id_e,
+            $this->getUserId(),
+            $id_d,
+            (string) $field_name,
+            $num,
+            (string) $file_name,
+            $chunkRequest->getRequest()
+        );
+
+        if ($is_file_complete) {
+            header_wrapper('HTTP/1.1 201 Created');
+            return ['result' => 'success', 'message' => 'File uploaded'];
         }
-        $this->chunkUploader->pruneChunks();
-        return $response;
+        header_wrapper('HTTP/1.1 200 Ok');
+        return ['result' => 'success', 'message' => 'Chunk uploaded'];
     }
 
     /**
      * @throws ForbiddenException
      * @throws NotFoundException
+     * @throws UnrecoverableException
+     * @throws Exception
      */
-    private function getDocumentInfo(int $id_e, string $id_d): array
+    private function executeAction(int $id_e, string $id_d): array
     {
-        $info = $this->document->getInfo($id_d);
-        if (!$info) {
-            throw new NotFoundException("Le document $id_d n'appartient pas à l'entité $id_e");
+        $action = (string) $this->getFromQueryArgs(4);
+        $recipient_id_e_list = (array) $this->getFromRequest('id_destinataire', []);
+        $action_params = (array) $this->getFromRequest('action_params', []);
+
+        $type = $this->getDocumentInfo($id_e, $id_d)['type'];
+        $this->checkDroitFor($id_e, $type, DroitType::EDITION);
+
+        $not_possible_reason = $this->documentActionService
+            ->getActionNotPossibleReason($id_e, $this->getUserId(), $id_d, $action);
+        if ($not_possible_reason !== null) {
+            throw new Exception("L'action « $action »  n'est pas permise : $not_possible_reason");
         }
 
-        $my_role = $this->documentRoleService->getRole($id_e, $id_d);
-        if (!$my_role) {
-            throw new NotFoundException("Le document $id_d n'appartient pas à l'entité $id_e");
-        }
-
-        return $info;
+        $message = $this->documentActionService->execute(
+            $id_e,
+            $this->getUserId(),
+            $id_d,
+            $action,
+            $recipient_id_e_list,
+            true,
+            $action_params
+        );
+        return ['result' => true, 'message' => $message];
     }
 
-    private function resolveTypeDossier(string $id_d, string $type): string
+    /**
+     * @throws Exception
+     */
+    private function deleteFile(int $id_e, string $id_d): array
     {
-        // Si l'id_d est un document_email_reponse alors on vérifie les droits sur le document_email, issue #2488
-        $mail_info = $this->documentEmailService->getDocumentEmailFromIdReponse($id_d);
-        return $mail_info['type'] ?? $type;
+        $field_name = $this->getFromQueryArgs(4);
+        $num = (int) $this->getFromQueryArgs(5);
+
+        $this->documentModificationService->removeFile($id_e, $this->getUserId(), $id_d, $field_name, $num);
+
+        return $this->internalDetail($id_e, $id_d);
     }
 }
