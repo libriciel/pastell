@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pastell\Service\Document;
 
+use ActionExecutorFactory;
 use DocumentModificationService;
 use DocumentSQL;
 use DonneesFormulaireFactory;
@@ -34,6 +35,7 @@ final class DocumentFileService
         private readonly DocumentModificationService $documentModificationService,
         private readonly TmpFolder $tmpFolder,
         private readonly ChunkUploader $chunkUploader,
+        private readonly ActionExecutorFactory $actionExecutorFactory,
     ) {
     }
 
@@ -113,7 +115,7 @@ final class DocumentFileService
         try {
             $file_path = $tmp_folder . '/tmp_file';
             file_put_contents($file_path, $file_content);
-            $this->documentModificationService->addFile($id_e, $id_u, $id_d, $field_name, $num, $file_name, $file_path);
+            $this->addFile($id_e, $id_u, $id_d, $field_name, $num, $file_name, $file_path);
         } finally {
             $this->tmpFolder->delete($tmp_folder);
         }
@@ -123,6 +125,7 @@ final class DocumentFileService
      * @throws FileLockException
      * @throws FileOpenException
      * @throws LogicException
+     * @throws UnrecoverableException
      * @throws Exception
      */
     public function addFileFromChunk(
@@ -140,19 +143,31 @@ final class DocumentFileService
         }
         $upload_file_path = $chunkUploadResult->getFilePath();
         try {
-            $this->documentModificationService->addFile(
-                $id_e,
-                $id_u,
-                $id_d,
-                $field_name,
-                $num,
-                $file_name,
-                $upload_file_path
-            );
+            $this->addFile($id_e, $id_u, $id_d, $field_name, $num, $file_name, $upload_file_path);
         } finally {
             unlink($upload_file_path);
         }
         return ChunkUploadStatus::FILE_COMPLETE;
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    private function addFile(
+        int $id_e,
+        int $id_u,
+        string $id_d,
+        string $field_name,
+        int $num,
+        string $file_name,
+        string $file_path,
+    ): void {
+        $is_added = $this->documentModificationService
+            ->addFile($id_e, $id_u, $id_d, $field_name, $num, $file_name, $file_path);
+        if (!$is_added) {
+            throw new UnrecoverableException((string) $this->actionExecutorFactory->getLastMessage());
+        }
     }
 
     private function truncateFileName(string $file_name): string

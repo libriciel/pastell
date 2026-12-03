@@ -80,6 +80,18 @@ final class DocumentActionService
 
     /**
      * @throws UnrecoverableException
+     * @throws Exception
+     */
+    public function checkActionPossible(int $id_e, int $id_u, string $id_d, string $action): void
+    {
+        $not_possible_reason = $this->getActionNotPossibleReason($id_e, $id_u, $id_d, $action);
+        if ($not_possible_reason !== null) {
+            throw new UnrecoverableException("L'action « $action »  n'est pas permise : $not_possible_reason");
+        }
+    }
+
+    /**
+     * @throws UnrecoverableException
      */
     public function getChoiceActionName(string $type, string $field_name): string
     {

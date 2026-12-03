@@ -60,6 +60,9 @@
   #2647
 - API : le passage d'un dossier en erreur fatale (`fatal-error`) supprime désormais ses travaux programmés, comme
   depuis l'interface web #2648
+- API : l'ajout d'un fichier renvoie désormais une erreur lorsque l'action déclenchée par le champ (onchange) échoue
+  #2648
+- API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648
 
 ### Dépréciations
 
@@ -132,6 +135,12 @@
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2647
 - Failles de traversée de chemin
   (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2649
+- Faille de traversée de chemin
+  (CVSS 8.5 - criticité HAUTE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:H) #2650
+- Divulgation d'information dans le détail d'un dossier via l'API
+  (CVSS 4.2 - criticité MOYENNE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N) #2648
+- Renforcement des contrôles sur la modification d'un dossier via l'API
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2648
 
 ## [4.1.25] - 2026-11-02
 
