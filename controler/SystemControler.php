@@ -10,6 +10,7 @@ use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\Service\FeatureToggle\DisplayFeatureToggleInTestPage;
 use Pastell\Service\FeatureToggleService;
+use Pastell\Service\LoginPageConfigurationService;
 use Pastell\Service\Pack\PackService;
 use Pastell\System\HealthCheck;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
@@ -395,7 +396,10 @@ class SystemControler extends PastellControler
      */
     public function loginPageConfigurationAction()
     {
-        $this->setViewParameter('login_page_configuration', $this->getLoginPageConfiguration());
+        $this->setViewParameter(
+            'login_page_configuration',
+            $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
+        );
         $this->setViewParameter('page_title', '');
         $this->setMenuGaucheSelect(MenuGaucheService::SYSTEM_LOGIN_PAGE_CONFIGURATION);
         $this->setViewParameter('template_milieu', 'LoginPageConfiguration');
@@ -410,12 +414,9 @@ class SystemControler extends PastellControler
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
 
-        $result = file_put_contents(
-            LOGIN_PAGE_CONFIGURATION_LOCATION,
-            $this->getPostInfo()->get(LOGIN_PAGE_CONFIGURATION)
-        );
+        $configuration = (string)$this->getPostInfo()->get(LOGIN_PAGE_CONFIGURATION);
 
-        if ($result === false) {
+        if (!$this->getInstance(LoginPageConfigurationService::class)->save($configuration)) {
             $this->setLastError("Impossible d'enregistrer la configuration de la page de connexion");
         } else {
             $this->setLastMessage('La configuration de la page de connexion a été enregistrée');

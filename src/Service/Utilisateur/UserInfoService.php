@@ -41,4 +41,9 @@ final class UserInfoService
 
         throw new Exception("Aucun paramètre permettant la recherche de l'utilisateur n'a été renseigné");
     }
+
+    public function isEnabled(int $id_u): bool
+    {
+        return (bool)$this->utilisateurSQL->isEnabled($id_u);
+    }
 }
