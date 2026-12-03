@@ -314,6 +314,18 @@ class IparapheurRestConnector extends SignatureConnecteur implements
     }
 
     /**
+     * @throws IpRestApiException
+     * @throws JsonException
+     */
+    private function downloadAndCachePremis(string $dossierID): string
+    {
+        $folderId = $this->getFolderId($dossierID);
+        $this->lastPremisXml = $this->downloadPremis($folderId);
+        $this->lastPremisDossierId = $dossierID;
+        return $this->lastPremisXml;
+    }
+
+    /**
      * @throws Exception
      */
     private function parsePremis(string $premis_xml): Premis
@@ -586,10 +598,7 @@ class IparapheurRestConnector extends SignatureConnecteur implements
      */
     public function getAllHistoriqueInfo($dossierID): stdClass
     {
-        $folderId = $this->getFolderId($dossierID);
-        $premis_xml = $this->downloadPremis($folderId);
-        $this->lastPremisDossierId = $dossierID;
-        $this->lastPremisXml = $premis_xml;
+        $premis_xml = $this->downloadAndCachePremis($dossierID);
         $premis = $this->parsePremis($premis_xml);
         $events = $premis->getAllCurrentEvents();
 
@@ -810,15 +819,13 @@ class IparapheurRestConnector extends SignatureConnecteur implements
      */
     public function getPremisFile(string $dossierID): Fichier
     {
-        if ($this->lastPremisDossierId !== $dossierID) {
-            $folderId = $this->getFolderId($dossierID);
-            $this->lastPremisXml = $this->downloadPremis($folderId);
-            $this->lastPremisDossierId = $dossierID;
-        }
+        $premis_xml = $this->lastPremisDossierId === $dossierID
+            ? $this->lastPremisXml
+            : $this->downloadAndCachePremis($dossierID);
 
         $file = new Fichier();
         $file->filename = ZipContent::PREMIS_FILENAME;
-        $file->content = $this->lastPremisXml;
+        $file->content = $premis_xml;
         return $file;
     }
 

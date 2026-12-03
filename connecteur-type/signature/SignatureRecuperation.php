@@ -38,6 +38,7 @@ class SignatureRecuperation extends ConnecteurTypeActionExecutor
         $iparapheur_dossier_id = $this->getMappingValue('iparapheur_dossier_id');
 
         $dossierID = $donneesFormulaire->get($iparapheur_dossier_id);
+        $has_premis_field = (bool) $donneesFormulaire->getFormulaire()->getField($iparapheur_premis_element);
 
         $erreur = false;
         $all_historique = [];
@@ -46,13 +47,8 @@ class SignatureRecuperation extends ConnecteurTypeActionExecutor
             $all_historique = $signature->getAllHistoriqueInfo($dossierID);
             if (! $all_historique) {
                 $erreur = 'La connexion avec le iParapheur a échoué : ' . $signature->getLastError();
-            } else {
-                $premisFile = $this->getPremisFile(
-                    $signature,
-                    $donneesFormulaire,
-                    $dossierID,
-                    $iparapheur_premis_element
-                );
+            } elseif ($has_premis_field) {
+                $premisFile = $signature->getPremisFile($dossierID);
             }
         } catch (Exception $e) {
             $erreur = $e->getMessage();
@@ -264,22 +260,6 @@ class SignatureRecuperation extends ConnecteurTypeActionExecutor
             $file = sprintf('%s_%s.%s', $filename, $matches[2], $extension);
         }
         return $file;
-    }
-
-    /**
-     * @throws Exception
-     */
-    private function getPremisFile(
-        SignatureConnecteur $signature,
-        DonneesFormulaire $donneesFormulaire,
-        string $dossierID,
-        string $iparapheur_premis_element
-    ): ?Fichier {
-        $formulaire = $donneesFormulaire->getFormulaire();
-        if (!$formulaire->getField($iparapheur_premis_element)) {
-            return null;
-        }
-        return $signature->getPremisFile($dossierID);
     }
 
     /**
