@@ -1,27 +1,31 @@
 <?php
 
 use Pastell\Mailer\Mailer;
-use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
+use Pastell\Service\Droit\DroitType;
+use Pastell\Service\Entite\EntityInfoService;
+use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\FeatureToggle\CertificateAuthentication;
 use Pastell\Service\Journal\JournalEntryService;
 use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\Service\Notification\NotificationService;
 use Pastell\Service\PasswordEntropy;
 use Pastell\Service\Utilisateur\RoleDelegationService;
-use Pastell\Service\Utilisateur\UtilisateurEntiteService;
-use Pastell\Service\Utilisateur\UtilisateurRoleService;
+use Pastell\Service\Utilisateur\RoleService;
+use Pastell\Service\Utilisateur\UserCertificateService;
 use Pastell\Service\Utilisateur\UserCreationService;
 use Pastell\Service\Utilisateur\UserEmailChangeService;
+use Pastell\Service\Utilisateur\UserInfoService;
 use Pastell\Service\Utilisateur\UserPasswordService;
 use Pastell\Service\Utilisateur\UserTokenService;
 use Pastell\Service\Utilisateur\UserUpdateService;
 use Pastell\Service\Utilisateur\UtilisateurDeletionService;
+use Pastell\Service\Utilisateur\UtilisateurEntiteService;
+use Pastell\Service\Utilisateur\UtilisateurRoleService;
 use Pastell\Utilities\Certificate;
 use Pastell\ViewModel\DeleteConfirmation;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
-use Pastell\Service\Entite\RootEntity;
 
 class UtilisateurControler extends PastellControler
 {
@@ -57,12 +61,12 @@ class UtilisateurControler extends PastellControler
         $id_u = $this->getGetInfo()->getInt('id_u');
         $id_e = 0;
         if ($id_u) {
-            $info = $this->getUtilisateur()->getInfo($id_u);
-            if (! $info) {
+            $user_info = $this->getInstance(UserInfoService::class)->getInfo($id_u);
+            if (! $user_info) {
                 $this->setLastError("L'utilisateur n'existe pas");
                 $this->redirect('/');
             }
-            $id_e = $info['id_e'];
+            $id_e = $user_info['id_e'];
             if ($this->getGetInfo()->get('source') !== 'moi') {
                 $this->checkDroitFor($id_e, DroitService::DROIT_UTILISATEUR, DroitType::LECTURE);
             }
@@ -73,7 +77,7 @@ class UtilisateurControler extends PastellControler
         $this->setViewParameter('id_e_menu', $id_e);
         $this->setViewParameter('id_e', $id_e);
         $this->setEntiteMenuGauche((int) $id_e);
-        $this->setNavigationInfo($id_e, 'Entite/utilisateur');
+        $this->setNavigationInfo((int) $id_e, 'Entite/utilisateur');
         $this->setMenuGaucheSelect(MenuGaucheService::ENTITE_UTILISATEUR);
         $this->setDroitViewParameter((int) $this->getViewParameterByKey('id_e'), DroitService::DROIT_CONNECTEUR, DroitType::LECTURE);
     }
@@ -108,7 +112,7 @@ class UtilisateurControler extends PastellControler
      */
     public function modifEmailAction()
     {
-        $this->setViewParameter('utilisateur_info', $this->getUtilisateur()->getInfo($this->getId_u()));
+        $this->setViewParameter('utilisateur_info', $this->getInstance(UserInfoService::class)->getInfo((int)$this->getId_u()));
         if ($this->getViewParameterByKey('utilisateur_info')['id_e'] == RootEntity::ID_E) {
             $this->setLastError(
                 "Les utilisateurs de l'entité racine ne peuvent pas utiliser cette procédure"
@@ -141,7 +145,7 @@ class UtilisateurControler extends PastellControler
             $this->redirect('/Utilisateur/modifEmail');
         }
 
-        $utilisateur_info = $this->getUtilisateur()->getInfo($this->getId_u());
+        $utilisateur_info = $this->getInstance(UserInfoService::class)->getInfo((int)$this->getId_u());
 
         $confirmation_password = $this->getInstance(UserEmailChangeService::class)
             ->createRequest($this->getId_u(), $email);
@@ -206,9 +210,9 @@ class UtilisateurControler extends PastellControler
 
         $this->setViewParameter(
             'count',
-            $this->getUtilisateur()->countByCertificat($this->getViewParameterByKey('verif_number'))
+            $this->getInstance(UserCertificateService::class)->countByCertificate($this->getViewParameterByKey('verif_number'))
         );
-        $user_list = $this->getUtilisateur()->getAllByCertificat(
+        $user_list = $this->getInstance(UserCertificateService::class)->getAllByCertificate(
             $this->getViewParameterByKey('verif_number'),
             $this->getViewParameterByKey('offset'),
             $this->getViewParameterByKey('limit')
@@ -264,13 +268,13 @@ class UtilisateurControler extends PastellControler
         ];
 
         if ($id_u) {
-            $infoUtilisateur = $this->getUtilisateur()->getInfo($id_u);
+            $infoUtilisateur = $this->getInstance(UserInfoService::class)->getInfo($id_u);
             if (!$infoUtilisateur) {
                 $this->redirect();
             }
         }
 
-        $this->setViewParameter('infoEntite', $this->getEntiteSQL()->getInfo($infoUtilisateur['id_e']));
+        $this->setViewParameter('infoEntite', $this->getInstance(EntityInfoService::class)->getInfo((int)$infoUtilisateur['id_e']));
         $this->setViewParameter('certificat', new Certificate($infoUtilisateur['certificat']));
         $this->setViewParameter(
             'arbre',
@@ -314,15 +318,15 @@ class UtilisateurControler extends PastellControler
         $recuperateur = $this->getGetInfo();
         $id_u = $recuperateur->getInt('id_u');
 
-        $info = $this->getUtilisateur()->getInfo($id_u);
-        if (!$info) {
+        $user_info = $this->getInstance(UserInfoService::class)->getInfo($id_u);
+        if (!$user_info) {
             $this->setLastError("Utilisateur $id_u inconnu");
             $this->redirect('index.php');
         }
 
         $this->setViewParameter('id_current_u', $this->getId_u());
-        $this->setViewParameter('certificat', new Certificate($info['certificat']));
-        $this->setViewParameter('page_title', 'Utilisateur ' . $info['prenom'] . ' ' . $info['nom']);
+        $this->setViewParameter('certificat', new Certificate($user_info['certificat']));
+        $this->setViewParameter('page_title', 'Utilisateur ' . $user_info['prenom'] . ' ' . $user_info['nom']);
         $this->setViewParameter(
             'tabEntite',
             $this->getInstance(UtilisateurEntiteService::class)
@@ -333,28 +337,28 @@ class UtilisateurControler extends PastellControler
             $this->setViewParameter('notification_list', $this->getNotificationList($id_u));
         }
 
-        if ($this->hasDroitFor($info['id_e'], DroitService::DROIT_ROLE, DroitType::LECTURE)) {
+        if ($this->hasDroitFor($user_info['id_e'], DroitService::DROIT_ROLE, DroitType::LECTURE)) {
             $this->setViewParameter('role_authorized', $this->apiGet('role'));
         } else {
             $this->setViewParameter('role_authorized', []);
         }
 
-        if (!$this->hasDroitFor($info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::LECTURE)) {
+        if (!$this->hasDroitFor($user_info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::LECTURE)) {
             $this->setLastError(
                 \sprintf(
                     "Vous n'avez pas les droits nécessaires (%s:%s) pour accéder à cette page",
-                    $info['id_e'],
+                    $user_info['id_e'],
                     DroitService::getDroitFor(DroitService::DROIT_UTILISATEUR, DroitType::LECTURE)
                 )
             );
             $this->redirect();
         }
-        $this->setDroitViewParameter((int) $info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
+        $this->setDroitViewParameter((int) $user_info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
 
         if (
             (int) $id_u === $this->getId_u()
-            || ($this->hasDroitFor($info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION)
-                && $info['is_api'])
+            || ($this->hasDroitFor($user_info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION)
+                && $user_info['is_api'])
         ) {
             $tokens = $this->getObjectInstancier()
                 ->getInstance(UserTokenService::class)
@@ -362,8 +366,8 @@ class UtilisateurControler extends PastellControler
             $this->setViewParameter('tokens', $tokens);
         }
 
-        if ($info['id_e']) {
-            $this->setViewParameter('infoEntiteDeBase', $this->getEntiteSQL()->getInfo($info['id_e']));
+        if ($user_info['id_e']) {
+            $this->setViewParameter('infoEntiteDeBase', $this->getInstance(EntityInfoService::class)->getInfo((int)$user_info['id_e']));
             $this->setViewParameter(
                 'denominationEntiteDeBase',
                 $this->getViewParameterByKey('infoEntiteDeBase')['denomination']
@@ -373,7 +377,7 @@ class UtilisateurControler extends PastellControler
             'enable_certificate_authentication',
             $this->getObjectInstancier()->getInstance(CertificateAuthentication::class)->isEnabled()
         );
-        $this->setViewParameter('info', $info);
+        $this->setViewParameter('info', $user_info);
         $this->setViewParameter('id_u', $id_u);
         $this->setViewParameter('roleInfo', $this->getInstance(UtilisateurRoleService::class)->getRole((int) $id_u));
         $arbre = $this->getInstance(UtilisateurEntiteService::class)
@@ -388,7 +392,7 @@ class UtilisateurControler extends PastellControler
             \json_encode(\Pastell\Helpers\ArrayHelper::buildTreeselectOptions($arbre), \JSON_THROW_ON_ERROR)
         );
 
-        $this->setDroitViewParameter((int) $info['id_e'], DroitService::DROIT_JOURNAL, DroitType::LECTURE);
+        $this->setDroitViewParameter((int) $user_info['id_e'], DroitService::DROIT_JOURNAL, DroitType::LECTURE);
         $this->setViewParameter('template_milieu', 'UtilisateurDetail');
         $this->renderDefault();
     }
@@ -413,10 +417,10 @@ class UtilisateurControler extends PastellControler
     public function moiAction()
     {
         $id_u = $this->getId_u();
-        $info = $this->getUtilisateur()->getInfo($id_u);
-        $this->setViewParameter('certificat', new Certificate($info['certificat']));
+        $user_info = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
+        $this->setViewParameter('certificat', new Certificate($user_info['certificat']));
 
-        $this->setViewParameter('page_title', 'Espace utilisateur : ' . $info['prenom'] . ' ' . $info['nom']);
+        $this->setViewParameter('page_title', 'Espace utilisateur : ' . $user_info['prenom'] . ' ' . $user_info['nom']);
 
         $this->setViewParameter(
             'tabEntite',
@@ -427,11 +431,11 @@ class UtilisateurControler extends PastellControler
 
         $this->setViewParameter('roleInfo', $this->getInstance(UtilisateurRoleService::class)->getRole((int) $id_u));
 
-        if ($info['id_e']) {
-            $infoEntiteDeBase = $this->getEntiteSQL()->getInfo($info['id_e']);
+        if ($user_info['id_e']) {
+            $infoEntiteDeBase = $this->getInstance(EntityInfoService::class)->getInfo((int)$user_info['id_e']);
             $this->setViewParameter('denominationEntiteDeBase', $infoEntiteDeBase['denomination']);
         }
-        $this->setViewParameter('info', $info);
+        $this->setViewParameter('info', $user_info);
         $this->setViewParameter('id_u', $id_u);
         $this->setViewParameter(
             'arbre',
@@ -573,8 +577,8 @@ class UtilisateurControler extends PastellControler
         $id_e = $recuperateur->getInt('id_e', 0);
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION);
         $this->getInstance(UtilisateurRoleService::class)->removeRole((int) $id_u, $role, (int) $id_e);
-        $role_info = $this->getRoleSQL()->getInfo($role);
-        $utilisateur_info = $this->getUtilisateur()->getInfo($id_u);
+        $role_info = $this->getInstance(RoleService::class)->getInfo($role);
+        $utilisateur_info = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
 
         $this->setLastMessage(
             sprintf(
@@ -686,7 +690,7 @@ class UtilisateurControler extends PastellControler
         $cancel_url = $source === 'moi' ? '/Utilisateur/moi' : "/Utilisateur/detail?id_u=$id_u&id_e=$id_e";
         $this->setViewParameter('cancel_url', $cancel_url);
 
-        $utilisateur_info = $this->getUtilisateur()->getInfo($id_u);
+        $utilisateur_info = $this->getInstance(UserInfoService::class)->getInfo($id_u);
 
         $this->setViewParameter('has_daily_digest', $this->getNotificationService()->hasDailyDigest($id_u, $id_e, $type));
 
@@ -830,7 +834,7 @@ class UtilisateurControler extends PastellControler
         $recuperateur = new Recuperateur($_GET);
         $verif_number = (string) $recuperateur->get('verif_number');
 
-        $liste = $this->getUtilisateur()->getAllByCertificat($verif_number, 0, 1);
+        $liste = $this->getInstance(UserCertificateService::class)->getAllByCertificate($verif_number, 0, 1);
 
         if (count($liste) < 1) {
             header('Location: index.php');
@@ -897,11 +901,11 @@ class UtilisateurControler extends PastellControler
         $recuperateur = new Recuperateur($_GET);
         $id_u = $recuperateur->getInt('id_u');
 
-        $info = $this->getUtilisateur()->getInfo($id_u);
+        $user_info = $this->getInstance(UserInfoService::class)->getInfo($id_u);
 
-        $this->checkDroitFor($info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
+        $this->checkDroitFor($user_info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
 
-        $this->getUtilisateur()->removeCertificat($id_u);
+        $this->getInstance(UserCertificateService::class)->removeCertificate($id_u);
 
         $this->redirect("/Utilisateur/edition?id_u=$id_u");
     }
@@ -915,7 +919,7 @@ class UtilisateurControler extends PastellControler
     {
         $id_u = $this->getPostOrGetInfo()->getInt('id_u');
         $this->checkSelfSuppression($id_u);
-        $userInfo = $this->getUtilisateur()->getInfo($id_u);
+        $userInfo = $this->getInstance(UserInfoService::class)->getInfo($id_u);
         $this->checkDroitFor($userInfo['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
         $this->renderDeleteConfirmation(
             "Suppression de l'utilisateur {$userInfo['prenom']} {$userInfo['nom']}",
@@ -937,7 +941,7 @@ class UtilisateurControler extends PastellControler
     {
         $id_u = $this->getPostInfo()->getInt('id_u');
         $this->checkSelfSuppression($id_u);
-        $userInfo = $this->getUtilisateur()->getInfo($id_u);
+        $userInfo = $this->getInstance(UserInfoService::class)->getInfo($id_u);
         $this->checkDroitFor($userInfo['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
         $this->getObjectInstancier()->getInstance(UtilisateurDeletionService::class)->delete($id_u);
         $this->setLastMessage("L'utilisateur $id_u a été supprimé");
@@ -964,7 +968,7 @@ class UtilisateurControler extends PastellControler
     public function enableAction(): void
     {
         $id_u = $this->getPostInfo()->get('id_u');
-        $userInfo = $this->getUtilisateur()->getInfo($id_u);
+        $userInfo = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
         $this->checkDroitFor($userInfo['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
         $message = $this->getObjectInstancier()->getInstance(UserUpdateService::class)->enable((int) $id_u);
         $this->setLastMessage($message);
@@ -978,7 +982,7 @@ class UtilisateurControler extends PastellControler
     public function disableAction(): void
     {
         $id_u = $this->getPostInfo()->get('id_u');
-        $userInfo = $this->getUtilisateur()->getInfo($id_u);
+        $userInfo = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
         $this->checkDroitFor($userInfo['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
         $this->checkSelfDisable($id_u);
         $message = $this->getObjectInstancier()->getInstance(UserUpdateService::class)->disable((int) $id_u);
@@ -1094,9 +1098,9 @@ EOT;
      */
     private function verifDroitApi(int $id_u): void
     {
-        $info = $this->getUtilisateur()->getInfo($id_u);
-        $id_e = $info['id_e'];
-        $is_api = $info['is_api'];
+        $user_info = $this->getInstance(UserInfoService::class)->getInfo($id_u);
+        $id_e = $user_info['id_e'];
+        $is_api = $user_info['is_api'];
         if (
             $id_u !== $this->getId_u() &&
             !($is_api &&

@@ -24,7 +24,7 @@ class RoleControler extends PastellControler
     public function indexAction()
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_ROLE, DroitType::LECTURE);
-        $this->setViewParameter('allRole', $this->getRoleSQL()->getAllRole());
+        $this->setViewParameter('allRole', $this->getInstance(RoleService::class)->getAllRole());
         if ($this->hasDroitFor(RootEntity::ID_E, DroitService::DROIT_ROLE, DroitType::EDITION)) {
             $this->setViewParameter('nouveau_bouton_url', ["Ajouter" => "Role/edition"]);
         }
@@ -43,7 +43,7 @@ class RoleControler extends PastellControler
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_ROLE, DroitType::LECTURE);
         $this->setViewParameter('role', $this->getGetInfo()->get('role'));
         $this->setRootDroitViewParameter(DroitService::DROIT_ROLE, DroitType::EDITION);
-        $this->setViewParameter('role_info', $this->getRoleSQL()->getInfo($this->getViewParameterByKey('role')));
+        $this->setViewParameter('role_info', $this->getInstance(RoleService::class)->getInfo((string)$this->getViewParameterByKey('role')));
 
         /** @var RoleDroit $roleDroit */
         $roleDroit = $this->getInstance(RoleDroit::class);
@@ -73,7 +73,7 @@ class RoleControler extends PastellControler
         if ($role) {
             $this->setViewParameter('nouveau', false);
             $this->setViewParameter('page_title', "Modification du rôle $role ");
-            $this->setViewParameter('role_info', $this->getRoleSQL()->getInfo($role));
+            $this->setViewParameter('role_info', $this->getInstance(RoleService::class)->getInfo($role));
             $this->setViewParameter('cancelRedirectUrl', '/Role/detail?role=' . $role);
         } else {
             $this->setViewParameter('nouveau', true);
@@ -129,7 +129,7 @@ class RoleControler extends PastellControler
             $this->redirect("/Role/detail?role=$role");
         }
 
-        $this->getRoleSQL()->delete($role);
+        $this->getInstance(RoleService::class)->deleteRole((string)$role);
         $this->setLastMessage("Le rôle $role a été supprimé");
         $this->redirect("/Role/index");
     }

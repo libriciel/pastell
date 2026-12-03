@@ -1,16 +1,17 @@
 <?php
 
+use Pastell\Service\Document\DocumentInfoService;
+use Pastell\Service\Droit\DroitService;
+use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\RootEntity;
+use Pastell\Service\Menu\MenuGaucheService;
+use Pastell\Service\TypeDossier\TypeDossierActionService;
 use Pastell\Service\TypeDossier\TypeDossierDeletionService;
 use Pastell\Service\TypeDossier\TypeDossierEditionService;
 use Pastell\Service\TypeDossier\TypeDossierExportService;
 use Pastell\Service\TypeDossier\TypeDossierImportService;
-use Pastell\Service\TypeDossier\TypeDossierUtilService;
 use Pastell\Service\TypeDossier\TypeDossierManager;
-use Pastell\Service\TypeDossier\TypeDossierActionService;
-use Pastell\Service\Menu\MenuGaucheService;
-use Pastell\Service\Droit\DroitType;
-use Pastell\Service\Droit\DroitService;
+use Pastell\Service\TypeDossier\TypeDossierUtilService;
 use Pastell\ViewModel\DeleteConfirmation;
 
 class TypeDossierControler extends PastellControler
@@ -122,7 +123,7 @@ class TypeDossierControler extends PastellControler
         if ($this->getViewParameterByKey('flux_info')) {
             $id_type_dossier = $this->getViewParameterByKey('flux_info')['id_type_dossier'];
 
-            if ($this->getDocumentSQL()->isTypePresent($id_type_dossier)) {
+            if ($this->getInstance(DocumentInfoService::class)->isTypePresent((string)$id_type_dossier)) {
                 $this->setLastError(
                     "Des dossiers du type <b>$id_type_dossier</b> existent déjà sur ce Pastell. Impossible de modifier l'identifiant."
                 );
@@ -689,7 +690,7 @@ class TypeDossierControler extends PastellControler
      */
     private function verifyNoDocumentIsUsingTypeDossier($id_type_dossier, $redirectTo = '/TypeDossier/list'): void
     {
-        $entite_list = $this->getDocumentSQL()->getEntiteWhichUsedDocument($id_type_dossier);
+        $entite_list = $this->getInstance(DocumentInfoService::class)->getEntitiesUsingType((string)$id_type_dossier);
         $id_t = $this->getTypeDossierSQL()->getByIdTypeDossier($id_type_dossier);
 
         if (! $entite_list) {
@@ -720,7 +721,7 @@ class TypeDossierControler extends PastellControler
     {
         $this->commonEdition();
         $id_type_dossier = $this->getGetInfo()->get('id_type_dossier');
-        $entite_list = $this->getDocumentSQL()->getEntiteWhichUsedDocument($id_type_dossier);
+        $entite_list = $this->getInstance(DocumentInfoService::class)->getEntitiesUsingType((string)$id_type_dossier);
         $gabarit = $this->getObjectInstancier()->getInstance(Gabarit::class);
         $gabarit->setParameters([
             'entite_list' => $entite_list,

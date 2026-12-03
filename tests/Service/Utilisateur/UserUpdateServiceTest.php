@@ -70,4 +70,24 @@ class UserUpdateServiceTest extends PastellTestCase
         static::assertTrue($utilisateurSQL->isEnabled(2));
         static::assertStringContainsString('a été activé', $message);
     }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    public function testUpdateEmail(): void
+    {
+        $this->getObjectInstancier()->getInstance(UserUpdateService::class)
+            ->updateEmail(self::ID_U_ADMIN, 'johndoe@example.invalid');
+        self::assertSame(
+            'johndoe@example.invalid',
+            $this->getObjectInstancier()->getInstance(UtilisateurSQL::class)->getInfo(self::ID_U_ADMIN)['email']
+        );
+    }
+
+    public function testUpdateEmailUnknownUser(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->getObjectInstancier()->getInstance(UserUpdateService::class)
+            ->updateEmail(999, 'johndoe@example.invalid');
+    }
 }

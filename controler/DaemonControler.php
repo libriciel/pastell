@@ -2,10 +2,12 @@
 
 use Pastell\Service\Connecteur\Frequence\ConnecteurFrequenceData;
 use Pastell\Service\Connecteur\Frequence\ConnecteurFrequenceService;
+use Pastell\Service\Daemon\JobConsultationService;
+use Pastell\Service\Daemon\WorkerManagementService;
+use Pastell\Service\Droit\DroitService;
+use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Menu\MenuGaucheService;
-use Pastell\Service\Droit\DroitType;
-use Pastell\Service\Droit\DroitService;
 use Symfony\Component\Process\Process;
 
 class DaemonControler extends PastellControler
@@ -20,26 +22,17 @@ class DaemonControler extends PastellControler
         $this->setViewParameter('dont_display_breacrumbs', true);
     }
 
-    /**
-     * @return DaemonManager
-     */
-    public function getDaemonManager()
+    public function getDaemonManager(): DaemonManager
     {
         return $this->getInstance(DaemonManager::class);
     }
 
-    /**
-     * @return JobQueueSQL
-     */
-    public function getJobQueueSQL()
+    public function getJobQueueSQL(): JobQueueSQL
     {
         return $this->getInstance(JobQueueSQL::class);
     }
 
-    /**
-     * @return JobManager
-     */
-    public function getJobManager()
+    public function getJobManager(): JobManager
     {
         return $this->getInstance(JobManager::class);
     }
@@ -98,12 +91,12 @@ class DaemonControler extends PastellControler
     private function indexData(): void
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::LECTURE);
-        $this->setViewParameter('nb_worker_actif', $this->getWorkerSQL()->getNbActif());
+        $this->setViewParameter('nb_worker_actif', $this->getInstance(JobConsultationService::class)->countActiveWorkers());
         $this->setViewParameter('job_stat_info', $this->getJobQueueSQL()->getStatInfo());
         $this->setViewParameter('daemon_pid', $this->getDaemonManager()->getDaemonPID());
         $this->setViewParameter('sub_title', 'Liste de tous les travaux');
         $this->setViewParameter('return_url', urlencode('Daemon/index'));
-        $this->setViewParameter('job_list', $this->getWorkerSQL()->getJobListWithWorker());
+        $this->setViewParameter('job_list', $this->getInstance(JobConsultationService::class)->getJobList());
         $this->setViewParameter('daemonManager', $this->getObjectInstancier()->getInstance(DaemonManager::class));
     }
 
@@ -188,7 +181,7 @@ class DaemonControler extends PastellControler
         $etat_cible = $this->getGetInfo()->get('etat_cible');
         $return_url = $this->getGetInfo()->get('return_url', 'Daemon/index');
 
-        $this->getWorkerSQL()->menageAll();
+        $this->getInstance(WorkerManagementService::class)->cleanAll();
         if ($id_job) {
             $this->getJobQueueSQL()->unlock($id_job);
         }
@@ -204,9 +197,9 @@ class DaemonControler extends PastellControler
      */
     public function unlockAllAction()
     {
-        $this->getWorkerSQL()->menageAll();
-        $this->getJobQueueSQL()->unlockAll();
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
+        $this->getInstance(WorkerManagementService::class)->cleanAll();
+        $this->getJobQueueSQL()->unlockAll();
         $this->redirect('Daemon/index');
     }
 
@@ -221,20 +214,20 @@ class DaemonControler extends PastellControler
         $id_worker = $recuperateur->getInt('id_worker');
         $return_url = $recuperateur->get('return_url', 'Daemon/index');
 
-        $info = $this->getWorkerSQL()->getInfo($id_worker);
-        if (!$info) {
+        $worker_info = $this->getInstance(JobConsultationService::class)->getWorkerInfo($id_worker);
+        if (!$worker_info) {
             $this->setLastError("Ce processus n'existe pas ou plus");
             $this->redirect("$return_url");
         }
 
-        $this->getJobQueueSQL()->lock($info['id_job']);
-        $process = new Process(['kill', '-9', $info['pid']]);
+        $this->getJobQueueSQL()->lock($worker_info['id_job']);
+        $process = new Process(['kill', '-9', $worker_info['pid']]);
         $process->run();
         if (!$process->isSuccessful()) {
             $this->setLastError("Le processus n'a pas été tué : " . $process->getErrorOutput());
             $this->redirect($return_url);
         }
-        $this->getWorkerSQL()->error($info['id_worker'], "Processus tué manuellement");
+        $this->getInstance(WorkerManagementService::class)->markAsKilled((int)$worker_info['id_worker']);
 
         $this->setLastMessage("Le processus a été tué");
         $this->redirect("$return_url");
@@ -290,13 +283,13 @@ class DaemonControler extends PastellControler
             "Daemon/job?filtre=$filtre&offset=" . $this->getViewParameterByKey('offset')
         );
 
-        $this->setViewParameter('count', $this->getWorkerSQL()->getNbJob($filtre));
+        $this->setViewParameter('count', $this->getInstance(JobConsultationService::class)->countJobs((string)$filtre));
         $this->setViewParameter(
             'job_list',
-            $this->getWorkerSQL()->getJobListWithWorker(
-                $this->getViewParameterByKey('offset'),
-                $this->getViewParameterByKey('limit'),
-                $filtre
+            $this->getInstance(JobConsultationService::class)->getJobList(
+                (int)$this->getViewParameterByKey('offset'),
+                (int)$this->getViewParameterByKey('limit'),
+                (string)$filtre
             )
         );
 

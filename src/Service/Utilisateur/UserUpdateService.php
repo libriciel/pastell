@@ -79,6 +79,19 @@ final class UserUpdateService
         return $this->addToJournal($infoToRetrieve, $oldInfo, $newInfo, $entityId, $login, $userId);
     }
 
+    /**
+     * @throws UnrecoverableException
+     */
+    public function updateEmail(int $id_u, string $email): void
+    {
+        $user_info = $this->utilisateurSQL->getInfo($id_u);
+        if (!$user_info) {
+            throw new UnrecoverableException("L'utilisateur $id_u n'existe pas");
+        }
+        $this->utilisateurSQL->setEmail($id_u, $email);
+        $this->notificationDigestSQL->updateEmail($user_info['email'], $email);
+    }
+
     public function enable(int $userId): string
     {
         $info = $this->utilisateurSQL->getInfo($userId);

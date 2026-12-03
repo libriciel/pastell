@@ -112,4 +112,21 @@ class RoleServiceTest extends PastellTestCase
             $this->getObjectInstancier()->getInstance(RoleSQL::class)->getDroitList('autre')
         );
     }
+
+    public function testGetAllRole(): void
+    {
+        self::assertContains('admin', array_column($this->roleService->getAllRole(), 'role'));
+    }
+
+    public function testGetInfo(): void
+    {
+        self::assertSame('Administrateur', $this->roleService->getInfo('admin')['libelle']);
+        self::assertNull($this->roleService->getInfo('unknown'));
+    }
+
+    public function testDeleteRole(): void
+    {
+        $this->roleService->deleteRole('autre');
+        self::assertNull($this->roleService->getInfo('autre'));
+    }
 }

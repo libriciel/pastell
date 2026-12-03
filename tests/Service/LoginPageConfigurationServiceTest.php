@@ -6,6 +6,7 @@ namespace Pastell\Tests\Service;
 
 use Pastell\Service\LoginPageConfigurationService;
 use PastellTestCase;
+use UnrecoverableException;
 
 final class LoginPageConfigurationServiceTest extends PastellTestCase
 {
@@ -35,10 +36,27 @@ final class LoginPageConfigurationServiceTest extends PastellTestCase
         self::assertStringNotContainsString('<', $configuration);
     }
 
+    /**
+     * @throws UnrecoverableException
+     */
     public function testSave(): void
     {
-        self::assertTrue($this->getLoginPageConfigurationService()->save('{"title": "Bienvenue"}'));
+        $this->getLoginPageConfigurationService()->save('{"title": "Bienvenue"}');
         self::assertSame('{"title":"Bienvenue"}', $this->getLoginPageConfigurationService()->getConfiguration());
+    }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    public function testSaveInvalidJson(): void
+    {
+        $this->writeConfiguration('{"title": "Bienvenue"}');
+        $this->expectException(UnrecoverableException::class);
+        try {
+            $this->getLoginPageConfigurationService()->save('not json');
+        } finally {
+            self::assertSame('{"title":"Bienvenue"}', $this->getLoginPageConfigurationService()->getConfiguration());
+        }
     }
 
     public function testWithInvalidConfiguration(): void

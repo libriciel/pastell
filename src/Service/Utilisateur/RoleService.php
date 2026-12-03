@@ -20,6 +20,21 @@ final class RoleService
     ) {
     }
 
+    public function getAllRole(): array
+    {
+        return $this->roleSQL->getAllRole();
+    }
+
+    public function getInfo(string $role): ?array
+    {
+        return $this->roleSQL->getInfo($role) ?: null;
+    }
+
+    public function deleteRole(string $role): void
+    {
+        $this->roleSQL->delete($role);
+    }
+
     public function saveRole(string $role, string $libelle): void
     {
         if ($this->roleSQL->exists($role)) {

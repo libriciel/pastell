@@ -132,4 +132,24 @@ final class EntityInfoService
         }
         return null;
     }
+
+    public function getParentId(int $id_e): int
+    {
+        return (int)$this->entiteSQL->getEntiteMere($id_e);
+    }
+
+    public function getAllByType(string $type): array
+    {
+        return $this->entiteSQL->getAllByType($type);
+    }
+
+    public function getTopLevelEntities(int $offset, string $search): array
+    {
+        return $this->entiteSQL->getAllCollectivite($offset, $search);
+    }
+
+    public function countTopLevelEntities(string $search): int
+    {
+        return $this->entiteSQL->getNbCollectivite($search);
+    }
 }

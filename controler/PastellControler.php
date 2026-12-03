@@ -194,11 +194,11 @@ class PastellControler extends Controler
         $this->setViewParameter('menu_gauche_select', $menu_gauche_id);
     }
 
-    public function setNavigationInfo($id_e, $url)
+    public function setNavigationInfo(int $id_e, string $url): void
     {
         $this->setViewParameter(
             'navigation',
-            $this->getInstance(EntityNavigationService::class)->getNavigation((int)$this->getId_u(), (int)$id_e)
+            $this->getInstance(EntityNavigationService::class)->getNavigation((int)$this->getId_u(), $id_e)
         );
         $this->setViewParameter('navigation_url', $url);
     }
@@ -362,7 +362,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use a dedicated service instead
+     * @deprecated 4.1.26 Use getInstance() with the required SQL model class instead
      */
     public function getSQLQuery(): SQLQuery
     {
@@ -370,7 +370,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use EntityInfoService, EntityHierarchyService or a dedicated service instead
+     * @deprecated 4.1.26 Use EntityInfoService, EntityHierarchyService or EntityUpdateService instead
      */
     public function getEntiteSQL(): EntiteSQL
     {
@@ -401,7 +401,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use a dedicated service from Pastell\Service\Connecteur instead
+     * @deprecated 4.1.26 Use ConnecteurInfoService instead
      */
     public function getConnecteurEntiteSQL(): ConnecteurEntiteSQL
     {
@@ -409,7 +409,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use JobConsultationService or a dedicated service instead
+     * @deprecated 4.1.26 Use JobConsultationService or WorkerManagementService instead
      */
     public function getWorkerSQL(): WorkerSQL
     {
@@ -440,7 +440,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use UserInfoService or a dedicated service instead
+     * @deprecated 4.1.26 Use UserInfoService, UserUpdateService, UserCertificateService or UtilisateurListService instead
      */
     public function getUtilisateur(): UtilisateurSQL
     {
@@ -466,7 +466,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use DocumentInfoService or a dedicated service instead
+     * @deprecated 4.1.26 Use DocumentInfoService instead
      */
     public function getDocumentSQL(): DocumentSQL
     {
@@ -492,7 +492,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use RoleService or a dedicated service instead
+     * @deprecated 4.1.26 Use RoleService instead
      */
     public function getRoleSQL(): RoleSQL
     {
@@ -513,7 +513,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use FluxConnecteurListService or a dedicated service instead
+     * @deprecated 4.1.26 Use FluxConnecteurListService or ConnecteurInfoService instead
      */
     public function getFluxEntiteSQL(): FluxEntiteSQL
     {
@@ -536,7 +536,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use a dedicated service instead
+     * @deprecated 4.1.26 Use Extensions instead
      */
     public function getExtensionSQL(): ExtensionSQL
     {

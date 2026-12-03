@@ -38,4 +38,12 @@ class EntityUpdateServiceTest extends PastellTestCase
             $this->getObjectInstancier()->getInstance(EntityInfoService::class)->getDenomination(self::ID_E_COL)
         );
     }
+
+    public function testSetActive(): void
+    {
+        $this->entityUpdateService()->setActive(self::ID_E_SERVICE, false);
+        self::assertFalse($this->getObjectInstancier()->getInstance(EntityInfoService::class)->isActive(self::ID_E_SERVICE));
+        $this->entityUpdateService()->setActive(self::ID_E_SERVICE, true);
+        self::assertTrue($this->getObjectInstancier()->getInstance(EntityInfoService::class)->isActive(self::ID_E_SERVICE));
+    }
 }
