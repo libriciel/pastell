@@ -798,6 +798,7 @@ class DocumentAPIControllerTest extends PastellTestCase
         yield 'path ending with dot dot' => ['data/..'];
         yield 'path ending with separator' => ['data/'];
         yield 'nul byte' => ["acte.pdf\0.php"];
+        yield 'invalid UTF-8' => ["\xff/.."];
     }
 
     #[DataProvider('invalidFileNameProvider')]

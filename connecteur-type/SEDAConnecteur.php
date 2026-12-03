@@ -50,7 +50,10 @@ abstract class SEDAConnecteur extends Connecteur
             if (!FileName::isRelativePathInside((string)$filename)) {
                 throw new UnrecoverableException(
                     "Nom de fichier invalide pour l'archive : "
-                    . \json_encode($filename, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                    . \json_encode(
+                        $filename,
+                        JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                    )
                 );
             }
             $dirname = \dirname($tmp_folder . '/' . $filename);

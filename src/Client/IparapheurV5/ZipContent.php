@@ -108,7 +108,7 @@ final class ZipContent
         ) {
             throw new UnrecoverableException(
                 "Nom de fichier invalide dans l'archive : " .
-                \json_encode($filename, JSON_THROW_ON_ERROR),
+                \json_encode($filename, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
             );
         }
     }

@@ -140,7 +140,10 @@ abstract class BaseAPIController
         if (!FileName::isPlainName($base_name)) {
             throw new BadRequestException(
                 'Le paramètre file_name doit être un nom de fichier : '
-                . \json_encode($file_name, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                . \json_encode(
+                    $file_name,
+                    JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                )
             );
         }
         return $base_name;

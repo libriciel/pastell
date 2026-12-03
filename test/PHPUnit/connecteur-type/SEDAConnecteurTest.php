@@ -70,6 +70,7 @@ class SEDAConnecteurTest extends PastellTestCase
         yield 'parent directory in the middle' => ['dossier/../../escaped.php'];
         yield 'absolute path' => ['/tmp/escaped.php'];
         yield 'empty name' => [''];
+        yield 'invalid UTF-8' => ["\xff/../escaped.php"];
     }
 
     #[DataProvider('invalidFilenameProvider')]
