@@ -313,6 +313,18 @@ final class DocumentActionServiceTest extends PastellTestCase
     }
 
     /**
+     * @throws Exception
+     */
+    public function testCheckActionNotPossible(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage("L'action « not-possible »  n'est pas permise : role_id_e n'est pas vérifiée");
+        $this->documentActionService->checkActionPossible(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'not-possible');
+    }
+
+    /**
      * @throws UnrecoverableException
      */
     public function testGetChoiceActionName(): void

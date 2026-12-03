@@ -147,6 +147,33 @@ class DocumentAPIControllerTest extends PastellTestCase
         $this->assertEquals('foo', $info['data']['test_external_data']);
     }
 
+    public function testPatchExternalDataPassesField(): void
+    {
+        $id_d = $this->createTestDocument();
+        $actionExecutorFactory = $this->createMock(ActionExecutorFactory::class);
+        $actionExecutorFactory->expects(self::once())
+            ->method('goChoice')
+            ->with(
+                1,
+                self::ID_U_ADMIN,
+                $id_d,
+                'test-external-data',
+                self::identicalTo(true),
+                self::identicalTo('test_external_data'),
+                0
+            );
+        $this->getObjectInstancier()->setInstance(ActionExecutorFactory::class, $actionExecutorFactory);
+        $this->getObjectInstancier()->setInstance(
+            DocumentAPIController::class,
+            $this->getObjectInstancier()->newInstance(DocumentAPIController::class)
+        );
+
+        $this->getInternalAPI()->patch(
+            "entite/1/document/$id_d/externalData/test_external_data",
+            ['choix' => 'foo']
+        );
+    }
+
     public function testPatchExternalDataFailed()
     {
         $id_d = $this->createTestDocument();
