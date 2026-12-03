@@ -717,4 +717,24 @@ class ConnecteurAPIControllerTest extends PastellTestCase
         $this->expectExceptionMessage('Acces interdit id_e=1, droit=connecteur:edition,id_u=3');
         $this->getInternalAPIAsUser($userId)->delete('/entite/1/connecteur/12/file/champs5');
     }
+
+    public function testPostFileKeepsBaseNameOfFileNameWithPath(): void
+    {
+        $this->getInternalAPI()->post(
+            '/entite/1/connecteur/12/file/champs5',
+            ['file_name' => '../../data/config/zz.php', 'file_content' => 'test...']
+        );
+        self::assertSame('zz.php', $this->getConnecteurFactory()->getConnecteurConfig(12)->getFileName('champs5'));
+    }
+
+    public function testPostChunkRejectsInvalidFileName(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage('doit être un nom de fichier');
+        $this->getInternalAPI()->post(
+            '/entite/1/connecteur/12/chunk/champs5/0',
+            ['file_name' => '../../data/config/..']
+        );
+    }
 }

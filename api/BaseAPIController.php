@@ -2,6 +2,7 @@
 
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
+use Pastell\Utilities\FileName;
 
 abstract class BaseAPIController
 {
@@ -118,6 +119,34 @@ abstract class BaseAPIController
             return $default;
         }
         return $this->request[$key];
+    }
+
+    /**
+     * @throws BadRequestException
+     * @throws JsonException
+     * @todo v6: refuse a file name containing a path instead of truncating it.
+     */
+    protected function getFileNameFromRequest(): ?string
+    {
+        $file_name = $this->getFromRequest('file_name', null);
+        if ($file_name === null || $file_name === '') {
+            return $file_name;
+        }
+        if (!\is_string($file_name)) {
+            throw new BadRequestException('Le paramètre file_name doit être une chaîne de caractères');
+        }
+        $path_parts = \explode('/', \str_replace('\\', '/', $file_name));
+        $base_name = \end($path_parts);
+        if (!FileName::isPlainName($base_name)) {
+            throw new BadRequestException(
+                'Le paramètre file_name doit être un nom de fichier : '
+                . \json_encode(
+                    $file_name,
+                    JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                )
+            );
+        }
+        return $base_name;
     }
 
     public function getRequest()

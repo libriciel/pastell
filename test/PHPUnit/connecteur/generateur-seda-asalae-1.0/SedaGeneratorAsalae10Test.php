@@ -35,4 +35,11 @@ final class SedaGeneratorAsalae10Test extends AbstractSedaGeneratorConnectorTest
         $this->expectExceptionMessage('Aucun fichier à archiver');
         $sedaGeneriqueConnector->generateArchive(new \FluxDataTest([]), 'empty');
     }
+
+    public function testFileNameWithPathIsRefused(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage('Nom de fichier invalide pour l\'archive : "../../data/config/zz.php"');
+        $this->generateArchiveWithDocumentFileName('../../data/config/zz.php');
+    }
 }

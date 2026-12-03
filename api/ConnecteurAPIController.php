@@ -424,7 +424,7 @@ class ConnecteurAPIController extends BaseAPIController
         $field_name = $this->getFromQueryArgs(4);
         $file_number = $this->getFromQueryArgs(5) ?: 0;
 
-        $file_name = $this->getFromRequest('file_name');
+        $file_name = $this->getFileNameFromRequest() ?? '';
 
         $fileUploader = $this->getFileUploader();
         $file_content = $fileUploader->getFileContent('file_content');
@@ -508,7 +508,7 @@ class ConnecteurAPIController extends BaseAPIController
         $field_name = $this->getFromQueryArgs(4);
         $file_number = $this->getFromQueryArgs(5);
         $file_number = $file_number === '' || $file_number === false ? 0 : (int)$file_number;
-        $file_name = $this->getFromRequest('file_name');
+        $file_name = $this->getFileNameFromRequest();
 
         if (!isset($field_name, $file_name)) {
             throw new BadRequestException('Les paramètres field_name et file_name sont obligatoires');
