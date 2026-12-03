@@ -3,6 +3,7 @@
 use Pastell\Mailer\Mailer;
 use Pastell\Service\Journal\JournalEntryService;
 use Pastell\Service\LoginAttemptLimit;
+use Pastell\Service\LoginPageConfigurationService;
 use Pastell\Service\PasswordEntropy;
 use Pastell\Service\Utilisateur\PasswordResetService;
 use Pastell\Service\Utilisateur\UserPasswordService;
@@ -203,7 +204,10 @@ class ConnexionControler extends PastellControler
     {
         $this->setViewParameter('message_connexion', false);
 
-        $this->setViewParameter('login_page_configuration', $this->getLoginPageConfiguration());
+        $this->setViewParameter(
+            'login_page_configuration',
+            $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
+        );
         $this->setViewParameter('page', 'connexion');
         $this->setViewParameter('page_title', 'Connexion');
         $this->setViewParameter('request_uri', $this->getGetInfo()->get('request_uri'));
@@ -235,7 +239,10 @@ class ConnexionControler extends PastellControler
             $this->setViewParameter('login', $utilisateurInfo['login']);
         }
 
-        $this->setViewParameter('login_page_configuration', $this->getLoginPageConfiguration());
+        $this->setViewParameter(
+            'login_page_configuration',
+            $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
+        );
         $this->setViewParameter('page', 'connexion');
         $this->setViewParameter('page_title', 'Connexion');
         $this->setViewParameter('request_uri', $this->getGetInfo()->get('request_uri'));
@@ -279,7 +286,10 @@ class ConnexionControler extends PastellControler
         }
 
         $this->setViewParameter('config', $config);
-        $this->setViewParameter('login_page_configuration', $this->getLoginPageConfiguration());
+        $this->setViewParameter(
+            'login_page_configuration',
+            $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
+        );
         $this->setViewParameter('page', 'oublie_identifiant');
         $this->setViewParameter('page_title', 'Oubli des identifiants');
         $this->render('connexion/password_reset.html.twig');
@@ -296,7 +306,10 @@ class ConnexionControler extends PastellControler
         $recuperateur = $this->getGetInfo();
         $passwordEntropy = $this->getObjectInstancier()->getInstance(PasswordEntropy::class);
         $this->setViewParameter('password_min_entropy', $passwordEntropy->getEntropyForDisplay());
-        $this->setViewParameter('login_page_configuration', $this->getLoginPageConfiguration());
+        $this->setViewParameter(
+            'login_page_configuration',
+            $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
+        );
 
         $this->setViewParameter('mail_verif_password', $recuperateur->get('mail_verif'));
         $this->setViewParameter('page', 'oublie_identifiant');

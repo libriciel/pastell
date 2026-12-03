@@ -8,6 +8,7 @@ use Exception;
 use NotFoundException;
 use Pastell\Service\Utilisateur\UserInfoService;
 use PastellTestCase;
+use UtilisateurSQL;
 
 final class UserInfoServiceTest extends PastellTestCase
 {
@@ -58,5 +59,12 @@ final class UserInfoServiceTest extends PastellTestCase
         $this->expectException(Exception::class);
         $this->expectExceptionMessage("Aucun paramètre permettant la recherche de l'utilisateur n'a été renseigné");
         $this->getUserInfoService()->getUserFromData([]);
+    }
+
+    public function testIsEnabled(): void
+    {
+        self::assertTrue($this->getUserInfoService()->isEnabled(self::ID_U_ADMIN));
+        $this->getObjectInstancier()->getInstance(UtilisateurSQL::class)->disable(self::ID_U_ADMIN);
+        self::assertFalse($this->getUserInfoService()->isEnabled(self::ID_U_ADMIN));
     }
 }

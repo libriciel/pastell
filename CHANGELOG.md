@@ -67,6 +67,11 @@
   `fixModuleChamps()` et `bulkModification()` dépréciées car inutilisées #2647
 - Méthode `chunkUploadAction()` de `DocumentControler` dépréciée au profit de
   `DonneesFormulaireControler::chunkUploadAction()` #2647
+- Méthodes `getSQLQuery()`, `getEntiteSQL()`, `getConnecteurEntiteSQL()`, `getWorkerSQL()`, `getUtilisateur()`,
+  `getDocumentSQL()`, `getRoleSQL()`, `getFluxEntiteSQL()` et `getExtensionSQL()` de `PastellControler` dépréciées au
+  profit de services dédiés #2653
+- Méthode `getLoginPageConfiguration()` de `PastellControler` dépréciée au profit du service
+  `LoginPageConfigurationService` #2653
 
 ### Sécurité
 
