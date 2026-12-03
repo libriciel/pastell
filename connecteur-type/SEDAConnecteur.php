@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Pastell\Utilities\FileName;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
 
@@ -46,7 +47,12 @@ abstract class SEDAConnecteur extends Connecteur
             if (!$filepath) {
                 break;
             }
-            $this->checkArchiveFilename((string)$filename);
+            if (!FileName::isRelativePathInside((string)$filename)) {
+                throw new UnrecoverableException(
+                    "Nom de fichier invalide pour l'archive : "
+                    . \json_encode($filename, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                );
+            }
             $dirname = \dirname($tmp_folder . '/' . $filename);
             $filesystem = new Filesystem();
             if (!$filesystem->exists($dirname)) {
@@ -70,26 +76,6 @@ abstract class SEDAConnecteur extends Connecteur
             $exitCode = $process->getExitCode();
             throw new \RuntimeException(
                 "Impossible de créer le fichier d'archive $archive_path - status : $exitCode - output: $output"
-            );
-        }
-    }
-
-    /**
-     * The name may contain subdirectories (content of a ZIP file), but must stay inside the
-     * archive folder: absolute paths and ".." segments are refused.
-     *
-     * @throws UnrecoverableException
-     */
-    private function checkArchiveFilename(string $filename): void
-    {
-        if (
-            $filename === ''
-            || \str_starts_with($filename, '/')
-            || \str_contains($filename, "\0")
-            || \in_array('..', \explode('/', $filename), true)
-        ) {
-            throw new UnrecoverableException(
-                "Nom de fichier invalide pour l'archive : " . \json_encode($filename, JSON_UNESCAPED_UNICODE)
             );
         }
     }

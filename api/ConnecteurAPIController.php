@@ -424,7 +424,7 @@ class ConnecteurAPIController extends BaseAPIController
         $field_name = $this->getFromQueryArgs(4);
         $file_number = $this->getFromQueryArgs(5) ?: 0;
 
-        $file_name = $this->getFileNameFromRequest();
+        $file_name = $this->getFileNameFromRequest() ?? '';
 
         $fileUploader = $this->getFileUploader();
         $file_content = $fileUploader->getFileContent('file_content');

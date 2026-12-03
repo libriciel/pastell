@@ -27,7 +27,7 @@ class SEDAConnecteurTest extends PastellTestCase
 
     private function getSEDAConnecteur(): SEDAConnecteur
     {
-        return new class (60) extends SEDAConnecteur {
+        return new class (archiveCreationTimeout: 60) extends SEDAConnecteur {
             public function setConnecteurConfig(DonneesFormulaire $donneesFormulaire)
             {
             }
@@ -89,9 +89,6 @@ class SEDAConnecteurTest extends PastellTestCase
         self::assertFileDoesNotExist($this->workDir . '/archive.tar.gz');
     }
 
-    /**
-     * The chain of the audit report: enough ".." to reach "/", then an absolute directory.
-     */
     public function testGenerateArchiveDoesNotWriteToArbitraryDirectory(): void
     {
         $target = $this->workDir . '/config';

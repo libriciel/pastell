@@ -209,18 +209,9 @@ abstract class AbstractSedaGeneratorConnectorTestCase extends PastellTestCase
      * @throws UnrecoverableException
      * @throws Exception
      */
-    public function testFileNameWithPathKeepsOnlyBaseName(): void
+    protected function generateArchiveWithDocumentFileName(string $filename): string
     {
-        $sentFiles = [];
-        $this->setCurl(function (array $json_data) use (&$sentFiles) {
-            \array_walk_recursive($json_data, function ($value, $key) use (&$sentFiles) {
-                if (\in_array($key, ['Filename', 'Uri'], true)) {
-                    $sentFiles[] = $value;
-                }
-            });
-            return true;
-        });
-
+        $this->setCurl(fn() => true);
         $id_ce = $this->createSedaGeneriqueConnector();
         $connecteurConfig = $this->getConnecteurFactory()->getConnecteurConfig($id_ce);
         $connecteurConfig->addFileFromCopy(
@@ -238,21 +229,14 @@ abstract class AbstractSedaGeneratorConnectorTestCase extends PastellTestCase
         $sedaGeneriqueConnector = $this->getConnecteurFactory()->getConnecteurById($id_ce);
         $id_d = $this->createDossier();
         $docDonneesFormulaire = $this->getDonneesFormulaireFactory()->get($id_d);
-        $docDonneesFormulaire->addFileFromData('arrete', '../../data/config/zz.php', '<?php // content');
+        $docDonneesFormulaire->addFileFromData('arrete', $filename, '<?php // content');
         $sedaGeneriqueConnector->setDocDonneesFormulaire($docDonneesFormulaire);
-
         $fluxData = new FluxDataTestSedaGenerique();
         $sedaGeneriqueConnector->getBordereau($fluxData);
 
-        self::assertContains('zz.php', $sentFiles);
-        foreach ($sentFiles as $name) {
-            self::assertStringNotContainsString('..', $name);
-        }
-        $archiveNames = \array_column($fluxData->getFileList(), 'filename');
-        self::assertNotEmpty($archiveNames);
-        foreach ($archiveNames as $name) {
-            self::assertStringNotContainsString('..', $name);
-        }
+        $archive_path = $this->tmp_folder . '/archive.tar.gz';
+        $sedaGeneriqueConnector->generateArchive($fluxData, $archive_path);
+        return $archive_path;
     }
 
     /**

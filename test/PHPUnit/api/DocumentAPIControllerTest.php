@@ -750,7 +750,8 @@ class DocumentAPIControllerTest extends PastellTestCase
             $destination = $chunkDirectory . '/' . $chunkName;
             copy($source, $destination);
             $response = $this->getInternalAPI()->post(
-                "entite/1/document/$id_d/chunk/fichier/0"
+                "entite/1/document/$id_d/chunk/fichier/0",
+                ['file_name' => 'toto.txt']
             );
 
             static::assertSame('success', $response['result']);
@@ -823,5 +824,16 @@ class DocumentAPIControllerTest extends PastellTestCase
         $this->expectException(BadRequestException::class);
         $this->expectExceptionMessage('doit être un nom de fichier');
         $this->getInternalAPI()->post("entite/1/document/$id_d/chunk/fichier/0", ['file_name' => $fileName]);
+    }
+
+    public function testSendFileRejectsNonStringFileName(): void
+    {
+        $id_d = $this->createTestDocument();
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage('Le paramètre file_name doit être une chaîne de caractères');
+        $this->getInternalAPI()->post(
+            "entite/1/document/$id_d/file/fichier/0",
+            ['file_name' => ['acte.pdf'], 'file_content' => 'xxxx']
+        );
     }
 }
