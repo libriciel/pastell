@@ -499,19 +499,15 @@ class DocumentAPIController extends BaseAPIController
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
 
-        $not_possible_reason = $this->documentActionService
-            ->getActionNotPossibleReason($id_e, $this->getUserId(), $id_d, Action::MODIFICATION);
-        if ($not_possible_reason !== null) {
-            throw new ForbiddenException("L'action « modification »  n'est pas permise : $not_possible_reason");
-        }
+        $this->checkModificationPossible($id_e, $id_d);
 
         $this->actionExecutorFactory->goChoice(
             $id_e,
             $this->getUserId(),
             $id_d,
             $this->documentActionService->getChoiceActionName($type, $field_name),
-            $field_name,
             true,
+            $field_name,
             0,
             $this->getRequest()
         );
@@ -584,11 +580,8 @@ class DocumentAPIController extends BaseAPIController
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
 
-        $not_possible_reason = $this->documentActionService
-            ->getActionNotPossibleReason($id_e, $this->getUserId(), $id_d, Action::MODIFICATION);
-        if ($not_possible_reason !== null) {
-            throw new Exception("L'action « modification »  n'est pas permise");
-        }
+        $this->documentActionService
+            ->checkActionPossible($id_e, $this->getUserId(), $id_d, Action::MODIFICATION);
 
         $this->documentFileService->addFileFromContent(
             $id_e,
@@ -623,11 +616,7 @@ class DocumentAPIController extends BaseAPIController
             throw new BadRequestException('Les paramètres field_name et file_name sont obligatoires');
         }
 
-        $not_possible_reason = $this->documentActionService
-            ->getActionNotPossibleReason($id_e, $this->getUserId(), $id_d, Action::MODIFICATION);
-        if ($not_possible_reason !== null) {
-            throw new ForbiddenException("L'action « modification »  n'est pas permise : $not_possible_reason");
-        }
+        $this->checkModificationPossible($id_e, $id_d);
 
         try {
             $chunkRequest = new ChunkRequest();
@@ -670,11 +659,7 @@ class DocumentAPIController extends BaseAPIController
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
 
-        $not_possible_reason = $this->documentActionService
-            ->getActionNotPossibleReason($id_e, $this->getUserId(), $id_d, $action);
-        if ($not_possible_reason !== null) {
-            throw new Exception("L'action « $action »  n'est pas permise : $not_possible_reason");
-        }
+        $this->documentActionService->checkActionPossible($id_e, $this->getUserId(), $id_d, $action);
 
         $message = $this->documentActionService->execute(
             $id_e,
@@ -686,6 +671,20 @@ class DocumentAPIController extends BaseAPIController
             $action_params
         );
         return ['result' => true, 'message' => $message];
+    }
+
+    /**
+     * @throws ForbiddenException
+     * @throws Exception
+     */
+    private function checkModificationPossible(int $id_e, string $id_d): void
+    {
+        try {
+            $this->documentActionService
+                ->checkActionPossible($id_e, $this->getUserId(), $id_d, Action::MODIFICATION);
+        } catch (UnrecoverableException $e) {
+            throw new ForbiddenException($e->getMessage(), 0, $e);
+        }
     }
 
     /**
