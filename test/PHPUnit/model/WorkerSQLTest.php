@@ -85,14 +85,14 @@ class WorkerSQLTest extends PastellTestCase
     /**
      * @throws Exception
      */
-    private function createJob(): string
+    private function createJob(): int
     {
         $job = new Job();
         $job->type = Job::TYPE_DOCUMENT;
         $job->etat_source = 'source';
         $job->etat_cible = 'cible';
         $job->next_try = date('Y-M-d', strtotime('yesterday'));
-        return $this->jobQueueSQL->createJob($job);
+        return $this->jobQueueSQL->insert($job);
     }
 
     /**
@@ -188,7 +188,7 @@ class WorkerSQLTest extends PastellTestCase
         $job->id_e = 1;
         $job->id_verrou = 'VERROU';
         $job->next_try = date('Y-M-d', strtotime('yesterday'));
-        $id_job_1 = $this->jobQueueSQL->createJob($job);
+        $id_job_1 = $this->jobQueueSQL->insert($job);
 
         $id_job_list = $this->workerSQL->getJobsToLaunch(5, $this->globalDaemon->id_daemon);
         $this->assertEquals([$id_job_1], $id_job_list);
@@ -200,7 +200,7 @@ class WorkerSQLTest extends PastellTestCase
         static::assertEquals(['VERROU'], $all_verrou);
 
         $job->id_d = 'ABCD';
-        $this->jobQueueSQL->createJob($job);
+        $this->jobQueueSQL->insert($job);
         $id_job_list = $this->workerSQL->getJobsToLaunch(5, $this->globalDaemon->id_daemon);
         static::assertEmpty($id_job_list);
     }
@@ -218,10 +218,10 @@ class WorkerSQLTest extends PastellTestCase
         $job->id_e = 1;
         $job->id_verrou = 'VERROU';
         $job->next_try = date('Y-M-d', strtotime('yesterday'));
-        $id_job_1 = $this->jobQueueSQL->createJob($job);
+        $id_job_1 = $this->jobQueueSQL->insert($job);
 
         $job->id_d = 'ABCD';
-        $this->jobQueueSQL->createJob($job);
+        $this->jobQueueSQL->insert($job);
 
         $id_job_list = $this->workerSQL->getJobsToLaunch(5, $this->globalDaemon->id_daemon);
         $this->assertEquals([$id_job_1], $id_job_list);
@@ -240,7 +240,7 @@ class WorkerSQLTest extends PastellTestCase
         $job->id_e = 1;
         $job->id_verrou = 'VERROU';
         $job->next_try = date('Y-M-d', strtotime('yesterday'));
-        return (int)$this->jobQueueSQL->createJob($job);
+        return $this->jobQueueSQL->insert($job);
     }
 
     /**
@@ -277,7 +277,7 @@ class WorkerSQLTest extends PastellTestCase
     /**
      * @throws Exception
      */
-    private function addJobWithDaemon(int $id_daemon): string
+    private function addJobWithDaemon(int $id_daemon): int
     {
         $job = new Job();
         $job->type = Job::TYPE_DOCUMENT;
@@ -288,7 +288,7 @@ class WorkerSQLTest extends PastellTestCase
         $job->id_verrou = 'VERROU';
         $job->next_try = date('Y-M-d', strtotime('yesterday'));
         $job->id_daemon = $id_daemon;
-        return $this->jobQueueSQL->createJob($job);
+        return $this->jobQueueSQL->insert($job);
     }
 
     /**
@@ -313,7 +313,7 @@ class WorkerSQLTest extends PastellTestCase
         $job->etat_cible = 'cible';
         $job->next_try = date('Y-M-d', strtotime('yesterday'));
         $job->id_ce = 1;
-        $id_job = $this->jobQueueSQL->createJob($job);
+        $id_job = $this->jobQueueSQL->insert($job);
         $id_worker = $this->workerSQL->create(42);
         $this->workerSQL->attachJob($id_worker, $id_job);
 
@@ -325,7 +325,7 @@ class WorkerSQLTest extends PastellTestCase
 
     public function testUnlockedJobsToLaunch(): void
     {
-        $id_job = (int)$this->createJob();
+        $id_job = $this->createJob();
         $this->addJobWithVerrou();
 
         $job_list = $this->workerSQL->getUnlockedJobsToLaunch(5);

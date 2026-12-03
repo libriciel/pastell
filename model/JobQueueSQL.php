@@ -135,6 +135,7 @@ SQL;
      * @param Job $job
      * @return string
      * @throws Exception
+     * @deprecated 4.1.26 Use JobCreationService::create() instead
      */
     public function createJob(Job $job)
     {
@@ -145,6 +146,28 @@ SQL;
         $this->query($sql, $job->type, $job->id_e, $job->id_d, $job->id_u, $job->etat_source, $job->etat_cible, $job->id_ce, $job->id_verrou, $job->next_try, $job->id_daemon);
         $id_job = $this->lastInsertId();
         return $id_job;
+    }
+
+    public function insert(Job $job): int
+    {
+        $sql = <<<SQL
+INSERT INTO job_queue (type, id_e, id_d, id_u, etat_source, etat_cible, id_ce, id_verrou, next_try, id_daemon)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+SQL;
+        $this->query(
+            $sql,
+            $job->type,
+            $job->id_e,
+            $job->id_d,
+            $job->id_u,
+            $job->etat_source,
+            $job->etat_cible,
+            $job->id_ce,
+            $job->id_verrou,
+            $job->next_try,
+            $job->id_daemon
+        );
+        return (int)$this->lastInsertId();
     }
 
     public function updateJob(Job $job)
@@ -286,6 +309,9 @@ SQL;
         return $this->mapResultToJobList($result);
     }
 
+    /**
+     * @deprecated 4.1.26 no longer used, to be deleted in 6.0.0
+     */
     public function getJobLock()
     {
         $sql = "SELECT * FROM job_queue " .

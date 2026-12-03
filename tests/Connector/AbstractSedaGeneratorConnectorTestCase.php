@@ -205,6 +205,42 @@ abstract class AbstractSedaGeneratorConnectorTestCase extends PastellTestCase
 
     /**
      * @throws NotFoundException
+     * @throws DonneesFormulaireException
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    protected function generateArchiveWithDocumentFileName(string $filename): string
+    {
+        $this->setCurl(fn() => true);
+        $id_ce = $this->createSedaGeneriqueConnector();
+        $connecteurConfig = $this->getConnecteurFactory()->getConnecteurConfig($id_ce);
+        $connecteurConfig->addFileFromCopy(
+            'files',
+            'file.xml',
+            __DIR__ . '/fixtures/seda-test-cases/nominal/files.xml',
+        );
+        $connecteurConfig->addFileFromCopy(
+            'data',
+            'data.json',
+            __DIR__ . '/fixtures/seda-test-cases/nominal/data.json',
+        );
+
+        /** @var AbstractSedaGeneratorConnector $sedaGeneriqueConnector */
+        $sedaGeneriqueConnector = $this->getConnecteurFactory()->getConnecteurById($id_ce);
+        $id_d = $this->createDossier();
+        $docDonneesFormulaire = $this->getDonneesFormulaireFactory()->get($id_d);
+        $docDonneesFormulaire->addFileFromData('arrete', $filename, '<?php // content');
+        $sedaGeneriqueConnector->setDocDonneesFormulaire($docDonneesFormulaire);
+        $fluxData = new FluxDataTestSedaGenerique();
+        $sedaGeneriqueConnector->getBordereau($fluxData);
+
+        $archive_path = $this->tmp_folder . '/archive.tar.gz';
+        $sedaGeneriqueConnector->generateArchive($fluxData, $archive_path);
+        return $archive_path;
+    }
+
+    /**
+     * @throws NotFoundException
      * @throws SimpleXMLWrapperException
      * @throws DonneesFormulaireException
      * @throws JsonException
