@@ -9,6 +9,7 @@ use ConnecteurFactory;
 final class HelpUrlService
 {
     private const CONNECTOR_TYPE = 'help-url';
+    private const HELP_URL_FIELD = 'help_url';
 
     public function __construct(
         private readonly ConnecteurFactory $connecteurFactory,
@@ -21,6 +22,6 @@ final class HelpUrlService
         if ($donneesFormulaire === false) {
             return '';
         }
-        return (string)$donneesFormulaire->get('help_url');
+        return (string)$donneesFormulaire->get(self::HELP_URL_FIELD);
     }
 }

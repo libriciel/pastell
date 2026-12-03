@@ -3,14 +3,15 @@
 use Pastell\Configuration\ConnectorValidation;
 use Pastell\Configuration\DocumentTypeValidation;
 use Pastell\Mailer\Mailer;
+use Pastell\Service\Connecteur\ConnecteurInfoService;
 use Pastell\Service\Connecteur\MissingConnecteurService;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\RootEntity;
-use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\Service\FeatureToggle\DisplayFeatureToggleInTestPage;
 use Pastell\Service\FeatureToggleService;
 use Pastell\Service\LoginPageConfigurationService;
+use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\Service\Pack\PackService;
 use Pastell\System\HealthCheck;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
@@ -412,16 +413,18 @@ class SystemControler extends PastellControler
      */
     public function doLoginPageConfigurationAction()
     {
-        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
-
         $configuration = (string)$this->getPostInfo()->get(LOGIN_PAGE_CONFIGURATION);
 
-        if (!$this->getInstance(LoginPageConfigurationService::class)->save($configuration)) {
-            $this->setLastError("Impossible d'enregistrer la configuration de la page de connexion");
-        } else {
-            $this->setLastMessage('La configuration de la page de connexion a été enregistrée');
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
+
+        try {
+            $this->getInstance(LoginPageConfigurationService::class)->save($configuration);
+        } catch (UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect('System/loginPageConfiguration');
         }
 
+        $this->setLastMessage('La configuration de la page de connexion a été enregistrée');
         $this->redirect('System/loginPageConfiguration');
     }
 
@@ -436,7 +439,7 @@ class SystemControler extends PastellControler
         $detail_manquant_list = [];
         $connecteur_manquant_list = $this->getConnecteurFactory()->getManquant();
         foreach ($connecteur_manquant_list as $id_connecteur) {
-            $id_ce_list = $this->getConnecteurEntiteSQL()->getAllById($id_connecteur);
+            $id_ce_list = $this->getInstance(ConnecteurInfoService::class)->getAllByConnecteurId((string)$id_connecteur);
             foreach ($id_ce_list as $connecteur_info) {
                 $detail_manquant_list[$id_connecteur][] = $connecteur_info;
             }

@@ -184,4 +184,10 @@ class ExtensionsTest extends PastellTestCase
         yield ['3.0.9999', false];
         yield ['3.9999', false];
     }
+
+    public function testGetExtensionInfo(): void
+    {
+        self::assertSame($this->getExtensionTestPath(), $this->getExtensionsTest()->getExtensionInfo(42)['path']);
+        self::assertNull($this->getExtensions([])->getExtensionInfo(42));
+    }
 }

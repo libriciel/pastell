@@ -84,4 +84,21 @@ final class FluxConnecteurListServiceTest extends PastellTestCase
             $this->getFluxConnecteurListService()->getPossiblePackList($module_list)
         );
     }
+
+    public function testGetAssociatedConnecteur(): void
+    {
+        $id_ce = (int)$this->createConnector('test', 'Connecteur de test')['id_ce'];
+        $this->associateFluxWithConnector($id_ce, 'test', 'test');
+
+        $connecteur_info = $this->getFluxConnecteurListService()->getAssociatedConnecteur(
+            self::ID_E_COL,
+            'test',
+            'test',
+            0
+        );
+        self::assertSame($id_ce, (int)$connecteur_info['id_ce']);
+        self::assertNull($this->getFluxConnecteurListService()->getAssociatedConnecteur(self::ID_E_COL, 'test', 'unknown', 0));
+        $association_list = $this->getFluxConnecteurListService()->getDirectAssociationList(self::ID_E_COL);
+        self::assertSame($id_ce, (int)$association_list['test']['test'][0]['id_ce']);
+    }
 }

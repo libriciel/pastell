@@ -56,7 +56,7 @@ class FluxControler extends PastellControler
         if ($id_e) {
             /** @var FluxEntiteHeritageSQL $fluxEntiteHeritageSQL */
             $fluxEntiteHeritageSQL = $this->getInstance(FluxEntiteHeritageSQL::class);
-            $this->setViewParameter('id_e_mere', $this->getEntiteSQL()->getEntiteMere($id_e));
+            $this->setViewParameter('id_e_mere', $this->getInstance(EntityInfoService::class)->getParentId($id_e));
             $this->setViewParameter('all_herited', $fluxEntiteHeritageSQL->hasInheritanceAllFlux($id_e));
 
             $fluxConnecteurListService = $this->getFluxConnecteurListService();
@@ -79,7 +79,7 @@ class FluxControler extends PastellControler
             }
 
             $this->setViewParameter('all_connecteur_type', $all_type);
-            $this->setViewParameter('all_flux_entite', $this->getFluxEntiteSQL()->getAllWithSameType($id_e));
+            $this->setViewParameter('all_flux_entite', $this->getFluxConnecteurListService()->getDirectAssociationList($id_e));
             if (isset($this->getViewParameterByKey('all_flux_entite')['global'])) {
                 $this->setViewParameter('all_flux_global', $this->getViewParameterByKey('all_flux_entite')['global']);
             } else {
@@ -109,7 +109,7 @@ class FluxControler extends PastellControler
         }
 
         $fluxEntiteHeritageSQL = $this->getInstance(FluxEntiteHeritageSQL::class);
-        $this->setViewParameter('id_e_mere', $this->getEntiteSQL()->getEntiteMere($id_e));
+        $this->setViewParameter('id_e_mere', $this->getInstance(EntityInfoService::class)->getParentId($id_e));
         $this->setViewParameter('all_herited', $fluxEntiteHeritageSQL->hasInheritanceAllFlux($id_e));
         $this->setViewParameter(
             'flux_connecteur_list',
@@ -161,7 +161,12 @@ class FluxControler extends PastellControler
         }
 
         $entite_denomination = $this->getInstance(EntityInfoService::class)->getDenomination($id_e);
-        $connecteur_info = $this->getFluxEntiteSQL()->getConnecteur($id_e, $flux, $type_connecteur, $num_same_type);
+        $connecteur_info = $this->getFluxConnecteurListService()->getAssociatedConnecteur(
+            $id_e,
+            (string)$flux,
+            (string)$type_connecteur,
+            $num_same_type
+        );
         if ($connecteur_info) {
             $connecteur_info = RootEntity::addDenomination([$connecteur_info])[0];
         }

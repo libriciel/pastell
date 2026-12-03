@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pastell\Service;
 
 use JsonException;
+use UnrecoverableException;
 
 final class LoginPageConfigurationService
 {
@@ -31,8 +32,18 @@ final class LoginPageConfigurationService
         }
     }
 
-    public function save(string $configuration): bool
+    /**
+     * @throws UnrecoverableException
+     */
+    public function save(string $configuration): void
     {
-        return file_put_contents($this->loginPageConfigurationLocation, $configuration) !== false;
+        try {
+            json_decode($configuration, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new UnrecoverableException("La configuration de la page de connexion n'est pas un JSON valide");
+        }
+        if (file_put_contents($this->loginPageConfigurationLocation, $configuration) === false) {
+            throw new UnrecoverableException("Impossible d'enregistrer la configuration de la page de connexion");
+        }
     }
 }

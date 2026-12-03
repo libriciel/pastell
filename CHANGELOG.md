@@ -2,6 +2,10 @@
 
 ## [4.1.26] - 2026-12-07
 
+### Évolutions
+
+- Configuration de la page de connexion : une configuration qui n'est pas un JSON valide est refusée #2653
+
 ### Corrections
 
 - Envoi d'un acte à S²low : les caractères typographiques de l'objet ne sont plus remplacés par « ? » #2630
@@ -67,9 +71,17 @@
   `fixModuleChamps()` et `bulkModification()` dépréciées car inutilisées #2647
 - Méthode `chunkUploadAction()` de `DocumentControler` dépréciée au profit de
   `DonneesFormulaireControler::chunkUploadAction()` #2647
-- Méthodes `getSQLQuery()`, `getEntiteSQL()`, `getConnecteurEntiteSQL()`, `getWorkerSQL()`, `getUtilisateur()`,
-  `getDocumentSQL()`, `getRoleSQL()`, `getFluxEntiteSQL()` et `getExtensionSQL()` de `PastellControler` dépréciées au
-  profit de services dédiés #2653
+- Méthodes de `PastellControler` dépréciées #2653 :
+  - `getEntiteSQL()` au profit de `EntityInfoService`, `EntityHierarchyService` et `EntityUpdateService`
+  - `getConnecteurEntiteSQL()` au profit de `ConnecteurInfoService`
+  - `getWorkerSQL()` au profit de `JobConsultationService` et `WorkerManagementService`
+  - `getUtilisateur()` au profit de `UserInfoService`, `UserUpdateService`, `UserCertificateService` et
+    `UtilisateurListService`
+  - `getDocumentSQL()` au profit de `DocumentInfoService`
+  - `getRoleSQL()` au profit de `RoleService`
+  - `getFluxEntiteSQL()` au profit de `FluxConnecteurListService` et `ConnecteurInfoService`
+- Méthode `getSQLQuery()` de `PastellControler` dépréciée au profit de `getInstance()` sur la classe SQL voulue #2653
+- Méthode `getExtensionSQL()` de `PastellControler` dépréciée au profit de `Extensions` #2653
 - Méthode `getLoginPageConfiguration()` de `PastellControler` dépréciée au profit du service
   `LoginPageConfigurationService` #2653
 
@@ -85,6 +97,8 @@
   (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2649
 - Faille de traversée de chemin
   (CVSS 8.5 - criticité HAUTE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:H) #2650
+- Faille de contrôle d'accès sur le déverrouillage de l'ensemble des travaux du démon
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2653
 
 ## [4.1.25] - 2026-11-02
 

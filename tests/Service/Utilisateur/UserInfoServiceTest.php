@@ -6,6 +6,7 @@ namespace Pastell\Tests\Service\Utilisateur;
 
 use Exception;
 use NotFoundException;
+use Pastell\Service\Utilisateur\PasswordResetService;
 use Pastell\Service\Utilisateur\UserInfoService;
 use PastellTestCase;
 use UtilisateurSQL;
@@ -66,5 +67,33 @@ final class UserInfoServiceTest extends PastellTestCase
         self::assertTrue($this->getUserInfoService()->isEnabled(self::ID_U_ADMIN));
         $this->getObjectInstancier()->getInstance(UtilisateurSQL::class)->disable(self::ID_U_ADMIN);
         self::assertFalse($this->getUserInfoService()->isEnabled(self::ID_U_ADMIN));
+    }
+
+    public function testGetInfo(): void
+    {
+        self::assertSame('admin', $this->getUserInfoService()->getInfo(self::ID_U_ADMIN)['login']);
+        self::assertSame('admin', $this->getUserInfoService()->getInfoByLogin('admin')['login']);
+        self::assertNull($this->getUserInfoService()->getInfo(999));
+        self::assertNull($this->getUserInfoService()->getInfoByLogin('unknown'));
+    }
+
+    public function testGetIdFromLogin(): void
+    {
+        self::assertSame(self::ID_U_ADMIN, $this->getUserInfoService()->getIdFromLogin('admin'));
+        self::assertNull($this->getUserInfoService()->getIdFromLogin('unknown'));
+    }
+
+    public function testIdByLoginOrEmail(): void
+    {
+        self::assertSame(self::ID_U_ADMIN, $this->getUserInfoService()->getIdByLoginOrEmail('admin'));
+        self::assertNull($this->getUserInfoService()->getIdByLoginOrEmail('unknown'));
+    }
+
+    public function testIdByResetToken(): void
+    {
+        $token = $this->getObjectInstancier()->getInstance(PasswordResetService::class)
+            ->generateResetToken(self::ID_U_ADMIN);
+        self::assertSame(self::ID_U_ADMIN, $this->getUserInfoService()->getIdByPasswordResetToken($token, 1800));
+        self::assertNull($this->getUserInfoService()->getIdByPasswordResetToken('unknown', 1800));
     }
 }

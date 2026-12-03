@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Pastell\Service\Entite;
 
-use EntiteSQL;
 use Pastell\Service\Utilisateur\UtilisateurEntiteService;
 
 final class EntityNavigationService
@@ -13,7 +12,6 @@ final class EntityNavigationService
         private readonly UtilisateurEntiteService $utilisateurEntiteService,
         private readonly EntityHierarchyService $entityHierarchyService,
         private readonly EntityInfoService $entityInfoService,
-        private readonly EntiteSQL $entiteSQL,
     ) {
     }
 
@@ -56,7 +54,7 @@ final class EntityNavigationService
             'id_e' => $id_e,
             'name' => $this->entityInfoService->getDenomination($id_e),
             'same_level_entities' => $this->utilisateurEntiteService->getChildrenWithAnyDroit(
-                (int)$this->entiteSQL->getEntiteMere($id_e),
+                $this->entityInfoService->getParentId($id_e),
                 $id_u
             ),
             'children' => $this->entityHierarchyService->getNavigationChildren($id_e, $allowed_id_e_list),

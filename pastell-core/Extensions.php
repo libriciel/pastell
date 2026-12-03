@@ -193,6 +193,11 @@ class Extensions
         }
     }
 
+    public function getExtensionInfo(int $id_extension): ?array
+    {
+        return $this->extensionSQL->getInfo($id_extension) ?: null;
+    }
+
     /**
      * @throws Exception
      */

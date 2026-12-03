@@ -526,7 +526,7 @@ class DocumentControler extends PastellControler
         $this->setViewParameter('sens_tri', $sens_tri);
 
         $this->setViewParameter('documentTypeFactory', $this->getDocumentTypeFactory());
-        $this->setNavigationInfo($id_e, "Document/list?type=$type");
+        $this->setNavigationInfo((int) $id_e, "Document/list?type=$type");
 
         $this->setViewParameter('champs_affiches', $documentType->getChampsAffiches());
 
@@ -1075,7 +1075,7 @@ class DocumentControler extends PastellControler
      */
     public function fixModuleChamps($document_type, $old_field_name, $new_field_name): void
     {
-        foreach ($this->getDocumentSQL()->getAllByType($document_type) as $document_info) {
+        foreach ($this->getInstance(DocumentInfoService::class)->getAllByType((string)$document_type) as $document_info) {
             $donneesFormulaire = $this->getDonneesFormulaireFactory()->get($document_info['id_d']);
             $value = $donneesFormulaire->get($old_field_name);
             $donneesFormulaire->setData($new_field_name, $value);
@@ -1508,11 +1508,11 @@ class DocumentControler extends PastellControler
         $field = $this->getPostOrGetInfo()->get('field');
         $donneesFormulaire = $this->getDonneesFormulaireFactory()->get($id_d);
 
-        $info = $this->getDocumentSQL()->getInfo($id_d);
+        $document_info = $this->getInstance(DocumentInfoService::class)->getInfo((string)$id_d);
 
         if (
             !$this->isDocumentEmailChunkUpload()
-            && !$this->getDroitService()->hasDroitFor($this->getId_u(), $id_e, $info['type'], DroitType::EDITION)
+            && !$this->getDroitService()->hasDroitFor($this->getId_u(), $id_e, $document_info['type'], DroitType::EDITION)
         ) {
             echo 'KO';
             exit_wrapper();
