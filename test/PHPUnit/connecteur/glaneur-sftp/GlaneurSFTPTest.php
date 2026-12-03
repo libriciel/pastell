@@ -174,6 +174,54 @@ class GlaneurSFTPTest extends PastellTestCase
         );
     }
 
+    /** @throws Exception */
+    public function testGlanerFolderIgnoresRemoteNamesOutsideLocalFolder(): void
+    {
+        $localTargets = [];
+        $sftp = $this->getMockBuilder(SFTP::class)->disableOriginalConstructor()->getMock();
+        $sftp->method('listDirectory')
+            ->willReturnCallback(function ($directory) {
+                if (basename($directory) === 'test1') {
+                    return ['.', '..', '', '../../escaped.php', 'sub\\escaped.php', 'vide1.pdf'];
+                }
+                return ['.', '..', '', 'test1'];
+            });
+        $sftp->method('isDir')
+            ->willReturnCallback(fn($path) => basename($path) === 'test1');
+        $sftp->method('exists')->willReturn(false);
+        $sftp->method('get')
+            ->willReturnCallback(function ($remote, $local) use (&$localTargets) {
+                $localTargets[] = $local;
+                if (basename($local) === 'vide1.pdf') {
+                    copy(__DIR__ . '/fixtures/actes-automatique/vide1.pdf', $local);
+                }
+                return true;
+            });
+        $sftpFactory = $this->getMockBuilder(SFTPFactory::class)->disableOriginalConstructor()->getMock();
+        $sftpFactory->method('getInstance')->willReturn($sftp);
+
+        static::assertNotFalse(
+            $this->glanerWithProperties([
+                GlaneurConnecteur::TRAITEMENT_ACTIF => '1',
+                GlaneurConnecteur::TYPE_DEPOT => GlaneurConnecteur::TYPE_DEPOT_FOLDER,
+                GlaneurConnecteur::FILE_PREG_MATCH => 'arrete: #vide1.pdf#',
+                GlaneurConnecteur::FLUX_NAME => 'actes-generique',
+                GlaneurConnecteur::ACTION_OK => 'send-tdt',
+                GlaneurConnecteur::DIRECTORY => $this->tmp_folder,
+                GlaneurConnecteur::DIRECTORY_SEND => $this->directory_send,
+                GlaneurConnecteur::DIRECTORY_ERROR => $this->directory_error,
+            ], $sftpFactory)
+        );
+
+        self::assertCount(1, $localTargets);
+        self::assertSame('vide1.pdf', basename($localTargets[0]));
+        self::assertStringNotContainsString('..', $localTargets[0]);
+        $id_d = $this->getObjectInstancier()
+            ->getInstance(DocumentSQL::class)
+            ->getAllByType('actes-generique')[0]['id_d'];
+        self::assertSame('vide1.pdf', $this->getDonneesFormulaireFactory()->get($id_d)->getFileName('arrete'));
+    }
+
     /**
      * @throws Exception
      */
