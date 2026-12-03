@@ -182,9 +182,9 @@ class GlaneurSFTPTest extends PastellTestCase
         $sftp->method('listDirectory')
             ->willReturnCallback(function ($directory) {
                 if (basename($directory) === 'test1') {
-                    return ['.', '..', '../../escaped.php', 'sub\\escaped.php', 'vide1.pdf'];
+                    return ['.', '..', '', '../../escaped.php', 'sub\\escaped.php', 'vide1.pdf'];
                 }
-                return ['.', '..', 'test1'];
+                return ['.', '..', '', 'test1'];
             });
         $sftp->method('isDir')
             ->willReturnCallback(fn($path) => basename($path) === 'test1');

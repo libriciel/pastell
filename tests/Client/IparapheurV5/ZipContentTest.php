@@ -6,6 +6,7 @@ use Pastell\Client\IparapheurV5\ZipContent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use TmpFolder;
 use UnrecoverableException;
+use ZipArchive;
 
 class ZipContentTest extends \PastellTestCase
 {
@@ -56,7 +57,7 @@ class ZipContentTest extends \PastellTestCase
     }
 
     #[DataProvider('invalidFilenameProvider')]
-    public function testExtractRejectsFilenameOutsideExtractionFolder(string $filename): void
+    public function testExtractRejectsEscapingFilename(string $filename): void
     {
         $base = (new TmpFolder())->create();
         $extractionFolder = $base . '/extraction';
@@ -79,11 +80,7 @@ class ZipContentTest extends \PastellTestCase
         self::assertFileExists($extractionFolder . '/escaped.php');
     }
 
-    /**
-     * Two chained renames used to move a file from the archive to an arbitrary directory
-     * ($root/data/config stands for /data/config, $root/tmp/random for /tmp/<random>).
-     */
-    public function testExtractDoesNotMoveFilesToArbitraryDirectory(): void
+    public function testExtractDoesNotMoveFilesOutside(): void
     {
         $root = (new TmpFolder())->create();
         \mkdir($root . '/data/config', 0777, true);
@@ -124,8 +121,8 @@ class ZipContentTest extends \PastellTestCase
 
     private function buildZip(string $zipPath, array $entries): void
     {
-        $zip = new \ZipArchive();
-        $zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $zip = new ZipArchive();
+        $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
         foreach ($entries as $name => $content) {
             $zip->addFromString($name, $content);
         }

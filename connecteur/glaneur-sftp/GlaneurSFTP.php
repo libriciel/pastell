@@ -46,9 +46,6 @@ class GlaneurSFTP extends GlaneurConnecteur
     }
 
     /**
-     * The names come from the remote server: those which are not plain file names
-     * would point outside the local folder once appended to a local path.
-     *
      * @throws Exception
      */
     private function listDirectory(string $directory): array
@@ -56,7 +53,8 @@ class GlaneurSFTP extends GlaneurConnecteur
         $list = [];
         foreach ($this->getSFTP()->listDirectory($directory) as $file) {
             if (
-                \str_contains($file, '/')
+                $file === ''
+                || \str_contains($file, '/')
                 || \str_contains($file, '\\')
                 || \str_contains($file, "\0")
             ) {
