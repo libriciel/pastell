@@ -24,6 +24,8 @@
   `LoginPageConfigurationService` #2653
 - Classe `AdminControler` et ses méthodes `createAdmin()`, `fixDroit()` et `createOrUpdateAdmin()` dépréciées au
   profit du service `AdminUserService` #2657
+- Méthode `downloadAll()` de `DonneesFormulaireControler` dépréciée au profit du service
+  `DonneesFormulaireFileService` #2652
 
 ### Sécurité
 

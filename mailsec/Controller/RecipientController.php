@@ -30,6 +30,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Routing\Annotation\Route;
 use UnrecoverableException;
 use JournalEventType;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireFileService;
 use Pastell\Service\Journal\JournalEntryService;
 
 final class RecipientController extends AbstractController
@@ -408,11 +409,11 @@ final class RecipientController extends AbstractController
         $documentId = $responseFile ? $mailSecInfo->id_d_reponse : $mailSecInfo->id_d;
 
         \ob_start();
-        $this->objectInstancier->getInstance(DonneesFormulaireControler::class)->downloadAll(
-            $mailSecInfo->id_e,
+        $this->objectInstancier->getInstance(DonneesFormulaireFileService::class)->sendArchive(
+            $donneesFormulaire,
+            (int) $mailSecInfo->id_e,
             $documentId,
-            false,
-            $field
+            $field,
         );
         $content = (string)\ob_get_clean();
 
