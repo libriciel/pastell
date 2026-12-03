@@ -65,6 +65,8 @@
   `fixModuleChamps()` et `bulkModification()` dépréciées car inutilisées #2647
 - Méthode `chunkUploadAction()` de `DocumentControler` dépréciée au profit de
   `DonneesFormulaireControler::chunkUploadAction()` #2647
+- Méthode `downloadAll()` de `DonneesFormulaireControler` dépréciée au profit du service
+  `DonneesFormulaireFileService` #2652
 
 ### Sécurité
 

@@ -29,6 +29,21 @@ class DocumentEmailServiceTest extends PastellTestCase
         );
     }
 
+    public function testIsResponseOfKey(): void
+    {
+        $id_d = $this->createDocument('mailsec-bidir')['id_d'];
+        $documentEmailService = $this->getObjectInstancier()->getInstance(DocumentEmailService::class);
+        $key = $documentEmailService->addRecipient($id_d, 'foo@example.invalid', DocumentEmailRecipientType::TO);
+        $id_de = $this->getObjectInstancier()->getInstance(DocumentEmailSQL::class)->getByKey($key)['id_de'];
+        $id_d_reponse = $this->createDocument('test')['id_d'];
+        $this->getObjectInstancier()->getInstance(DocumentEmailReponseSQL::class)
+            ->addDocumentReponseId($id_de, $id_d_reponse);
+
+        static::assertTrue($documentEmailService->isResponseOfKey($id_d_reponse, $key));
+        static::assertFalse($documentEmailService->isResponseOfKey($id_d, $key));
+        static::assertFalse($documentEmailService->isResponseOfKey($id_d_reponse, 'unknown'));
+    }
+
     public function testAddRecipientTwice(): void
     {
         $id_d = $this->createDocument('test')['id_d'];
