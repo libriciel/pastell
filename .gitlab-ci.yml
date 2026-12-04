@@ -232,3 +232,7 @@ container-scan-app:
 container-scan-web:
     allow_failure:
         exit_codes: [3]
+
+renovate:
+  variables:
+    RENOVATE_ALLOW_PLUGINS: "true"
