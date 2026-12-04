@@ -19,6 +19,7 @@ class DocumentControlerTest extends ControlerTestCase
     use TypeDossierLoaderTestTrait;
 
     /**
+     * @deprecated 4.1.26
      * @throws Exception
      */
     public function testReindex()

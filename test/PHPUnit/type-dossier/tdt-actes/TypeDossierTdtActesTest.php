@@ -1,5 +1,7 @@
 <?php
 
+use Pastell\Service\Document\DocumentActionService;
+
 class TypeDossierTdtActesTest extends PastellTestCase
 {
     public const TDT_ACTES_ONLY = 'tdt-actes-only';
@@ -87,5 +89,59 @@ class TypeDossierTdtActesTest extends PastellTestCase
         $this->expectException(Exception::class);
         $this->expectExceptionMessage("L'action « tamponner-tdt »  n'est pas permise : no-action n'est pas vérifiée");
         $this->getInternalAPI()->post("/entite/1/document/$id_d/action/tamponner-tdt");
+    }
+
+    /**
+     * @throws TypeDossierException
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    public function testBatchTeletransmissionAndReturn(): void
+    {
+        $this->typeDossierLoader->createTypeDossierDefinitionFile(self::TDT_ACTES_ONLY);
+        $connector = $this->createConnector('fakeTdt', 'Bouchon Tdt');
+        $this->associateFluxWithConnector($connector['id_ce'], self::TDT_ACTES_ONLY, 'TdT');
+        $id_d_list = [
+            $this->createDocument(self::TDT_ACTES_ONLY)['id_d'],
+            $this->createDocument(self::TDT_ACTES_ONLY)['id_d'],
+        ];
+
+        ob_start();
+        try {
+            $this->getObjectInstancier()->getInstance(ActionExecutorFactory::class)
+                ->executeLotDocument(self::ID_E_COL, self::ID_U_ADMIN, $id_d_list, 'teletransmission-tdt');
+            static::fail('The batch teletransmission must redirect to the TdT');
+        } catch (Exception $e) {
+            static::assertSame('Exit called with code 0', $e->getMessage());
+        } finally {
+            $contents = ob_get_clean();
+        }
+        static::assertStringContainsString(
+            urlencode(
+                "/Document/retourTeletransmission?id_d[]=$id_d_list[0]&id_d[]=$id_d_list[1]&type="
+                . self::TDT_ACTES_ONLY . '&id_e=1&action=return-teletransmission-tdt'
+            ),
+            $contents
+        );
+        foreach ($id_d_list as $id_d) {
+            $this->assertLastDocumentAction('teletransmission-tdt', $id_d);
+        }
+
+        $message = $this->getObjectInstancier()->getInstance(DocumentActionService::class)
+            ->executeTeletransmissionReturn(
+                self::ID_E_COL,
+                self::ID_U_ADMIN,
+                self::TDT_ACTES_ONLY,
+                $id_d_list,
+                'return-teletransmission-tdt'
+            );
+
+        static::assertSame(
+            'Le document «  » a été télétransmis<br/>Le document «  » a été télétransmis<br/>',
+            $message
+        );
+        foreach ($id_d_list as $id_d) {
+            $this->assertLastDocumentAction('send-tdt', $id_d);
+        }
     }
 }

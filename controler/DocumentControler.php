@@ -1036,19 +1036,24 @@ class DocumentControler extends PastellControler
     }
 
     /**
+     * @deprecated 4.1.26 Use DocumentReindexService instead
      * @throws NotFoundException
-     * @throws UnrecoverableException
      */
-    public function reindex($document_type, $all_field_name, $offset = 0, $limit = -1): bool
+    public function reindex($document_type, $all_field_name, $offset = 0, $limit = -1): void
     {
         $field_name_list = is_array($all_field_name) ? $all_field_name : [$all_field_name];
         $documentReindexService = $this->getInstance(DocumentReindexService::class);
-        $document_list = $documentReindexService->getDocumentsToReindex(
-            (string) $document_type,
-            $field_name_list,
-            (int) $offset,
-            (int) $limit
-        );
+        try {
+            $document_list = $documentReindexService->getDocumentsToReindex(
+                (string) $document_type,
+                $field_name_list,
+                (int) $offset,
+                (int) $limit
+            );
+        } catch (UnrecoverableException $e) {
+            echo '[ERREUR] ' . $e->getMessage() . "\n";
+            return;
+        }
 
         echo 'Nombre de documents : ' . count($document_list) . "\n";
         foreach ($document_list as $i => $document_info) {
@@ -1058,7 +1063,6 @@ class DocumentControler extends PastellControler
                 gc_collect_cycles();
             }
         }
-        return true;
     }
 
     /**

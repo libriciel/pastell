@@ -15,6 +15,7 @@ use Exception;
 use FatalError;
 use JobManager;
 use NotFoundException;
+use Pastell\Step\Tdt\Acte\Action\TdtTeletransmettreRetourAction;
 use TdtRetourTeletransmettre;
 use UnrecoverableException;
 
@@ -98,7 +99,7 @@ final class DocumentActionService
         string $action,
     ): string {
         $documentTypeAction = $this->getDocumentTypeAction($type);
-        if ($documentTypeAction->getActionClass($action) !== TdtRetourTeletransmettre::class) {
+        if (!$this->isTeletransmissionReturn($documentTypeAction, $action)) {
             throw new UnrecoverableException("Cette action n'est pas un retour de télétransmission");
         }
         $document_info_list = $this->getDocumentInfoList($id_e, $id_d_list);
@@ -215,6 +216,13 @@ final class DocumentActionService
             throw new UnrecoverableException($error . self::NO_ACTION_EXECUTED);
         }
         return $document_info_list;
+    }
+
+    private function isTeletransmissionReturn(Action $documentTypeAction, string $action): bool
+    {
+        return $documentTypeAction->getActionClass($action) === TdtRetourTeletransmettre::class
+            || $documentTypeAction->getProperties($action, 'connecteur-type-action')
+                === TdtTeletransmettreRetourAction::class;
     }
 
     private function getDocumentTypeAction(string $type): Action
