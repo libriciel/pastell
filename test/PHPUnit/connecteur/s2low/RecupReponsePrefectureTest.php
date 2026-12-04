@@ -103,4 +103,57 @@ EOT,
 
         $this->assertFalse($reponsePrefectureDocument->get('url_acte'));
     }
+
+    /**
+     * @throws NotFoundException
+     * @throws Exception
+     */
+    public function testSymbolicLinkInArchiveIsNotCopied(): void
+    {
+        $tmpFolder = new TmpFolder();
+        $tmp_folder = $tmpFolder->create();
+        $secretFile = $tmp_folder . '/secret.txt';
+        \file_put_contents($secretFile, 'local secret');
+        $archiveContent = $tmp_folder . '/content';
+        \mkdir($archiveContent);
+        \file_put_contents($archiveContent . '/reponse.pdf', 'reponse');
+        \symlink($secretFile, $archiveContent . '/leak.txt');
+        $archive = $tmp_folder . '/reponse.tar.gz';
+        \exec(
+            \sprintf('tar -czf %s -C %s .', \escapeshellarg($archive), \escapeshellarg($archiveContent)),
+            $output,
+            $returnCode
+        );
+        self::assertSame(0, $returnCode);
+
+        $this->mockCurl([
+            '/admin/users/api-list-login.php' => true,
+            '/modules/actes/api/list_document_prefecture.php' => <<<EOT
+[
+  {
+    "id": "3267",
+    "type": "2",
+    "related_transaction_id": "3266",
+    "number": "201908291002",
+    "unique_id": "034-491011698-20190829-201908291002-AI",
+    "last_status_id": "21"
+  }
+]
+EOT,
+            '/modules/actes/actes_transac_get_document.php?id=3267' => \file_get_contents($archive),
+            '/modules/actes/api/document_prefecture_mark_as_read.php?transaction_id=3267' => true,
+        ]);
+
+        $s2low = $this->createConnector('s2low', 's2low');
+        $this->triggerActionOnConnector($s2low['id_ce'], 'recup-reponse-prefecture');
+        $tmpFolder->delete($tmp_folder);
+
+        $documents = $this->getInternalAPI()
+            ->get('/entite/' . self::ID_E_COL . '/document?type=actes-reponse-prefecture');
+        $reponsePrefectureDocument = $this->getDonneesFormulaireFactory()->get($documents[0]['id_d']);
+
+        $unzippedFiles = $reponsePrefectureDocument->get('reponse_prefecture_unzip');
+        self::assertSame(['reponse.pdf'], $unzippedFiles);
+        self::assertSame('reponse', $reponsePrefectureDocument->getFileContent('reponse_prefecture_unzip'));
+    }
 }
