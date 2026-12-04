@@ -612,12 +612,11 @@ class DocumentAPIController extends BaseAPIController
 
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
+        $this->checkModificationPossible($id_e, $id_d);
 
         if (!isset($field_name, $file_name)) {
             throw new BadRequestException('Les paramètres field_name et file_name sont obligatoires');
         }
-
-        $this->checkModificationPossible($id_e, $id_d);
 
         try {
             $chunkRequest = new ChunkRequest();
