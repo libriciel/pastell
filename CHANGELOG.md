@@ -4,8 +4,70 @@
 
 ### Corrections
 
+- Envoi d'un acte à S²low : les caractères typographiques de l'objet ne sont plus remplacés par « ? » #2630
+- L'API de consultation des rôles d'un utilisateur renvoyait dans le champ `droits` l'ensemble des droits de
+  l'utilisateur au lieu des seuls droits du rôle #2635
+- Télétransmission par lot : seul le premier dossier passait dans l'état « Tentative de télétransmission sur le TDT »
+  #2647
 - Correction d'une erreur fatale lors de la consultation d'un mail sécurisé avec mot de passe #2640
 - Le vhost pastell est désormais le vhost par défaut #2603
+
+### Dépréciations
+
+- Paramètre `file_name` contenant un chemin dans les API d'envoi de fichier des dossiers et des connecteurs : seul
+  le nom de base est conservé ; un tel paramètre sera refusé en 6.0 #2650
+- Méthodes `removeEntite()`, `getEntiteFromData()`, `getDenomination()`, `getCDG()`, `getSiren()`,
+  `getExtendedInfo()`, `getFilleInfoNavigation()`, `getAncetreNav()`, `getAncetreId()`, `getAllChildren()`,
+  `getTreeEntity()`, `updateAncestor()` et `updateAllAncestors()` de `EntiteSQL` dépréciées au profit des services `EntityInfoService`,
+  `EntityHierarchyService` et `EntiteDeletionService` #2627
+- Service `EntityUtilitiesService` déprécié au profit de `RootEntity::addDenomination()` #2627
+- Constantes `TYPE_COLLECTIVITE`, `TYPE_CENTRE_DE_GESTION`, `ENTITE_RACINE_DENOMINATION` et `ID_E_ENTITE_RACINE` de
+  `EntiteSQL` dépréciées au profit de l'enum `EntityType` et de la classe `RootEntity` #2627
+- Méthodes `getAllType()`, `getNom()`, `isActive()` et `isCDG()` de `EntiteSQL` dépréciées au profit de l'enum
+  `EntityType` et du service `EntityInfoService` #2627
+- Méthodes `getAllWithSameType()`, `getConnecteurId()`, `setInheritance()`, `setInheritanceAllFlux()` et
+  `toogleInheritance()` de `FluxEntiteHeritageSQL` dépréciées au profit du service `FluxInheritanceService` #2628
+- Méthode `getConnectorForFlux()` de `FluxControler` dépréciée au profit du service `FluxConnecteurListService` #2628
+- Méthodes `getChaineHerited()` et `getFromNomDenomination()` de `AnnuaireRoleSQL` et `AnnuaireGroupeSQL` dépréciées
+  au profit des services `AnnuaireRoleService` et `AnnuaireGroupeService` #2634
+- Méthodes `setPassword()`, `verifPassword()`, `create()`, `setCertificat()` et `getUserFromData()` de `UtilisateurSQL`
+  dépréciées au profit des services `UserPasswordService`, `UserCreationService`, `UserCertificateService` et
+  `UserInfoService` #2632
+- Méthode `validMail()` de `UtilisateurSQL` dépréciée car inutilisée #2632
+- Méthodes `edit()`, `getDroit()`, `updateDroit()`, `addDroit()`, `getAuthorizedRoleToDelegate()` et
+  `getRoleLibelle()` de `RoleSQL` dépréciées au profit des services `RoleService` et `RoleDelegationService` #2635
+- Méthodes `add()` et `confirm()` de `UtilisateurNewEmailSQL` dépréciées au profit du service
+  `UserEmailChangeService` #2636
+- Méthode `getUtilisateurNewEmailSQL()` de `UtilisateurControler` dépréciée au profit du service
+  `UserEmailChangeService`, et méthode `getNotificationMail()` dépréciée car inutilisée #2636
+- Méthode `getNewId()` et constante `MAX_ESSAI` de `DocumentSQL` dépréciées au profit du service `DocumentIdService`
+  #2642
+- Méthodes `getIdFromTitre()` et `getIdFromEntiteAndTitre()` de `DocumentSQL` dépréciées car inutilisées #2642
+- Méthode `createJob()` de `JobQueueSQL` dépréciée au profit du service `JobCreationService`, et méthode
+  `getJobLock()` dépréciée car inutilisée #2643
+- Méthode `getUsedByConnecteurIfUnique()` de `FluxEntiteSQL` dépréciée au profit du service
+  `ConnecteurAssociationService` #2644
+- Méthode `edit()` de `ConnecteurEntiteSQL` dépréciée au profit du service `ConnecteurModificationService` #2645
+- Méthodes `getDisponibleUsed()`, `getDisponibleUsedLocal()`, `getOne()`, `getAllId()` et `listNotUsed()` de
+  `ConnecteurEntiteSQL` dépréciées car inutilisées #2645
+- Méthode `add()` de `AgentSQL` dépréciée au profit du service `AgentImportService` #2646
+- Méthode `reindex()` de `DocumentControler` dépréciée au profit du service `DocumentReindexService`, et méthodes
+  `fixModuleChamps()` et `bulkModification()` dépréciées car inutilisées #2647
+- Méthode `chunkUploadAction()` de `DocumentControler` dépréciée au profit de
+  `DonneesFormulaireControler::chunkUploadAction()` #2647
+
+### Sécurité
+
+- Faille de contrôle d'accès sur la consultation et le téléchargement des certificats utilisateur
+  (CVSS 3.1 - criticité BASSE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:N/A:N) #2617
+- Renforcement du contrôle d'accès sur la page de confirmation d'une action sur un dossier
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N) #2647
+- Renforcement des contrôles au retour d'une télétransmission par lot
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2647
+- Failles de traversée de chemin
+  (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2649
+- Faille de traversée de chemin
+  (CVSS 8.5 - criticité HAUTE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:H) #2650
 
 ## [5.0.13] - 2026-11-12
 

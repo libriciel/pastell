@@ -61,7 +61,6 @@ class TdtTeletransmettreRetourAction extends ConnecteurTypeActionExecutor
     public function goLot(array $all_id_d): void
     {
         $stringMapper = $this->getDocumentType()->getAction()->getConnecteurMapper($this->action);
-        $send_tdt = $this->getMappingValue('send-tdt');
 
         /** @var TdtConnecteur $tdt */
         $tdt = $this->getConnecteur('TdT');
@@ -86,8 +85,8 @@ class TdtTeletransmettreRetourAction extends ConnecteurTypeActionExecutor
                     $id_d,
                     $this->id_e,
                     $this->id_u,
-                    $send_tdt,
-                    'Le document a été télétransmis à la préfecture',
+                    $this->action,
+                    'Ordre de télétransmission envoyé sur le TDT',
                 );
                 $message .= "Le document « $document_title » a été télétransmis<br/>";
             }

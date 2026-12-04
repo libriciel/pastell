@@ -1,6 +1,7 @@
 <?php
 
 use Pastell\Service\Document\DocumentActionService;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class TypeDossierTdtActesTest extends PastellTestCase
 {
@@ -91,25 +92,31 @@ class TypeDossierTdtActesTest extends PastellTestCase
         $this->getInternalAPI()->post("/entite/1/document/$id_d/action/tamponner-tdt");
     }
 
+    public static function batchTeletransmissionProvider(): iterable
+    {
+        yield 'single TdT step' => [self::TDT_ACTES_ONLY, '', 0];
+        yield 'first of two TdT steps' => ['double-tdt-actes', '_1', 0];
+        yield 'second of two TdT steps' => ['double-tdt-actes', '_2', 1];
+    }
+
     /**
-     * @throws TypeDossierException
-     * @throws UnrecoverableException
      * @throws Exception
      */
-    public function testBatchTeletransmissionAndReturn(): void
+    #[DataProvider('batchTeletransmissionProvider')]
+    public function testBatchTeletransmissionAndReturn(string $type, string $suffix, int $num_same_type): void
     {
-        $this->typeDossierLoader->createTypeDossierDefinitionFile(self::TDT_ACTES_ONLY);
+        $this->typeDossierLoader->createTypeDossierDefinitionFile($type);
         $connector = $this->createConnector('fakeTdt', 'Bouchon Tdt');
-        $this->associateFluxWithConnector($connector['id_ce'], self::TDT_ACTES_ONLY, 'TdT');
+        $this->associateFluxWithConnector($connector['id_ce'], $type, 'TdT', self::ID_E_COL, $num_same_type);
         $id_d_list = [
-            $this->createDocument(self::TDT_ACTES_ONLY)['id_d'],
-            $this->createDocument(self::TDT_ACTES_ONLY)['id_d'],
+            $this->createDocument($type)['id_d'],
+            $this->createDocument($type)['id_d'],
         ];
 
         ob_start();
         try {
             $this->getObjectInstancier()->getInstance(ActionExecutorFactory::class)
-                ->executeLotDocument(self::ID_E_COL, self::ID_U_ADMIN, $id_d_list, 'teletransmission-tdt');
+                ->executeLotDocument(self::ID_E_COL, self::ID_U_ADMIN, $id_d_list, "teletransmission-tdt$suffix");
             static::fail('The batch teletransmission must redirect to the TdT');
         } catch (Exception $e) {
             static::assertSame('Exit called with code 0', $e->getMessage());
@@ -119,21 +126,21 @@ class TypeDossierTdtActesTest extends PastellTestCase
         static::assertStringContainsString(
             urlencode(
                 "/Document/retourTeletransmission?id_d[]=$id_d_list[0]&id_d[]=$id_d_list[1]&type="
-                . self::TDT_ACTES_ONLY . '&id_e=1&action=return-teletransmission-tdt'
+                . "$type&id_e=1&action=return-teletransmission-tdt$suffix"
             ),
             $contents
         );
         foreach ($id_d_list as $id_d) {
-            $this->assertLastDocumentAction('teletransmission-tdt', $id_d);
+            $this->assertLastDocumentAction("teletransmission-tdt$suffix", $id_d);
         }
 
         $message = $this->getObjectInstancier()->getInstance(DocumentActionService::class)
             ->executeTeletransmissionReturn(
                 self::ID_E_COL,
                 self::ID_U_ADMIN,
-                self::TDT_ACTES_ONLY,
+                $type,
                 $id_d_list,
-                'return-teletransmission-tdt'
+                "return-teletransmission-tdt$suffix"
             );
 
         static::assertSame(
@@ -141,7 +148,7 @@ class TypeDossierTdtActesTest extends PastellTestCase
             $message
         );
         foreach ($id_d_list as $id_d) {
-            $this->assertLastDocumentAction('send-tdt', $id_d);
+            $this->assertLastDocumentAction("return-teletransmission-tdt$suffix", $id_d);
         }
     }
 }
