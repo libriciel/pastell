@@ -130,7 +130,7 @@ services:
       - "${HTTPS_PORT:-443}:443"
 
   db:
-    image: 'hubdocker.libriciel.fr/mariadb:11.4.13-noble@sha256:5e73baf8179b29f115101bb102763a47a017361f3e9792daccba6646c3ab1532'
+    image: 'hubdocker.libriciel.fr/mariadb:11.4.14-noble@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476'
     restart: unless-stopped
     command:
       - "--character-set-server=utf8mb4"
@@ -157,7 +157,7 @@ services:
       - ${DATABASE_DATADIR:-database_datadir}:/var/lib/mysql/:rw,noexec,nosuid,nodev
 
   redis:
-    image: 'hubdocker.libriciel.fr/redis:8.10.3-alpine3.23@sha256:71885d8cc6e42f2bc0aa2eb853bfc4be200b5108a46ac50e117ae1df0531fb80'
+    image: 'hubdocker.libriciel.fr/redis:8.12.1-alpine3.23@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434'
     restart: unless-stopped
     read_only: true
     cap_drop:
@@ -168,7 +168,7 @@ services:
       - /data:mode=750,rw,noexec,nosuid,nodev
 
   seda-generator:
-    image: 'registry.libriciel.fr/public/plateforme/seda-generator:1.2.1@sha256:bd340adbda387fbe69b97a7fb789c24ef865385a6e4cb5d896c8582cea26cb1b'
+    image: 'registry.libriciel.fr/public/plateforme/seda-generator:1.2.2@sha256:2ac2542645d273bafc5f9252975336c25894e12156855c2a3fb2ed9741e350a3'
     restart: unless-stopped
     read_only: true
     cap_drop:
@@ -196,7 +196,7 @@ services:
       - /tmp:mode=0700,uid=100001,gid=100001,rw,noexec,nosuid,nodev,size=1g
 
   cloudooo:
-    image: 'registry.libriciel.fr/public/actes/cloudooo:25.2.7-rc.3@sha256:524987e6d9c389ed4cac08c5169774a0ade6dda95153a3f1e9ffd601782b03c5'
+    image: 'registry.libriciel.fr/public/actes/cloudooo:24.2.7-3@sha256:90aa6b3feb29e6537fd7b7d144865545f7f915382df1238db42084fe20b4a5e6'
     restart: unless-stopped
     cap_drop:
       - ALL
@@ -204,7 +204,7 @@ services:
       - no-new-privileges:true
 
   pes-viewer:
-    image: 'registry.libriciel.fr/public/signature/pes-viewer:4.1.1@sha256:50c54db53042b27cd13eafefedf598ca694d9d70b47d6676a288e4b62fc8331e'
+    image: 'registry.libriciel.fr/public/signature/pes-viewer:4.1.7@sha256:aef8a546de39d04cd31ea1cb1b316473d40dea262c3ef4a3bd40dd07f6efae93'
     restart: unless-stopped
     cap_drop:
       - ALL
@@ -218,7 +218,7 @@ services:
       - ${PES_PJ_PATH:-/data/pastell/pesPJ}:/pesPJ/
 
   cacerts:
-    image: 'registry.libriciel.fr/public/libriciel/ls-docker-cacerts:1.0.2@sha256:f0232b5c86c10fac00ec3c39553f749d648304791dd6b3345bd8f17b6d93caa0'
+    image: 'registry.libriciel.fr/public/libriciel/ls-docker-cacerts:1.1.0@sha256:9bceb9a159dfea285754043cbe2baf234363663be97f0f3e9108497b57aebee0'
     cap_drop:
       - ALL
     cap_add:
@@ -231,7 +231,7 @@ services:
       - ${LOCAL_CACERTS_PATH:-local_cacerts}:/usr/local/share/ca-certificates:rw,noexec,nosuid,nodev
 
   libriciel-feedback:
-    image: 'registry.libriciel.fr/public/libriciel/deploiement/libriciel-feedback:2.1.0@sha256:ce61a78f5987ea19f50c79469bf7f1aea3215eb6254509988ca50b29bfaf248b'
+    image: 'registry.libriciel.fr/public/libriciel/deploiement/libriciel-feedback:2.1.1@sha256:9068a0dd666d21ba9c363e2d64df20a40fb504ee76f5760949be317e450a5d5b'
     restart: unless-stopped
     read_only: true
     cap_drop:
