@@ -90,7 +90,7 @@ services:
         user: "${UID:-33}:${GID:-33}"
 
     db:
-        image: 'hubdocker.libriciel.fr/mariadb:10.11.19-jammy'
+        image: 'hubdocker.libriciel.fr/mariadb:10.11.20-jammy'
         restart: unless-stopped
         command:
             - "--character-set-server=utf8mb4"
@@ -108,7 +108,7 @@ services:
         restart: unless-stopped
 
     seda-generator:
-        image: 'registry.libriciel.fr:443/public/plateforme/seda-generator:1.2.1'
+        image: 'registry.libriciel.fr:443/public/plateforme/seda-generator:1.2.2'
         restart: unless-stopped
         read_only: true
         cap_drop:
@@ -129,11 +129,11 @@ services:
         restart: unless-stopped
 
     cloudooo:
-        image: 'registry.libriciel.fr/public/actes/cloudooo:25.2.7-rc.3'
+        image: 'registry.libriciel.fr/public/actes/cloudooo:24.2.7-3'
         restart: unless-stopped
 
     pes-viewer:
-        image: 'registry.libriciel.fr/public/signature/pes-viewer:4.0.11'
+        image: 'registry.libriciel.fr/public/signature/pes-viewer:4.1.7'
         restart: unless-stopped
         deploy:
             resources:
@@ -143,13 +143,13 @@ services:
             - ${PES_PJ_PATH:-/data/pesPJ}:/pesPJ/
 
     cacerts:
-        image: 'registry.libriciel.fr:443/public/libriciel/ls-docker-cacerts:1.0.2'
+        image: 'registry.libriciel.fr:443/public/libriciel/ls-docker-cacerts:1.1.0'
         volumes:
             - ${CACERTS_PATH:-cacerts}:/etc/ssl/certs/
             - ${LOCAL_CACERTS_PATH:-local_cacerts}:/usr/local/share/ca-certificates
 
     libriciel-feedback:
-        image: 'registry.libriciel.fr:443/public/libriciel/deploiement/libriciel-feedback:2.1.0'
+        image: 'registry.libriciel.fr:443/public/libriciel/deploiement/libriciel-feedback:2.1.1'
         restart: unless-stopped
         user: "10001:10001"
         read_only: true
@@ -178,7 +178,7 @@ services:
             - stack-update-network
 
     libriciel-postfix:
-        image: 'registry.libriciel.fr/public/systeme/libriciel-postfix:1.0.4'
+        image: 'registry.libriciel.fr/public/systeme/libriciel-postfix:1.0.5'
         restart: unless-stopped
         read_only: true
         cap_drop:

@@ -15,8 +15,8 @@ include:
       image: "${CONTAINER_IMAGE}"
       needs: [ "build" ]
   - component: $LIBRICIEL_CATALOG_PATH/project-standards/check-libriciel-standards@3.1.0
-  - component: $LIBRICIEL_CATALOG_PATH/software-release/publish-compose@3.4.0
-  - component: $LIBRICIEL_CATALOG_PATH/sbom-manager/build@2.0.0
+  - component: $LIBRICIEL_CATALOG_PATH/software-release/publish-compose@3.5.0
+  - component: $LIBRICIEL_CATALOG_PATH/sbom-manager/build@2.0.1
     inputs:
       compose_file: "docker/docker-compose.yml"
       version_placeholder: "canary"
@@ -103,7 +103,7 @@ unit_test:
       COMPOSER_PROCESS_TIMEOUT: 1200
       DONT_RETRIEVE_VALIDCA: "true"
     services:
-        - name: hubdocker.libriciel.fr/mariadb:10.11.19-jammy
+        - name: hubdocker.libriciel.fr/mariadb:10.11.20-jammy
           alias: mariadb
     script:
         - cd /var/www/pastell
@@ -141,7 +141,7 @@ acceptance_test:
         PACK_TEST: "true"
     image :  "$CONTAINER_IMAGE"
     services:
-        - name: hubdocker.libriciel.fr/mariadb:10.11.19-jammy
+        - name: hubdocker.libriciel.fr/mariadb:10.11.20-jammy
           alias: mariadb
         - name: hubdocker.libriciel.fr/redis:7.2.17
           alias: redis
