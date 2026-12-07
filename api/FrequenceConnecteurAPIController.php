@@ -55,6 +55,7 @@ class FrequenceConnecteurAPIController extends BaseAPIController
     /**
      * @throws ForbiddenException
      * @throws NotFoundException
+     * @throws UnrecoverableException
      */
     public function post(): array
     {
@@ -67,6 +68,7 @@ class FrequenceConnecteurAPIController extends BaseAPIController
     /**
      * @throws ForbiddenException
      * @throws NotFoundException
+     * @throws UnrecoverableException
      */
     public function patch(): array
     {

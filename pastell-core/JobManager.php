@@ -1,5 +1,6 @@
 <?php
 
+use Monolog\Level;
 use Monolog\Logger;
 use Pastell\Service\Daemon\JobCreationService;
 use Pastell\Service\Document\DocumentEntiteService;
@@ -184,6 +185,13 @@ class JobManager
                 (int)$job->nb_try
             );
         } catch (Exception $e) {
+            $this->logger->log(
+                $e instanceof UnrecoverableException ? Level::Info : Level::Error,
+                "Job $id_job suspended: {$e->getMessage()}",
+                ['expression' => $connecteurFrequenceData->expression]
+            );
+            $job->last_message = "$last_message - Travail suspendu : {$e->getMessage()}";
+            $this->jobQueueSQL->updateJob($job);
             $this->jobQueueSQL->lock($id_job);
             return;
         }

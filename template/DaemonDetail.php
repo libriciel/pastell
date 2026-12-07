@@ -20,7 +20,7 @@
 
         <tr>
             <th>Dernier message</th>
-            <td><?php echo $job_info['last_message'] ?></td>
+            <td><?php hecho($job_info['last_message']) ?></td>
         </tr>
 
         <tr>

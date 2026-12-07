@@ -79,6 +79,24 @@ final class ConnecteurFrequenceServiceTest extends PastellTestCase
         );
     }
 
+    public function testSaveInvalidCron(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage("L'expression (00 22***) n'est pas une expression cron valide");
+        $this->connecteurFrequenceService->save(
+            new ConnecteurFrequenceData(id_cf: $this->id_cf, expression: "1 X 5\n(00 22***)")
+        );
+    }
+
+    public function testSaveImpossibleCron(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage("L'expression (0 0 31 2 *) n'est pas une expression cron valide");
+        $this->connecteurFrequenceService->save(
+            new ConnecteurFrequenceData(id_cf: $this->id_cf, expression: '(0 0 31 2 *)')
+        );
+    }
+
     /**
      * @throws UnrecoverableException
      */

@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.27] - 2027-01-04
+
+### Corrections
+
+- Fréquences de connecteur : une expression cron invalide est refusée à l'enregistrement, et un travail suspendu
+  faute de prochain essai calculable indique désormais la cause #2654
+
 ## [4.1.26] - 2026-12-07
 
 ### Corrections

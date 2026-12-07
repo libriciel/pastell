@@ -13,6 +13,7 @@ use DocumentTypeFactory;
 use FluxEntiteSQL;
 use InvalidArgumentException;
 use Job;
+use RuntimeException;
 use UnrecoverableException;
 use Pastell\Service\Entite\RootEntity;
 
@@ -50,8 +51,12 @@ final class ConnecteurFrequenceService
         );
     }
 
+    /**
+     * @throws UnrecoverableException
+     */
     public function save(ConnecteurFrequenceData $connecteurFrequenceData): int
     {
+        $this->checkExpression($connecteurFrequenceData->expression);
         $has_famille = $connecteurFrequenceData->type_connecteur !== ''
             && $connecteurFrequenceData->famille_connecteur !== '';
         $id_connecteur = $has_famille ? $connecteurFrequenceData->id_connecteur : '';
@@ -331,6 +336,23 @@ final class ConnecteurFrequenceService
             return null;
         }
         return $this->fluxEntiteSQL->getConnecteur($job->id_e, $type_document, $connecteur_type) ?: null;
+    }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    private function checkExpression(string $expression): void
+    {
+        foreach ($this->parseExpression($expression) as $line) {
+            if ($line->cron === '') {
+                continue;
+            }
+            try {
+                (new CronExpression($line->cron))->getNextRunDate();
+            } catch (InvalidArgumentException | RuntimeException) {
+                throw new UnrecoverableException("L'expression ($line->cron) n'est pas une expression cron valide");
+            }
+        }
     }
 
     /**

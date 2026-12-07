@@ -425,7 +425,12 @@ class DaemonControler extends PastellControler
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
         $connecteurFrequenceData = ConnecteurFrequenceData::fromArray($this->getPostInfo()->getAll());
-        $id_cf = $this->getInstance(ConnecteurFrequenceService::class)->save($connecteurFrequenceData);
+        try {
+            $id_cf = $this->getInstance(ConnecteurFrequenceService::class)->save($connecteurFrequenceData);
+        } catch (UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect("Daemon/editFrequence?id_cf=$connecteurFrequenceData->id_cf");
+        }
         $this->redirect("Daemon/connecteurFrequenceDetail?id_cf=$id_cf");
     }
 

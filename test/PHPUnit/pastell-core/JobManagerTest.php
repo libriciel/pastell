@@ -181,6 +181,31 @@ class JobManagerTest extends PastellTestCase
         $this->assertEquals(1, $job->nb_try);
     }
 
+    public function testInvalidCronLocksWithMessage(): void
+    {
+        $this->getObjectInstancier()->getInstance(ConnecteurFrequenceSQL::class)->create(
+            type_connecteur: ConnecteurFrequenceType::ENTITE->value,
+            famille_connecteur: 'test',
+            id_connecteur: '',
+            id_ce: 0,
+            action_type: ConnecteurFrequenceActionType::DOCUMENT->value,
+            type_document: 'test',
+            action: 'never-ending-action',
+            expression: '(00 22***)',
+            id_verrou: 'TEST_FREQUENCE',
+        );
+
+        $id_d = $this->createDocument('test')['info']['id_d'];
+        $this->triggerActionOnDocument($id_d, 'to-never-ending-action');
+        $this->triggerActionOnDocument($id_d, 'never-ending-action');
+        $job = $this->jobQueueSQL->getJob($this->jobQueueSQL->getJobIdForDocument(1, $id_d));
+
+        self::assertSame(1, $job->is_lock);
+        self::assertSame(0, $job->nb_try);
+        self::assertNotSame('0000-00-00 00:00:00', $job->last_try);
+        self::assertStringContainsString('00 22*** is not a valid CRON expression', $job->last_message);
+    }
+
     public function testNoJobWithoutActionAutomatiqueOnConnecteur()
     {
         $id_job = $this->jobManager->setJobForConnecteur(13, "ok", "message");
