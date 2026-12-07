@@ -204,7 +204,7 @@ services:
       - no-new-privileges:true
 
   pes-viewer:
-    image: 'registry.libriciel.fr/public/signature/pes-viewer:4.1.5@sha256:c33dee22b30bd77a73ccc90430c5ae713c8f473e6c13a1640fab5f432eb6fd81'
+    image: 'registry.libriciel.fr/public/signature/pes-viewer:4.1.7@sha256:aef8a546de39d04cd31ea1cb1b316473d40dea262c3ef4a3bd40dd07f6efae93'
     restart: unless-stopped
     cap_drop:
       - ALL
