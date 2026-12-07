@@ -3,7 +3,7 @@ WORKDIR /app/
 COPY package*.json ./
 RUN npm install
 
-FROM hubdocker.libriciel.fr/php:8.4.28-fpm-alpine3.24@sha256:c0e41e0c856bf97b2e749f40a804031ce938d0d496c4c7d91ad416d993172826 AS base
+FROM hubdocker.libriciel.fr/php:8.4.28-fpm-alpine3.24@sha256:1c253539910f12ed2fb97d683c8ea796faaed8c53020f9b977699e21c705ef16 AS base
 
 ARG UID=10001
 ARG GID=10001
