@@ -362,7 +362,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use getInstance() with the required SQL model class instead
+     * @deprecated 4.1.27 Use getInstance() with the required SQL model class instead
      */
     public function getSQLQuery(): SQLQuery
     {
@@ -370,7 +370,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use EntityInfoService, EntityHierarchyService or EntityUpdateService instead
+     * @deprecated 4.1.27 Use EntityInfoService, EntityHierarchyService or EntityUpdateService instead
      */
     public function getEntiteSQL(): EntiteSQL
     {
@@ -401,7 +401,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use ConnecteurInfoService instead
+     * @deprecated 4.1.27 Use ConnecteurInfoService instead
      */
     public function getConnecteurEntiteSQL(): ConnecteurEntiteSQL
     {
@@ -409,7 +409,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use JobConsultationService or WorkerManagementService instead
+     * @deprecated 4.1.27 Use JobConsultationService or WorkerManagementService instead
      */
     public function getWorkerSQL(): WorkerSQL
     {
@@ -440,7 +440,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use UserInfoService, UserUpdateService, UserCertificateService or UtilisateurListService instead
+     * @deprecated 4.1.27 Use UserInfoService, UserUpdateService, UserCertificateService or UtilisateurListService instead
      */
     public function getUtilisateur(): UtilisateurSQL
     {
@@ -466,7 +466,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use DocumentInfoService instead
+     * @deprecated 4.1.27 Use DocumentInfoService instead
      */
     public function getDocumentSQL(): DocumentSQL
     {
@@ -492,7 +492,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use RoleService instead
+     * @deprecated 4.1.27 Use RoleService instead
      */
     public function getRoleSQL(): RoleSQL
     {
@@ -513,7 +513,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use FluxConnecteurListService or ConnecteurInfoService instead
+     * @deprecated 4.1.27 Use FluxConnecteurListService or ConnecteurInfoService instead
      */
     public function getFluxEntiteSQL(): FluxEntiteSQL
     {
@@ -536,7 +536,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use Extensions instead
+     * @deprecated 4.1.27 Use Extensions instead
      */
     public function getExtensionSQL(): ExtensionSQL
     {
@@ -554,7 +554,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.26 Use LoginPageConfigurationService instead
+     * @deprecated 4.1.27 Use LoginPageConfigurationService instead
      */
     public function getLoginPageConfiguration(): string
     {
