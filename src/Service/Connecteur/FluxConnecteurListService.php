@@ -7,6 +7,7 @@ namespace Pastell\Service\Connecteur;
 use DocumentType;
 use DocumentTypeFactory;
 use FluxDefinitionFiles;
+use FluxEntiteSQL;
 use Pastell\Service\Entite\RootEntity;
 
 final class FluxConnecteurListService
@@ -18,7 +19,18 @@ final class FluxConnecteurListService
         private readonly FluxInheritanceService $fluxInheritanceService,
         private readonly DocumentTypeFactory $documentTypeFactory,
         private readonly FluxDefinitionFiles $fluxDefinitionFiles,
+        private readonly FluxEntiteSQL $fluxEntiteSQL,
     ) {
+    }
+
+    public function getDirectAssociationList(int $id_e): array
+    {
+        return $this->fluxEntiteSQL->getAllWithSameType($id_e);
+    }
+
+    public function getAssociatedConnecteur(int $id_e, string $flux, string $connecteur_type, int $num_same_type): ?array
+    {
+        return $this->fluxEntiteSQL->getConnecteur($id_e, $flux, $connecteur_type, $num_same_type) ?: null;
     }
 
     public function getConnecteurList(int $id_e, string $flux): array

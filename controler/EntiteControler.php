@@ -1,24 +1,26 @@
 <?php
 
 use Pastell\Service\Agent\AgentImportService;
+use Pastell\Service\Connecteur\ConnecteurInfoService;
 use Pastell\Service\Crypto;
-use Pastell\Service\FeatureToggle\DisplayConnecteurEntiteRacine;
-use Pastell\Service\Menu\MenuGaucheService;
-use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
-use Pastell\Service\Utilisateur\UtilisateurEntiteService;
-use Pastell\Service\Utilisateur\UtilisateurListService;
+use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\EntiteDeletionService;
 use Pastell\Service\Entite\EntityCreationService;
 use Pastell\Service\Entite\EntityHierarchyService;
 use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\EntityType;
-use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Entite\EntityUpdateService;
+use Pastell\Service\Entite\RootEntity;
+use Pastell\Service\FeatureToggle\CDGFeature;
+use Pastell\Service\FeatureToggle\DisplayConnecteurEntiteRacine;
 use Pastell\Service\FeatureToggleService;
 use Pastell\Service\ImportExportConfig\ExportConfigService;
 use Pastell\Service\ImportExportConfig\ImportConfigService;
-use Pastell\Service\FeatureToggle\CDGFeature;
+use Pastell\Service\Menu\MenuGaucheService;
+use Pastell\Service\Utilisateur\RoleService;
+use Pastell\Service\Utilisateur\UtilisateurEntiteService;
+use Pastell\Service\Utilisateur\UtilisateurListService;
 use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
 
 class EntiteControler extends PastellControler
@@ -51,7 +53,7 @@ class EntiteControler extends PastellControler
         $this->setViewParameter('id_e', $recuperateur->getInt('id_e', 0));
 
         $this->setViewParameter('has_many_collectivite', $this->hasManyCollectivite());
-        $this->setViewParameter('info', $this->getEntiteSQL()->getInfo($this->getViewParameterByKey('id_e')));
+        $this->setViewParameter('info', $this->getInstance(EntityInfoService::class)->getInfo((int)$this->getViewParameterByKey('id_e')));
 
         if ($this->getViewParameterByKey('id_e')) {
             $this->detailEntite();
@@ -63,10 +65,10 @@ class EntiteControler extends PastellControler
     private function setPageTitle($texte)
     {
         if ($this->isViewParameter('id_e')) {
-            $info = $this->getEntiteSQL()->getInfo($this->getViewParameterByKey('id_e'));
+            $entite_info = $this->getInstance(EntityInfoService::class)->getInfo((int)$this->getViewParameterByKey('id_e'));
 
-            if ($info) {
-                $texte = $info['denomination'] . " - $texte ";
+            if ($entite_info) {
+                $texte = $entite_info['denomination'] . " - $texte ";
             }
         }
         $this->setViewParameter('page_title', $texte);
@@ -82,7 +84,7 @@ class EntiteControler extends PastellControler
         $offset = $recuperateur->getInt('offset');
         $this->checkDroitFor($id_e, DroitService::DROIT_UTILISATEUR, DroitType::LECTURE);
 
-        $all_role = $this->getRoleSQL()->getAllRole();
+        $all_role = $this->getInstance(RoleService::class)->getAllRole();
         $all_role[] = ['role' => DroitService::AUCUN_DROIT, 'libelle' => DroitService::AUCUN_DROIT];
 
         $this->setViewParameter('all_role', $all_role);
@@ -90,7 +92,7 @@ class EntiteControler extends PastellControler
 
         $this->setViewParameter(
             'nb_utilisateur',
-            $this->getUtilisateur()->countByEntite($id_e, (bool) $descendance, $role, $search)
+            $this->getInstance(UtilisateurListService::class)->countByEntite($id_e, (bool) $descendance, $role, $search)
         );
         $listeUtilisateur = $this->getInstance(UtilisateurListService::class)
             ->getAllWithRoles($id_e, (bool) $descendance, $role, $search, $offset);
@@ -165,8 +167,8 @@ class EntiteControler extends PastellControler
             throw new Exception("L'entité 0 n'existe pas");
         }
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
-        $info = $this->getEntiteSQL()->getInfo($id_e);
-        if (!$info) {
+        $entite_info = $this->getInstance(EntityInfoService::class)->getInfo($id_e);
+        if (!$entite_info) {
             $this->setLastError("Cette entité n'existe pas ou n'existe plus.");
             $this->redirect("/Entite/detail");
         }
@@ -174,8 +176,8 @@ class EntiteControler extends PastellControler
         $this->setDroitViewParameter($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION);
         $this->setViewParameter(
             'entite_lecture_cdg',
-            isset($info['cdg']['id_e']) && $this->hasDroitFor(
-                $info['cdg']['id_e'],
+            isset($entite_info['cdg']['id_e']) && $this->hasDroitFor(
+                $entite_info['cdg']['id_e'],
                 DroitService::DROIT_ENTITE,
                 DroitType::LECTURE
             )
@@ -225,8 +227,8 @@ class EntiteControler extends PastellControler
             $this->redirect("/Entite/detail?id_e=" . $liste_collectivite[0]['id_e']);
         }
         if ($nbCollectivite >= 1 && $liste_collectivite[0]['id_e'] == RootEntity::ID_E) {
-            $liste_collectivite = $this->getEntiteSQL()->getAllCollectivite($offset, $search);
-            $nbCollectivite = $this->getEntiteSQL()->getNbCollectivite($search);
+            $liste_collectivite = $this->getInstance(EntityInfoService::class)->getTopLevelEntities($offset, $search);
+            $nbCollectivite = $this->getInstance(EntityInfoService::class)->countTopLevelEntities($search);
         }
         $this->setViewParameter('liste_collectivite', $liste_collectivite);
         $this->setViewParameter('nbCollectivite', $nbCollectivite);
@@ -244,7 +246,7 @@ class EntiteControler extends PastellControler
         $id_e = $this->getGetInfo()->getInt('id_e', 0);
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
 
-        $entite_list = $this->getEntiteSQL()->getFille($id_e);
+        $entite_list = $this->getInstance(EntityHierarchyService::class)->getChildren($id_e);
         $result = [
             [
                 "ID_E",
@@ -287,12 +289,12 @@ class EntiteControler extends PastellControler
         $id_e = $recuperateur->getInt('id_e');
         $onglet = $recuperateur->get('onglet');
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION);
-        $this->setViewParameter('entite_info', $this->getEntiteSQL()->getInfo($id_e));
+        $this->setViewParameter('entite_info', $this->getInstance(EntityInfoService::class)->getInfo($id_e));
         $this->setViewParameter('template_milieu', "EntiteImport");
         $this->setViewParameter('page_title', "Importer (fichier CSV)");
 
         if ($onglet === "collectivités") {
-            $this->setViewParameter('allCDG', $this->getEntiteSQL()->getAllByType(EntityType::CENTRE_DE_GESTION->value));
+            $this->setViewParameter('allCDG', $this->getInstance(EntityInfoService::class)->getAllByType(EntityType::CENTRE_DE_GESTION->value));
             $this->setViewParameter('cdg_selected', false);
         }
 
@@ -329,13 +331,13 @@ class EntiteControler extends PastellControler
         }
 
         if ($id_e) {
-            $infoEntite = $this->getEntiteSQL()->getInfo($id_e);
+            $infoEntite = $this->getInstance(EntityInfoService::class)->getInfo($id_e);
             $infoEntite['centre_de_gestion'] = $this->getInstance(EntityInfoService::class)->getCentreDeGestion($id_e);
             $this->setViewParameter('page_title', "Modification de " . $infoEntite['denomination']);
         } else {
             $infoEntite = $this->getEntiteInfoFromLastError();
             if ($entite_mere) {
-                $this->setViewParameter('infoMere', $this->getEntiteSQL()->getInfo($entite_mere));
+                $this->setViewParameter('infoMere', $this->getInstance(EntityInfoService::class)->getInfo($entite_mere));
                 $this->setViewParameter(
                     'page_title',
                     "Ajout d'une entité fille pour " . $this->getViewParameterByKey('infoMere')['denomination']
@@ -346,7 +348,7 @@ class EntiteControler extends PastellControler
         }
         $this->setViewParameter('infoEntite', $infoEntite);
         $this->setViewParameter('cdg_selected', $infoEntite['centre_de_gestion']);
-        $this->setViewParameter('allCDG', $this->getEntiteSQL()->getAllByType(EntityType::CENTRE_DE_GESTION->value));
+        $this->setViewParameter('allCDG', $this->getInstance(EntityInfoService::class)->getAllByType(EntityType::CENTRE_DE_GESTION->value));
         $this->setViewParameter('template_milieu', "EntiteEdition");
         $this->setViewParameter('id_e', $id_e);
         $this->setViewParameter('entite_mere', $entite_mere);
@@ -386,7 +388,7 @@ class EntiteControler extends PastellControler
         $this->setViewParameter('id_e', $recuperateur->get('id_e'));
         $this->setViewParameter('action', $recuperateur->get('action'));
         $this->setViewParameter('type', (string) $recuperateur->get('type', EntityType::COLLECTIVITE->value));
-        $this->setViewParameter('liste', $this->getEntiteSQL()->getAllByType($this->getViewParameterByKey('type')));
+        $this->setViewParameter('liste', $this->getInstance(EntityInfoService::class)->getAllByType($this->getViewParameterByKey('type')));
 
         if (!$this->getViewParameterByKey('liste')) {
             $this->setLastError(
@@ -469,7 +471,7 @@ class EntiteControler extends PastellControler
         $agentSQL = $this->getInstance(AgentSQL::class);
 
         if ($id_e) {
-            $siren = $this->getEntiteSQL()->getInfo($id_e)['siren'];
+            $siren = $this->getInstance(EntityInfoService::class)->getInfo($id_e)['siren'];
             $this->setViewParameter('nbAgent', $agentSQL->getNbAgent($siren, $search));
             $this->setViewParameter('listAgent', $agentSQL->getBySiren($siren, $offset, $search));
         } else {
@@ -508,13 +510,13 @@ class EntiteControler extends PastellControler
         $this->setViewParameter('id_e', $id_e);
         $this->setViewParameter('global', $global);
         if ($global) {
-            $this->setViewParameter('all_connecteur', $this->getConnecteurEntiteSQL()->getAllGlobalByIde($id_e));
+            $this->setViewParameter('all_connecteur', $this->getInstance(ConnecteurInfoService::class)->getGlobalByEntity($id_e));
             $this->setViewParameter(
                 'all_connecteur_definition',
                 $this->getObjectInstancier()->getInstance(ConnecteurDefinitionFiles::class)->getAllGlobal()
             );
         } else {
-            $this->setViewParameter('all_connecteur', $this->getConnecteurEntiteSQL()->getAllLocalByIde($id_e));
+            $this->setViewParameter('all_connecteur', $this->getInstance(ConnecteurInfoService::class)->getLocalByEntity($id_e));
             $this->setViewParameter(
                 'all_connecteur_definition',
                 $this->getObjectInstancier()->getInstance(ConnecteurDefinitionFiles::class)->getAll()
@@ -540,11 +542,11 @@ class EntiteControler extends PastellControler
             $this->redirect("/Entite/detail?id_e=$id_e");
         }
 
-        $info = $this->getEntiteSQL()->getInfo($id_e);
+        $entite_info = $this->getInstance(EntityInfoService::class)->getInfo($id_e);
         $entiteDeletionService->delete($id_e);
 
-        $this->setLastMessage("L'entité « {$info['denomination']} » a été supprimée");
-        $this->redirect("/Entite/detail?id_e={$info['entite_mere']}");
+        $this->setLastMessage("L'entité « {$entite_info['denomination']} » a été supprimée");
+        $this->redirect("/Entite/detail?id_e={$entite_info['entite_mere']}");
     }
 
     public function activerAction()
@@ -554,10 +556,10 @@ class EntiteControler extends PastellControler
         $active = $recuperateur->getInt('active', 0);
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION);
 
-        $this->getEntiteSQL()->setActive($id_e, (bool)$active);
-        $info = $this->getEntiteSQL()->getInfo($id_e);
+        $this->getInstance(EntityUpdateService::class)->setActive($id_e, (bool)$active);
+        $entite_info = $this->getInstance(EntityInfoService::class)->getInfo($id_e);
         if ($active) {
-            $message = "L'entite «{$info['denomination']}» est désormais " . ($info['is_active'] ? 'active' : 'inactive');
+            $message = "L'entite «{$entite_info['denomination']}» est désormais " . ($entite_info['is_active'] ? 'active' : 'inactive');
             $this->setLastMessage($message);
         }
 
@@ -652,7 +654,7 @@ class EntiteControler extends PastellControler
         }
 
         $CSV = new CSV();
-        $gradeSQL = new GradeSQL($this->getSQLQuery());
+        $gradeSQL = $this->getInstance(GradeSQL::class);
         $gradeSQL->clean();
 
         $fileContent = $CSV->get($file_path, ';');

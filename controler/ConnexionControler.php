@@ -3,8 +3,10 @@
 use Pastell\Mailer\Mailer;
 use Pastell\Service\Journal\JournalEntryService;
 use Pastell\Service\LoginAttemptLimit;
+use Pastell\Service\LoginPageConfigurationService;
 use Pastell\Service\PasswordEntropy;
 use Pastell\Service\Utilisateur\PasswordResetService;
+use Pastell\Service\Utilisateur\UserInfoService;
 use Pastell\Service\Utilisateur\UserPasswordService;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -125,7 +127,7 @@ class ConnexionControler extends PastellControler
                 )
             );
         }
-        $id_u = $this->getUtilisateur()->getIdFromLogin($login);
+        $id_u = $this->getInstance(UserInfoService::class)->getIdFromLogin((string)$login);
         if (!$id_u) {
             throw new Exception(
                 sprintf(
@@ -173,7 +175,7 @@ class ConnexionControler extends PastellControler
 
     private function setConnexion($id_u, $external_system = 'UNKNOWN_SYSTEM')
     {
-        $infoUtilisateur = $this->getUtilisateur()->getInfo($id_u);
+        $infoUtilisateur = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
         $login = $infoUtilisateur['login'];
         $this->getJournalEntryService()->setId($id_u);
         // To remove along with the deprecated Journal class
@@ -203,7 +205,10 @@ class ConnexionControler extends PastellControler
     {
         $this->setViewParameter('message_connexion', false);
 
-        $this->setViewParameter('login_page_configuration', $this->getLoginPageConfiguration());
+        $this->setViewParameter(
+            'login_page_configuration',
+            $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
+        );
         $this->setViewParameter('page', 'connexion');
         $this->setViewParameter('page_title', 'Connexion');
         $this->setViewParameter('request_uri', $this->getGetInfo()->get('request_uri'));
@@ -235,7 +240,10 @@ class ConnexionControler extends PastellControler
             $this->setViewParameter('login', $utilisateurInfo['login']);
         }
 
-        $this->setViewParameter('login_page_configuration', $this->getLoginPageConfiguration());
+        $this->setViewParameter(
+            'login_page_configuration',
+            $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
+        );
         $this->setViewParameter('page', 'connexion');
         $this->setViewParameter('page_title', 'Connexion');
         $this->setViewParameter('request_uri', $this->getGetInfo()->get('request_uri'));
@@ -279,7 +287,10 @@ class ConnexionControler extends PastellControler
         }
 
         $this->setViewParameter('config', $config);
-        $this->setViewParameter('login_page_configuration', $this->getLoginPageConfiguration());
+        $this->setViewParameter(
+            'login_page_configuration',
+            $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
+        );
         $this->setViewParameter('page', 'oublie_identifiant');
         $this->setViewParameter('page_title', 'Oubli des identifiants');
         $this->render('connexion/password_reset.html.twig');
@@ -296,7 +307,10 @@ class ConnexionControler extends PastellControler
         $recuperateur = $this->getGetInfo();
         $passwordEntropy = $this->getObjectInstancier()->getInstance(PasswordEntropy::class);
         $this->setViewParameter('password_min_entropy', $passwordEntropy->getEntropyForDisplay());
-        $this->setViewParameter('login_page_configuration', $this->getLoginPageConfiguration());
+        $this->setViewParameter(
+            'login_page_configuration',
+            $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
+        );
 
         $this->setViewParameter('mail_verif_password', $recuperateur->get('mail_verif'));
         $this->setViewParameter('page', 'oublie_identifiant');
@@ -381,7 +395,7 @@ class ConnexionControler extends PastellControler
             );
             $this->redirect($redirect_fail);
         }
-        $id_u = $this->getUtilisateur()->getIdFromLogin($login);
+        $id_u = $this->getInstance(UserInfoService::class)->getIdFromLogin((string)$login);
 
         if (!$id_u) {
             $this->setLastError('Identifiant ou mot de passe incorrect.');
@@ -426,7 +440,7 @@ class ConnexionControler extends PastellControler
         $this->getJournalEntryService()->setId($id_u);
         // To remove along with the deprecated Journal class
         $this->getInstance(Journal::class)->setId($id_u);
-        $infoUtilisateur = $this->getUtilisateur()->getInfo($id_u);
+        $infoUtilisateur = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
         $nom = $infoUtilisateur['prenom'] . ' ' . $infoUtilisateur['nom'];
         $this->getJournalEntryService()->add(
             JournalEventType::LOGIN,
@@ -449,14 +463,14 @@ class ConnexionControler extends PastellControler
 
     public function autoConnectAction()
     {
-        $certificatConnexion = new CertificatConnexion($this->getSQLQuery());
+        $certificatConnexion = $this->getInstance(CertificatConnexion::class);
         $id_u = $certificatConnexion->autoConnect();
 
         if (!$id_u) {
             $this->redirect('/Connexion/index');
         }
 
-        $utilisateurInfo = $this->getUtilisateur()->getInfo($id_u);
+        $utilisateurInfo = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
 
         $this->getJournalEntryService()->setId($id_u);
         // To remove along with the deprecated Journal class
@@ -476,7 +490,7 @@ class ConnexionControler extends PastellControler
 
     private function getId_uFromTokenOrFailed(string $mail_verif_password)
     {
-        $id_u = $this->getUtilisateur()->getIdByVerifPassword(
+        $id_u = $this->getInstance(UserInfoService::class)->getIdByPasswordResetToken(
             $mail_verif_password,
             self::CHANGE_PASSWORD_TOKEN_TTL_IN_SECONDS
         );
@@ -544,13 +558,13 @@ class ConnexionControler extends PastellControler
 
         $login = (string) $recuperateur->get('login');
 
-        $id_u = $this->getUtilisateur()->getIdByLoginOrEmail($login);
+        $id_u = $this->getInstance(UserInfoService::class)->getIdByLoginOrEmail($login);
 
         if (!$id_u) {
             $this->setLastError("Aucun compte n'a été trouvé avec ces informations");
             $this->redirect('/Connexion/oublieIdentifiant');
         }
-        $info = $this->getUtilisateur()->getInfo($id_u);
+        $user_info = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
         $mailVerifPassword = $this->getObjectInstancier()
             ->getInstance(PasswordResetService::class)
             ->generateResetToken((int) $id_u);
@@ -561,7 +575,7 @@ class ConnexionControler extends PastellControler
             $mailVerifPassword
         );
         $templatedEmail = (new TemplatedEmail())
-            ->to($info['email'])
+            ->to($user_info['email'])
             ->subject('[Pastell] Procédure de modification de mot de passe')
             ->htmlTemplate('oublie-identifiant.html.twig')
             ->context(['link' => $link]);

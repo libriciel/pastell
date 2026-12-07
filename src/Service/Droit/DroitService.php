@@ -122,6 +122,12 @@ class DroitService
         return in_array($droit, $this->utilisateurRoleService->getAllDroit($id_u), true);
     }
 
+    public function hasAdministrationAccess(int $id_u): bool
+    {
+        return $this->hasOneDroitFor($id_u, self::DROIT_ENTITE, DroitType::EDITION)
+            || $this->hasOneDroitFor($id_u, self::DROIT_ANNUAIRE, DroitType::EDITION);
+    }
+
     public function getAllDocumentLecture(int $id_u, int $id_e): array
     {
         $liste_type = [];

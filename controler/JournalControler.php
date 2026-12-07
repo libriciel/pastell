@@ -1,13 +1,16 @@
 <?php
 
-use Pastell\Service\Droit\DroitType;
+use Pastell\Service\Document\DocumentInfoService;
 use Pastell\Service\Droit\DroitService;
+use Pastell\Service\Droit\DroitType;
+use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Journal\JournalConsultationService;
 use Pastell\Service\Journal\JournalExportService;
-use Pastell\Service\Utilisateur\UtilisateurEntiteService;
 use Pastell\Service\Menu\MenuGaucheOption;
 use Pastell\Service\Menu\MenuGaucheService;
+use Pastell\Service\Utilisateur\UserInfoService;
+use Pastell\Service\Utilisateur\UtilisateurEntiteService;
 
 class JournalControler extends PastellControler
 {
@@ -25,7 +28,7 @@ class JournalControler extends PastellControler
 
 
         if ($id_d) {
-            $document_info = $this->getDocumentSQL()->getInfo($id_d);
+            $document_info = $this->getInstance(DocumentInfoService::class)->getInfo((string)$id_d);
             $type = $document_info['type'];
             $this->setViewParameter('type_e_menu', $type);
         }
@@ -56,9 +59,9 @@ class JournalControler extends PastellControler
 
         $this->checkDroitFor($id_e, DroitService::DROIT_JOURNAL, DroitType::LECTURE);
 
-        $this->setViewParameter('entite_info', $this->getEntiteSQL()->getInfo($this->getViewParameterByKey('id_e')));
-        $this->setViewParameter('utilisateur_info', $this->getUtilisateur()->getInfo($this->getViewParameterByKey('id_u')));
-        $this->setViewParameter('document_info', $this->getDocumentSQL()->getInfo($this->getViewParameterByKey('id_d')));
+        $this->setViewParameter('entite_info', $this->getInstance(EntityInfoService::class)->getInfo((int)$this->getViewParameterByKey('id_e')));
+        $this->setViewParameter('utilisateur_info', $this->getInstance(UserInfoService::class)->getInfo((int)$this->getViewParameterByKey('id_u')));
+        $this->setViewParameter('document_info', $this->getInstance(DocumentInfoService::class)->getInfo((string)$this->getViewParameterByKey('id_d')));
 
 
         $this->setViewParameter('recherche', $recuperateur->get('recherche'));
@@ -170,7 +173,7 @@ class JournalControler extends PastellControler
         $this->checkDroitFor($id_e, DroitService::DROIT_JOURNAL, DroitType::LECTURE);
         $this->setViewParameter('id_e', $id_e);
 
-        $infoEntite = $this->getEntiteSQL()->getInfo($this->getViewParameterByKey('id_e'));
+        $infoEntite = $this->getInstance(EntityInfoService::class)->getInfo((int)$this->getViewParameterByKey('id_e'));
 
 
         $journalConsultationService = $this->getInstance(JournalConsultationService::class);
@@ -192,13 +195,13 @@ class JournalControler extends PastellControler
             $page_title .= " - " . $this->getViewParameterByKey('type');
         }
         if ($this->getViewParameterByKey('id_d')) {
-            $documentInfo = $this->getDocumentSQL()->getInfo($this->getViewParameterByKey('id_d'));
+            $documentInfo = $this->getInstance(DocumentInfoService::class)->getInfo((string)$this->getViewParameterByKey('id_d'));
             $page_title .= " - " . $documentInfo['titre'];
         }
 
         if ($this->getViewParameterByKey('id_u')) {
             $id_u = $this->getViewParameterByKey('id_u');
-            $infoUtilisateur = $this->getUtilisateur()->getInfo($id_u);
+            $infoUtilisateur = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
             $page_title .= ' - ' . $infoUtilisateur['login'];
         }
 

@@ -103,4 +103,10 @@ final class EntityHierarchyServiceTest extends PastellTestCase
         );
         self::assertSame([0, 1], $this->getEntityHierarchyService()->getAncestorIds(2));
     }
+
+    public function testGetChildren(): void
+    {
+        $children = $this->getEntityHierarchyService()->getChildren(self::ID_E_COL);
+        self::assertSame(['CCAS'], array_column($children, 'denomination'));
+    }
 }

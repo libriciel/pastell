@@ -2,6 +2,8 @@
 
 use Flow\Request;
 use Pastell\File\Chunk\ChunkUploader;
+use Pastell\Service\Connecteur\ConnecteurInfoService;
+use Pastell\Service\Document\DocumentInfoService;
 use Pastell\Service\Document\DocumentRoleService;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
@@ -20,7 +22,7 @@ class DonneesFormulaireControler extends PastellControler
         if ($id_d) {
             // Si l'id_d est un document_email_reponse alors on vérifie les droits sur le document_email, issue #1703
             $mail_info = $this->getDocumentEmailService()->getDocumentEmailFromIdReponse($id_d);
-            $info = (!empty($mail_info)) ? $mail_info : $this->getDocumentSQL()->getInfo($id_d);
+            $info = (!empty($mail_info)) ? $mail_info : $this->getInstance(DocumentInfoService::class)->getInfo((string)$id_d);
 
             $isAllowed = $this->getDroitService()->hasDroitFor(
                 $this->getId_u(),
@@ -48,7 +50,7 @@ class DonneesFormulaireControler extends PastellControler
      */
     private function hasDroitOnConnecteur($id_ce, DroitType $droit_type): bool
     {
-        $connecteur_info = $this->getConnecteurEntiteSQL()->getInfo($id_ce);
+        $connecteur_info = $this->getInstance(ConnecteurInfoService::class)->getInfo((int)$id_ce);
         if (!$connecteur_info) {
             return false;
         }
@@ -72,7 +74,7 @@ class DonneesFormulaireControler extends PastellControler
         if ($id_d) {
             // Si l'id_d est un document_email_reponse alors on vérifie les droits sur le document_email, issue #1703
             $mail_info = $this->getDocumentEmailService()->getDocumentEmailFromIdReponse($id_d);
-            $info = (!empty($mail_info)) ? $mail_info : $this->getDocumentSQL()->getInfo($id_d);
+            $info = (!empty($mail_info)) ? $mail_info : $this->getInstance(DocumentInfoService::class)->getInfo((string)$id_d);
 
             $isAllowed = $this->getDroitService()->hasDroitFor(
                 $this->getId_u(),

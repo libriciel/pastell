@@ -59,4 +59,9 @@ final class EntityUpdateService
         );
         $this->entityHierarchyService->updateAncestors($entityId, $parent);
     }
+
+    public function setActive(int $id_e, bool $active): void
+    {
+        $this->entiteSQL->setActive($id_e, $active);
+    }
 }

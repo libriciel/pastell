@@ -96,14 +96,11 @@ class ExtensionControler extends PastellControler
     public function editionAction()
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
-        $id_e = $this->getGetInfo()->get("id_extension", 0);
-        $extension_info = $this->getExtensionSQL()->getInfo($id_e);
-        if (!$extension_info) {
-            $extension_info = ['id_e' => 0,'path' => ''];
-        }
+        $id_extension = $this->getGetInfo()->getInt('id_extension', 0);
+        $extension_info = $this->getExtensions()->getExtensionInfo($id_extension) ?? ['id_e' => 0, 'path' => ''];
         $this->setViewParameter('extension_info', $extension_info);
         $this->setViewParameter('template_milieu', "ExtensionEdition");
-        if ($id_e) {
+        if ($id_extension) {
             $this->setViewParameter('page_title', "Modification de l'emplactement d'une extension");
         } else {
             $this->setViewParameter('page_title', "Ajout d'une extension");

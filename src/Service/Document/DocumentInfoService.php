@@ -22,4 +22,19 @@ final class DocumentInfoService
     {
         return $this->getInfo($id_d)['type'] ?? null;
     }
+
+    public function getAllByType(string $type): array
+    {
+        return $this->documentSQL->getAllByType($type);
+    }
+
+    public function isTypePresent(string $type): bool
+    {
+        return (bool)$this->documentSQL->isTypePresent($type);
+    }
+
+    public function getEntitiesUsingType(string $type): array
+    {
+        return $this->documentSQL->getEntiteWhichUsedDocument($type);
+    }
 }

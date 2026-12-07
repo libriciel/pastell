@@ -41,4 +41,35 @@ final class UserInfoService
 
         throw new Exception("Aucun paramètre permettant la recherche de l'utilisateur n'a été renseigné");
     }
+
+    public function isEnabled(int $id_u): bool
+    {
+        return $this->utilisateurSQL->isEnabled($id_u);
+    }
+
+    public function getInfo(int $id_u): ?array
+    {
+        return $this->utilisateurSQL->getInfo($id_u) ?: null;
+    }
+
+    public function getInfoByLogin(string $login): ?array
+    {
+        return $this->utilisateurSQL->getInfoByLogin($login) ?: null;
+    }
+
+    public function getIdFromLogin(string $login): ?int
+    {
+        $id_u = $this->utilisateurSQL->getIdFromLogin($login);
+        return $id_u === false ? null : (int)$id_u;
+    }
+
+    public function getIdByLoginOrEmail(string $login_or_email): ?int
+    {
+        return $this->utilisateurSQL->getIdByLoginOrEmail($login_or_email);
+    }
+
+    public function getIdByPasswordResetToken(string $password_reset_token, int $token_ttl_in_seconds): ?int
+    {
+        return $this->utilisateurSQL->getIdByVerifPassword($password_reset_token, $token_ttl_in_seconds);
+    }
 }

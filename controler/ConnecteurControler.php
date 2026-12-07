@@ -6,17 +6,20 @@ use ParagonIE\Halite\Alerts\InvalidKey;
 use ParagonIE\Halite\Alerts\InvalidMessage;
 use ParagonIE\Halite\Alerts\InvalidSalt;
 use ParagonIE\Halite\Alerts\InvalidType;
-use Pastell\Service\Crypto;
-use Pastell\Service\Connecteur\ConnecteurCreationService;
 use Pastell\Service\Connecteur\ConnecteurActionService;
+use Pastell\Service\Connecteur\ConnecteurCreationService;
+use Pastell\Service\Connecteur\ConnecteurInfoService;
 use Pastell\Service\Connecteur\ConnecteurModificationService;
 use Pastell\Service\Connecteur\Frequence\ConnecteurFrequenceService;
-use Pastell\Service\Menu\MenuGaucheService;
-use Pastell\Service\Droit\DroitType;
+use Pastell\Service\Crypto;
+use Pastell\Service\Daemon\JobConsultationService;
 use Pastell\Service\Droit\DroitService;
+use Pastell\Service\Droit\DroitType;
+use Pastell\Service\Entite\EntityInfoService;
+use Pastell\Service\Entite\RootEntity;
+use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\ViewModel\DeleteConfirmation;
 use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
-use Pastell\Service\Entite\RootEntity;
 
 class ConnecteurControler extends PastellControler
 {
@@ -51,7 +54,7 @@ class ConnecteurControler extends PastellControler
         $global = $this->getGetInfo()->getInt('global', 0);
         if (! $id_e || ! $global) {
             $id_ce = $this->getGetInfo()->getInt('id_ce');
-            $connecteur_entite_info = $this->getConnecteurEntiteSQL()->getInfo($id_ce);
+            $connecteur_entite_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
             if (! $id_e) {
                 $id_e = $connecteur_entite_info['id_e'] ?? 0;
             }
@@ -86,7 +89,7 @@ class ConnecteurControler extends PastellControler
      */
     private function getConnectorEntityDetails(int $entityId): array
     {
-        $details = $this->getConnecteurEntiteSQL()->getInfo($entityId);
+        $details = $this->getInstance(ConnecteurInfoService::class)->getInfo($entityId);
         if (!$details) {
             $this->setLastError("Ce connecteur n'existe pas");
             $this->redirect('/Entite/detail?page=3');
@@ -172,7 +175,7 @@ class ConnecteurControler extends PastellControler
             $id_ce,
             $field,
             $num,
-            $this->getConnecteurEntiteSQL()->getInfo($id_ce)['id_e'],
+            $this->getConnecteurIdE($id_ce),
             $this->getId_u(),
             "Le fichier $field a été supprimé"
         );
@@ -195,7 +198,7 @@ class ConnecteurControler extends PastellControler
             DroitType::EDITION
         );
 
-        $connector_info = $this->getConnecteurEntiteSQL()->getInfo($id_ce);
+        $connector_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
 
         $this->renderDeleteConfirmation(
             "Suppression du connecteur {$connector_info['libelle']}",
@@ -219,10 +222,10 @@ class ConnecteurControler extends PastellControler
         $id_ce = $recuperateur->getInt('id_ce');
 
         try {
-            $info = $this->getConnecteurEntiteSQL()->getInfo($id_ce);
-            $this->apiDelete("/entite/{$info['id_e']}/connecteur/$id_ce");
-            $this->setLastMessage("Le connecteur « {$info['libelle']} » a été supprimé.");
-            $this->redirect("/Entite/connecteur?global={$info['global']}&id_e={$info['id_e']}");
+            $connecteur_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
+            $this->apiDelete("/entite/{$connecteur_info['id_e']}/connecteur/$id_ce");
+            $this->setLastMessage("Le connecteur « {$connecteur_info['libelle']} » a été supprimé.");
+            $this->redirect("/Entite/connecteur?global={$connecteur_info['global']}&id_e={$connecteur_info['id_e']}");
         } catch (Exception $ex) {
             $this->setLastError($ex->getMessage());
             $this->redirect("/Connecteur/edition?id_ce=$id_ce");
@@ -237,10 +240,10 @@ class ConnecteurControler extends PastellControler
     private function setConnecteurInfo(): void
     {
         $id_ce = $this->getGetInfo()->getInt('id_ce');
-        $connecteur_entite_info = $this->getConnecteurEntiteSQL()->getInfo($id_ce);
+        $connecteur_entite_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
         $id_e = $connecteur_entite_info['id_e'];
         $global = $connecteur_entite_info['global'];
-        $entite_info = $this->getEntiteSQL()->getInfo($id_e) ?: [];
+        $entite_info = $this->getInstance(EntityInfoService::class)->getInfo((int)$id_e) ?: [];
 
         $this->setViewParameter(
             'has_definition',
@@ -332,7 +335,7 @@ class ConnecteurControler extends PastellControler
             $recuperateur,
             new FileUploader(),
             false,
-            $this->getConnecteurEntiteSQL()->getInfo($id_ce)['id_e'],
+            $this->getConnecteurIdE($id_ce),
             $this->getId_u(),
             'Modification du connecteur'
         );
@@ -347,7 +350,7 @@ class ConnecteurControler extends PastellControler
         if ($recuperateur->get('ajouter') == 'ajouter') {
             $fieldSubmitted = $recuperateur->get('fieldSubmittedId');
             $this->getConnecteurActionService()->add(
-                $this->getConnecteurEntiteSQL()->getInfo($id_ce)['id_e'],
+                $this->getConnecteurIdE($id_ce),
                 $this->getId_u(),
                 $id_ce,
                 '',
@@ -386,7 +389,7 @@ class ConnecteurControler extends PastellControler
             $this->getViewParameterByKey('donneesFormulaire')
                 ->getFieldDataListAllOnglet($this->getViewParameterByKey('my_role'))
         );
-        $this->setViewParameter('job_list', $this->getWorkerSQL()->getJobListWithWorkerForConnecteur($id_ce));
+        $this->setViewParameter('job_list', $this->getInstance(JobConsultationService::class)->getJobsForConnecteur($id_ce));
         $this->setViewParameter('return_url', urlencode("Connecteur/edition?id_ce=$id_ce"));
         $connecteurFrequenceService = $this->getInstance(ConnecteurFrequenceService::class);
         $connecteur_entite_info = $this->getViewParameterByKey('connecteur_entite_info');
@@ -403,7 +406,7 @@ class ConnecteurControler extends PastellControler
             \array_map($connecteurFrequenceService->getExpressionLabel(...), $connecteurFrequenceDataByFlux)
         );
         $this->setViewParameter('connecteur_hash', $this->getConnecteurActionService()->getLastHash($id_ce));
-        $this->setViewParameter('usage_flux_list', $this->getFluxEntiteSQL()->getFluxAndEntityByConnectorId($id_ce));
+        $this->setViewParameter('usage_flux_list', $this->getInstance(ConnecteurInfoService::class)->getFluxUsage($id_ce));
         if ($this->getViewParameterByKey('has_definition')) {
             $this->setViewParameter('action_possible', $this->getActionPossible()
                 ->getActionPossibleOnConnecteur($id_ce, $this->getId_u()));
@@ -428,9 +431,9 @@ class ConnecteurControler extends PastellControler
             DroitService::DROIT_CONNECTEUR,
             DroitType::EDITION
         );
-        $connecteur_entite_info = $this->getConnecteurEntiteSQL()->getInfo($id_ce);
+        $connecteur_entite_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
         $id_e = $connecteur_entite_info['id_e'];
-        $entite_info = $this->getEntiteSQL()->getInfo($id_e) ?: [];
+        $entite_info = $this->getInstance(EntityInfoService::class)->getInfo((int)$id_e) ?: [];
         if (!$id_e) {
             $entite_info['denomination'] = RootEntity::DENOMINATION;
         }
@@ -525,7 +528,7 @@ class ConnecteurControler extends PastellControler
             DroitType::EDITION
         );
 
-        $this->setViewParameter('connecteur_entite_info', $this->getConnecteurEntiteSQL()->getInfo($id_ce));
+        $this->setViewParameter('connecteur_entite_info', $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce));
         $this->setViewParameter('page_title', "Modification du connecteur  « {$this->getViewParameterByKey('connecteur_entite_info')['libelle']} »");
         $this->setViewParameter('template_milieu', 'ConnecteurEditionLibelle');
         $this->renderDefault();
@@ -542,11 +545,11 @@ class ConnecteurControler extends PastellControler
         $libelle = $recuperateur->get('libelle');
 
         try {
-            $info = $this->getConnecteurEntiteSQL()->getInfo($id_ce);
-            if (! $info) {
+            $connecteur_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
+            if (! $connecteur_info) {
                 throw new \RuntimeException("Ce connecteur n'existe pas.");
             }
-            $this->apiPatch("/entite/{$info['id_e']}/connecteur/$id_ce");
+            $this->apiPatch("/entite/{$connecteur_info['id_e']}/connecteur/$id_ce");
         } catch (Exception $ex) {
             $this->getLastError()->setLastError($ex->getMessage());
             $this->redirect("/Connecteur/editionLibelle?id_ce=$id_ce");
@@ -620,10 +623,9 @@ class ConnecteurControler extends PastellControler
         $encryptedConnector = $this->getInstance(Crypto::class)
             ->encrypt($connecteurConfig->jsonExport(), $password);
 
-        $connecteurEntite = $this->getConnecteurEntiteSQL();
-        $info = $connecteurEntite->getInfo($id_ce);
+        $connecteur_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
 
-        $filename = str_replace(' ', '_', $info['libelle']) . '.json';
+        $filename = str_replace(' ', '_', $connecteur_info['libelle']) . '.json';
 
         $this->getObjectInstancier()->getInstance(SendFileToBrowser::class)
             ->sendData($encryptedConnector, $filename, 'application/json');
@@ -645,7 +647,7 @@ class ConnecteurControler extends PastellControler
             DroitType::EDITION
         );
 
-        $connecteur_entite_info = $this->getConnecteurEntiteSQL()->getInfo($id_ce);
+        $connecteur_entite_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
         $this->setViewParameter('connecteur_entite_info', $connecteur_entite_info);
 
         $this->setViewParameter('page_title', "Importer des données pour le connecteur 
@@ -690,7 +692,7 @@ class ConnecteurControler extends PastellControler
 
         $message = 'Les données du connecteur ont été importées';
         $this->getConnecteurActionService()->add(
-            $this->getConnecteurEntiteSQL()->getInfo($id_ce)['id_e'],
+            $this->getConnecteurIdE($id_ce),
             $this->getId_u(),
             $id_ce,
             '',
@@ -751,7 +753,7 @@ class ConnecteurControler extends PastellControler
         $id_ce = $recuperateur->getInt('id_ce');
         $field = $recuperateur->get('field');
 
-        $connecteur_info = $this->getConnecteurEntiteSQL()->getInfo($id_ce);
+        $connecteur_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
         $this->checkDroitFor(
             $this->getConnecteurIdE($id_ce),
             DroitService::DROIT_CONNECTEUR,

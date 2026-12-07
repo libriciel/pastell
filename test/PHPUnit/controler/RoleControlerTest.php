@@ -8,6 +8,11 @@ class RoleControlerTest extends ControlerTestCase
     /** @var  RoleControler */
     private $roleControler;
 
+    private function getRoleSQL(): RoleSQL
+    {
+        return $this->getObjectInstancier()->getInstance(RoleSQL::class);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -88,7 +93,7 @@ class RoleControlerTest extends ControlerTestCase
             /** Nothing to do */
         }
 
-        self::assertSame([$validDroit], $this->roleControler->getRoleSQL()->getDroitList('test'));
+        self::assertSame([$validDroit], $this->getRoleSQL()->getDroitList('test'));
     }
 
     public function testDoEditionActionNewRole(): void
@@ -112,7 +117,7 @@ class RoleControlerTest extends ControlerTestCase
                 DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::LECTURE),
                 DroitService::getDroitFor(DroitService::DROIT_JOURNAL, DroitType::LECTURE),
             ],
-            $this->roleControler->getRoleSQL()->getDroitList('test')
+            $this->getRoleSQL()->getDroitList('test')
         );
     }
 
@@ -126,8 +131,8 @@ class RoleControlerTest extends ControlerTestCase
             /** Nothing to do */
         }
 
-        self::assertSame('Autre libellé', $this->roleControler->getRoleSQL()->getInfo('autre')['libelle']);
-        self::assertSame([], $this->roleControler->getRoleSQL()->getDroitList('autre'));
+        self::assertSame('Autre libellé', $this->getRoleSQL()->getInfo('autre')['libelle']);
+        self::assertSame([], $this->getRoleSQL()->getDroitList('autre'));
     }
 
     public function testEditionActionNoInput(): void

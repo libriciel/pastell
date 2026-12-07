@@ -24,4 +24,14 @@ class UtilisateurListServiceTest extends PastellTestCase
                 ->getAllWithRoles(0, true, '', 'inexistant')
         );
     }
+
+    public function testCountByEntite(): void
+    {
+        $utilisateurListService = $this->getObjectInstancier()->getInstance(UtilisateurListService::class);
+        self::assertSame(
+            count($utilisateurListService->getAllWithRoles(self::ID_E_COL, false, '', '', 0, null)),
+            $utilisateurListService->countByEntite(self::ID_E_COL)
+        );
+        self::assertSame(0, $utilisateurListService->countByEntite(self::ID_E_COL, false, '', 'unknown'));
+    }
 }

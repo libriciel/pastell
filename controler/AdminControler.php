@@ -4,6 +4,8 @@ use Pastell\Service\Entite\EntityHierarchyService;
 use Pastell\Service\TokenGenerator;
 use Pastell\Service\Utilisateur\RoleService;
 use Pastell\Service\Utilisateur\UserCreationService;
+use Pastell\Service\Utilisateur\UserInfoService;
+use Pastell\Service\Utilisateur\UserUpdateService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
 
 class AdminControler extends Controler
@@ -12,11 +14,6 @@ class AdminControler extends Controler
     private function getRoleDroit()
     {
         return $this->getInstance(RoleDroit::class);
-    }
-
-    private function getUtilisateur(): UtilisateurSQL
-    {
-        return $this->getInstance(UtilisateurSQL::class);
     }
 
     public function createAdmin(string $login, string $password, string $email): bool
@@ -52,11 +49,13 @@ class AdminControler extends Controler
         $this->getInstance(EntityHierarchyService::class)->updateAllAncestors();
     }
 
+    /**
+     * @throws UnrecoverableException
+     */
     public function createOrUpdateAdmin(string $login, string $email): void
     {
         $pastellLogger = $this->getObjectInstancier()->getInstance(PastellLogger::class);
-        $utilisateur = $this->getUtilisateur();
-        $utilisateurInfo = $utilisateur->getInfoByLogin($login);
+        $utilisateurInfo = $this->getInstance(UserInfoService::class)->getInfoByLogin($login);
         if (! $utilisateurInfo) {
             $tokenGenerator = $this->getObjectInstancier()->getInstance(TokenGenerator::class);
             $pastellLogger->info("L'utilisateur {$login} n'existe pas.");
@@ -77,8 +76,7 @@ class AdminControler extends Controler
             return;
         }
         $pastellLogger->info("L'utilisateur {$login} existe déjà");
-        $this->getUtilisateur()->setEmail($utilisateurInfo['id_u'], $email);
-        $this->getObjectInstancier()->getInstance(NotificationDigestSQL::class)->updateEmail($utilisateurInfo['email'], $email);
+        $this->getInstance(UserUpdateService::class)->updateEmail((int)$utilisateurInfo['id_u'], $email);
         $pastellLogger->info("Mise à jour de l'utilisateur $login.");
     }
 }

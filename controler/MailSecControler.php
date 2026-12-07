@@ -5,12 +5,14 @@ use Pastell\Service\Annuaire\AnnuaireExportService;
 use Pastell\Service\Annuaire\AnnuaireGroupeService;
 use Pastell\Service\Annuaire\AnnuaireImportService;
 use Pastell\Service\Annuaire\AnnuaireRoleService;
-use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
+use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\EntityHierarchyService;
-use Pastell\Service\Utilisateur\UtilisateurEntiteService;
-use Pastell\Service\Menu\MenuGaucheService;
+use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\RootEntity;
+use Pastell\Service\Menu\MenuGaucheService;
+use Pastell\Service\Utilisateur\RoleService;
+use Pastell\Service\Utilisateur\UtilisateurEntiteService;
 
 class MailSecControler extends PastellControler
 {
@@ -99,7 +101,7 @@ class MailSecControler extends PastellControler
     private function setInfoEntite($id_e)
     {
         if ($id_e) {
-            $this->setViewParameter('infoEntite', $this->getEntiteSQL()->getInfo($id_e));
+            $this->setViewParameter('infoEntite', $this->getInstance(EntityInfoService::class)->getInfo((int)$id_e));
         } else {
             $this->setViewParameter('infoEntite', ["denomination" => "Annuaire global"]);
         }
@@ -124,7 +126,7 @@ class MailSecControler extends PastellControler
         }
         $this->setViewParameter('listGroupe', $listGroupe);
 
-        $infoEntite = $this->getEntiteSQL()->getInfo($id_e);
+        $infoEntite = $this->getInstance(EntityInfoService::class)->getInfo($id_e);
         if ($id_e === RootEntity::ID_E) {
             $infoEntite = ['denomination' => 'Annuaire global'];
         }
@@ -202,7 +204,7 @@ class MailSecControler extends PastellControler
         $this->setViewParameter('nbUtilisateur', $annuaireGroupe->getNbUtilisateur($id_g));
 
         if ($id_e) {
-            $this->setViewParameter('infoEntite', $this->getEntiteSQL()->getInfo($id_e));
+            $this->setViewParameter('infoEntite', $this->getInstance(EntityInfoService::class)->getInfo($id_e));
         } else {
             $this->setViewParameter('infoEntite', ["denomination" => "Annuaire global"]);
         }
@@ -239,7 +241,7 @@ class MailSecControler extends PastellControler
         $this->setViewParameter('listGroupe', $this->withUtilisateur($annuaireRoleSQL->getAll($id_e), $annuaireRoleSQL));
 
         if ($id_e) {
-            $this->setViewParameter('infoEntite', $this->getEntiteSQL()->getInfo($id_e));
+            $this->setViewParameter('infoEntite', $this->getInstance(EntityInfoService::class)->getInfo($id_e));
         } else {
             $this->setViewParameter('infoEntite', ["denomination" => "Annuaire global"]);
         }
@@ -250,7 +252,7 @@ class MailSecControler extends PastellControler
             $this->withUtilisateur($annuaireRoleSQL->getGroupeHerite($all_ancetre), $annuaireRoleSQL)
         );
         $this->setViewParameter('id_e', $id_e);
-        $this->setViewParameter('allRole', $this->getRoleSQL()->getAllRole());
+        $this->setViewParameter('allRole', $this->getInstance(RoleService::class)->getAllRole());
         $this->setViewParameter('page', "Carnet d'adresses");
         $this->setViewParameter('page_title', $this->getViewParameterByKey('infoEntite')['denomination'] . " - Carnet d'adresses");
         $this->setViewParameter('template_milieu', "MailSecGroupeRoleList");

@@ -1,5 +1,32 @@
 # Changelog
 
+## [4.1.27] - 2027-01-04
+
+### Évolutions
+
+- Configuration de la page de connexion : une configuration qui n'est pas un JSON valide est refusée #2653
+
+### Dépréciations
+
+- Méthodes de `PastellControler` dépréciées #2653 :
+  - `getEntiteSQL()` au profit de `EntityInfoService`, `EntityHierarchyService` et `EntityUpdateService`
+  - `getConnecteurEntiteSQL()` au profit de `ConnecteurInfoService`
+  - `getWorkerSQL()` au profit de `JobConsultationService` et `WorkerManagementService`
+  - `getUtilisateur()` au profit de `UserInfoService`, `UserUpdateService`, `UserCertificateService` et
+    `UtilisateurListService`
+  - `getDocumentSQL()` au profit de `DocumentInfoService`
+  - `getRoleSQL()` au profit de `RoleService`
+  - `getFluxEntiteSQL()` au profit de `FluxConnecteurListService` et `ConnecteurInfoService`
+- Méthode `getSQLQuery()` de `PastellControler` dépréciée au profit de `getInstance()` sur la classe SQL voulue #2653
+- Méthode `getExtensionSQL()` de `PastellControler` dépréciée au profit de `Extensions` #2653
+- Méthode `getLoginPageConfiguration()` de `PastellControler` dépréciée au profit du service
+  `LoginPageConfigurationService` #2653
+
+### Sécurité
+
+- Faille de contrôle d'accès sur le déverrouillage de l'ensemble des travaux du démon
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2653
+
 ## [4.1.26] - 2026-12-07
 
 ### Corrections
