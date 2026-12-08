@@ -2,6 +2,7 @@
 
 use Pastell\Service\Utilisateur\MfaService;
 use Pastell\Service\Utilisateur\UserCreationService;
+use Pastell\Service\Utilisateur\UserEmailChangeService;
 use Pastell\Service\Utilisateur\UserPasswordService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
 use Pastell\Service\Utilisateur\UserTokenService;
@@ -840,5 +841,32 @@ class UtilisateurControlerTest extends ControlerTestCase
 
         self::assertStringContainsString('Vos rôles sur Pastell', $output);
         self::assertStringNotContainsString('Double authentification', $output);
+    }
+
+    public function testConfirmInvalidPassword(): void
+    {
+        $this->setGetInfo(['password' => 'unknown']);
+        $this->getUtilisateurControler()->modifEmailConfirmAction();
+
+        $this->expectOutputRegex('#Ce lien de confirmation est invalide#');
+    }
+
+    public function testConfirmValidPassword(): void
+    {
+        $id_u = $this->authenticateNewUserWithPermission(['changement-email:edition']);
+        $password = $this->getObjectInstancier()
+            ->getInstance(UserEmailChangeService::class)
+            ->createRequest($id_u, 'newmail@example.invalid');
+        $this->setGetInfo(['password' => $password]);
+        $this->getUtilisateurControler()->modifEmailConfirmAction();
+
+        $this->expectOutputRegex('#Votre email a été validé#');
+        self::assertNull(
+            $this->getObjectInstancier()->getInstance(UserEmailChangeService::class)->getValidRequest($password)
+        );
+        self::assertCount(
+            1,
+            $this->getObjectInstancier()->getInstance(DocumentSQL::class)->getAllIdByType('changement-email')
+        );
     }
 }

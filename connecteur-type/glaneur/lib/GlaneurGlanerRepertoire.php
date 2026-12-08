@@ -1,5 +1,7 @@
 <?php
 
+use Pastell\Utilities\FileName;
+
 class GlaneurGlanerRepertoire
 {
     private $glaneurLocalDocumentCreator;
@@ -250,13 +252,7 @@ class GlaneurGlanerRepertoire
 
     private function isInsideDirectory(string $repertoire, string $filename): bool
     {
-        if (
-            $filename === ''
-            || \str_starts_with($filename, '/')
-            || \str_contains($filename, '\\')
-            || \str_contains($filename, "\0")
-            || \in_array('..', \explode('/', $filename), true)
-        ) {
+        if (!FileName::isRelativePathInside($filename) || \str_contains($filename, '\\')) {
             return false;
         }
         $base = \realpath($repertoire);

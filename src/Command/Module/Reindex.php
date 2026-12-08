@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pastell\Command\Module;
 
-use DocumentControler;
+use Pastell\Service\Document\DocumentReindexService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -25,7 +25,7 @@ final class Reindex extends Command
     private const string ARG_LIMIT = 'limit';
 
     public function __construct(
-        private readonly DocumentControler $documentControler,
+        private readonly DocumentReindexService $documentReindexService,
     ) {
         parent::__construct();
     }
@@ -48,7 +48,20 @@ final class Reindex extends Command
         $limit = (int)$input->getArgument(self::ARG_LIMIT);
 
         try {
-            $this->documentControler->reindex($documentType, $field, $offset, $limit);
+            $document_list = $this->documentReindexService->getDocumentsToReindex(
+                $documentType,
+                [$field],
+                $offset,
+                $limit
+            );
+            $io->writeln('Nombre de documents : ' . \count($document_list));
+            foreach ($document_list as $i => $document_info) {
+                $io->writeln("Réindexation du document {$document_info['titre']} ({$document_info['id_d']})");
+                $this->documentReindexService->reindexDocument($document_info['id_d'], [$field]);
+                if (($i + 1) % 100 === 0) {
+                    gc_collect_cycles();
+                }
+            }
             $io->success(
                 \sprintf(
                     "Réindexation lancée. Type='%s', Champ='%s', Offset=%d, Limit=%d",

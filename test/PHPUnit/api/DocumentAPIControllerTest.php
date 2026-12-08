@@ -1,6 +1,7 @@
 <?php
 
 use Pastell\File\Chunk\ChunkRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Pastell\Service\Document\DocumentEmailRecipientType;
 use Pastell\Service\Document\DocumentEmailService;
 use Pastell\Service\Utilisateur\UserCreationService;
@@ -749,7 +750,8 @@ class DocumentAPIControllerTest extends PastellTestCase
             $destination = $chunkDirectory . '/' . $chunkName;
             copy($source, $destination);
             $response = $this->getInternalAPI()->post(
-                "entite/1/document/$id_d/chunk/fichier/0"
+                "entite/1/document/$id_d/chunk/fichier/0",
+                ['file_name' => 'toto.txt']
             );
 
             static::assertSame('success', $response['result']);
@@ -770,5 +772,69 @@ class DocumentAPIControllerTest extends PastellTestCase
         $this->expectException(ForbiddenException::class);
         $this->expectExceptionMessage("L'action « modification »  n'est pas permise");
         $this->getInternalAPI()->post("entite/1/document/$documentId/chunk/arrete/0");
+    }
+
+    public static function fileNameWithPathProvider(): iterable
+    {
+        yield 'parent directory' => ['../../data/config/zz.php', 'zz.php'];
+        yield 'absolute path' => ['/home/agent/acte.pdf', 'acte.pdf'];
+        yield 'windows path' => ['C:\\docs\\acte.pdf', 'acte.pdf'];
+    }
+
+    #[DataProvider('fileNameWithPathProvider')]
+    public function testSendFileKeepsBaseNameOfFileNameWithPath(string $fileName, string $expectedName): void
+    {
+        $id_d = $this->createTestDocument();
+        $this->getInternalAPI()->post(
+            "entite/1/document/$id_d/file/fichier/0",
+            ['file_name' => $fileName, 'file_content' => 'xxxx']
+        );
+        self::assertSame($expectedName, $this->getDonneesFormulaireFactory()->get($id_d)->getFileName('fichier'));
+    }
+
+    public static function invalidFileNameProvider(): iterable
+    {
+        yield 'dot dot' => ['..'];
+        yield 'path ending with dot dot' => ['data/..'];
+        yield 'path ending with separator' => ['data/'];
+        yield 'nul byte' => ["acte.pdf\0.php"];
+        yield 'invalid UTF-8' => ["\xff/.."];
+    }
+
+    #[DataProvider('invalidFileNameProvider')]
+    public function testSendFileRejectsInvalidFileName(string $fileName): void
+    {
+        $id_d = $this->createTestDocument();
+        try {
+            $this->getInternalAPI()->post(
+                "entite/1/document/$id_d/file/fichier/0",
+                ['file_name' => $fileName, 'file_content' => 'xxxx']
+            );
+            self::fail('An invalid file name must be refused');
+        } catch (BadRequestException $e) {
+            self::assertStringContainsString('doit être un nom de fichier', $e->getMessage());
+        }
+        self::assertFalse($this->getDonneesFormulaireFactory()->get($id_d)->get('fichier'));
+    }
+
+    #[DataProvider('invalidFileNameProvider')]
+    public function testPostChunkRejectsInvalidFileName(string $fileName): void
+    {
+        $id_d = $this->createTestDocument();
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage('doit être un nom de fichier');
+        $this->getInternalAPI()->post("entite/1/document/$id_d/chunk/fichier/0", ['file_name' => $fileName]);
+    }
+
+    public function testSendFileRejectsNonStringFileName(): void
+    {
+        $id_d = $this->createTestDocument();
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage('Le paramètre file_name doit être une chaîne de caractères');
+        $this->getInternalAPI()->post(
+            "entite/1/document/$id_d/file/fichier/0",
+            ['file_name' => ['acte.pdf'], 'file_content' => 'xxxx']
+        );
     }
 }

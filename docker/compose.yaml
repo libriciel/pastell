@@ -168,7 +168,7 @@ services:
       - /data:mode=750,rw,noexec,nosuid,nodev
 
   seda-generator:
-    image: 'registry.libriciel.fr/public/plateforme/seda-generator:1.2.1@sha256:bd340adbda387fbe69b97a7fb789c24ef865385a6e4cb5d896c8582cea26cb1b'
+    image: 'registry.libriciel.fr/public/plateforme/seda-generator:1.2.2@sha256:2ac2542645d273bafc5f9252975336c25894e12156855c2a3fb2ed9741e350a3'
     restart: unless-stopped
     read_only: true
     cap_drop:
@@ -196,7 +196,7 @@ services:
       - /tmp:mode=0700,uid=100001,gid=100001,rw,noexec,nosuid,nodev,size=1g
 
   cloudooo:
-    image: 'registry.libriciel.fr/public/actes/cloudooo:25.2.7-rc.3@sha256:524987e6d9c389ed4cac08c5169774a0ade6dda95153a3f1e9ffd601782b03c5'
+    image: 'registry.libriciel.fr/public/actes/cloudooo:24.2.7-3@sha256:90aa6b3feb29e6537fd7b7d144865545f7f915382df1238db42084fe20b4a5e6'
     restart: unless-stopped
     cap_drop:
       - ALL

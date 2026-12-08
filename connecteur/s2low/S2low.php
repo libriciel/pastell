@@ -679,7 +679,7 @@ class S2low extends TdtConnecteur
         $num_file = 0;
         foreach ($file_list as $file_result) {
             $file_result_path = $result_folder . '/' . $file_result;
-            if (is_file($file_result_path)) {
+            if (!is_link($file_result_path) && is_file($file_result_path)) {
                 $donneesFormulaire->addFileFromCopy(
                     'reponse_prefecture_unzip',
                     $file_result,
