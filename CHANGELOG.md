@@ -23,6 +23,11 @@
   ne revenait pas sur l'onglet « grades » #2660
 - API : à la création ou à la modification d'une entité, un paramètre `entite_mere` ou `centre_de_gestion` qui n'est
   pas un identifiant d'entité est refusé avec un message explicite au lieu d'une erreur interne #2660
+- API : le passage d'un dossier en erreur fatale (`fatal-error`) supprime désormais ses travaux programmés, comme
+  depuis l'interface web #2648
+- API : l'ajout d'un fichier renvoie désormais une erreur lorsque l'action déclenchée par le champ (onchange) échoue
+  #2648
+- API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648
 
 ### Dépréciations
 
@@ -53,6 +58,9 @@
 - Méthodes `detailEntite()` et `listEntite()` de `EntiteControler` dépréciées au profit de `detailAction()` #2660
 - Méthode `hasManyCollectivite()` de `EntiteControler` dépréciée au profit de
   `UtilisateurEntiteService::hasSeveralEntities()` #2660
+- Méthodes `getAll()`, `externalDataAction()`, `patchExternalData()`, `getFichier()`, `postFile()`,
+  `receiveFileAction()`, `actionAction()` et `postChunk()` de `DocumentAPIController` dépréciées au profit de `get()`,
+  `post()` et `patch()` #2648
 
 ### Sécurité
 
@@ -62,6 +70,10 @@
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2656
 - Faille de contrôle d'accès sur la liste des entités
   (CVSS 3.1 - criticité FAIBLE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:N/A:N) #2660
+- Divulgation d'information dans le détail d'un dossier via l'API
+  (CVSS 4.2 - criticité MOYENNE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N) #2648
+- Renforcement des contrôles sur la modification d'un dossier via l'API
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2648
 
 ## [4.1.26] - 2026-12-07
 
@@ -72,11 +84,6 @@
   l'utilisateur au lieu des seuls droits du rôle #2635
 - Télétransmission par lot : seul le premier dossier passait dans l'état « Tentative de télétransmission sur le TDT »
   #2647
-- API : le passage d'un dossier en erreur fatale (`fatal-error`) supprime désormais ses travaux programmés, comme
-  depuis l'interface web #2648
-- API : l'ajout d'un fichier renvoie désormais une erreur lorsque l'action déclenchée par le champ (onchange) échoue
-  #2648
-- API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648
 
 ### Dépréciations
 
@@ -135,9 +142,6 @@
   `fixModuleChamps()` et `bulkModification()` dépréciées car inutilisées #2647
 - Méthode `chunkUploadAction()` de `DocumentControler` dépréciée au profit de
   `DonneesFormulaireControler::chunkUploadAction()` #2647
-- Méthodes `getAll()`, `externalDataAction()`, `patchExternalData()`, `getFichier()`, `postFile()`,
-  `receiveFileAction()`, `actionAction()` et `postChunk()` de `DocumentAPIController` dépréciées au profit de `get()`,
-  `post()` et `patch()` #2648
 
 ### Sécurité
 
@@ -151,10 +155,6 @@
   (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2649
 - Faille de traversée de chemin
   (CVSS 8.5 - criticité HAUTE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:H) #2650
-- Divulgation d'information dans le détail d'un dossier via l'API
-  (CVSS 4.2 - criticité MOYENNE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N) #2648
-- Renforcement des contrôles sur la modification d'un dossier via l'API
-  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2648
 
 ## [4.1.25] - 2026-11-02
 
