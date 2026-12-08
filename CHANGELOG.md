@@ -7,6 +7,10 @@
 - Configuration de la page de connexion : une configuration qui n'est pas un JSON valide est refusée #2653
 - Logique métier de `UtilisateurControler` déplacée dans des services #2655
 
+### Corrections
+
+- Connexion externe : le message d'erreur d'un login inconnu inversait le login et le système d'authentification #2658
+
 ### Dépréciations
 
 - Méthodes de `PastellControler` dépréciées #2653 :
@@ -26,6 +30,8 @@
   profit du service `AdminUserService` #2657
 - Méthode `downloadAll()` de `DonneesFormulaireControler` dépréciée au profit du service
   `DonneesFormulaireFileService` #2652
+- Méthodes `apiExternalConnexion()` et `connexionActionRedirect()` de `ConnexionControler` dépréciées au profit des
+  services `ExternalAuthenticationService` et `UserLoginService` #2658
 
 ### Sécurité
 

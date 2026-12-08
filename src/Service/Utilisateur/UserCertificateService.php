@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pastell\Service\Utilisateur;
 
+use CertificatConnexion;
 use NotFoundException;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
@@ -15,6 +16,7 @@ final class UserCertificateService
     public function __construct(
         private readonly UtilisateurSQL $utilisateurSQL,
         private readonly DroitService $droitService,
+        private readonly CertificatConnexion $certificatConnexion,
     ) {
     }
 
@@ -61,5 +63,26 @@ final class UserCertificateService
             }
         }
         return $readable_user_list;
+    }
+
+    public function isLoginAllowed(int $id_u): bool
+    {
+        return (bool)$this->certificatConnexion->connexionGranted($id_u);
+    }
+
+    public function getIdFromClientCertificate(): ?int
+    {
+        $id_u = $this->certificatConnexion->autoConnect();
+        return $id_u === false ? null : (int)$id_u;
+    }
+
+    public function getLoginFromClientCertificate(): ?string
+    {
+        $id_u = $this->getIdFromClientCertificate();
+        if ($id_u === null) {
+            return null;
+        }
+        $user_info = $this->utilisateurSQL->getInfo($id_u);
+        return $user_info ? $user_info['login'] : null;
     }
 }

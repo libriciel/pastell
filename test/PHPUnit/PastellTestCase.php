@@ -12,6 +12,7 @@ use Pastell\Service\Utilisateur\UtilisateurRoleCacheService;
 use Pastell\Storage\StorageInterface;
 use Pastell\Storage\StorageInterfaceFake;
 use Pastell\Tests\SymfonyContainerFactory;
+use Pastell\Utilities\Certificate;
 use Pastell\Utilities\Identifier\IdentifierGeneratorInterface;
 use PHPUnit\Framework\TestCase;
 use Pastell\Service\TypeDossier\TypeDossierImportService;
@@ -210,6 +211,13 @@ iparapheur_retour: Archive',
     protected function getSiteBase(): string
     {
         return $this->objectInstancier->getInstance('site_base');
+    }
+
+    protected function getCertificateFixture(): Certificate
+    {
+        return new Certificate(
+            file_get_contents(__DIR__ . '/../../tests/Utilities/fixtures/autorite-cert.pem') ?: ''
+        );
     }
 
     /**
