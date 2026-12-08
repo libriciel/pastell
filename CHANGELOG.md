@@ -21,6 +21,8 @@
 - Méthode `getExtensionSQL()` de `PastellControler` dépréciée au profit de `Extensions` #2653
 - Méthode `getLoginPageConfiguration()` de `PastellControler` dépréciée au profit du service
   `LoginPageConfigurationService` #2653
+- Classe `AdminControler` et ses méthodes `createAdmin()`, `fixDroit()` et `createOrUpdateAdmin()` dépréciées au
+  profit du service `AdminUserService` #2657
 
 ### Sécurité
 

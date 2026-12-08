@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Pastell\Command\User;
 
-use AdminControler;
-use Exception;
 use Pastell\Command\BaseCommand;
+use Pastell\Service\Utilisateur\AdminUserService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -19,17 +18,14 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class RefreshRoleAdmin extends BaseCommand
 {
     public function __construct(
-        private readonly AdminControler $adminControler,
+        private readonly AdminUserService $adminUserService,
     ) {
         parent::__construct();
     }
 
-    /**
-     * @throws Exception
-     */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $this->adminControler->fixDroit();
+        $this->adminUserService->refreshAdminRole();
         $this->getIO()->writeln(
             'Mise à jour du role admin et fixe des droits sur les entités avec succés',
         );

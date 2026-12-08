@@ -1,82 +1,40 @@
 <?php
 
-use Pastell\Service\Entite\EntityHierarchyService;
-use Pastell\Service\TokenGenerator;
-use Pastell\Service\Utilisateur\RoleService;
-use Pastell\Service\Utilisateur\UserCreationService;
-use Pastell\Service\Utilisateur\UserInfoService;
-use Pastell\Service\Utilisateur\UserUpdateService;
-use Pastell\Service\Utilisateur\UtilisateurRoleService;
+use Pastell\Service\Utilisateur\AdminUserService;
 
+/**
+ * @deprecated 4.1.27 Use AdminUserService instead
+ */
 class AdminControler extends Controler
 {
-    /** @return RoleDroit */
-    private function getRoleDroit()
-    {
-        return $this->getInstance(RoleDroit::class);
-    }
-
+    /**
+     * @deprecated 4.1.27 Use AdminUserService::create() instead
+     */
     public function createAdmin(string $login, string $password, string $email): bool
     {
-        $this->fixDroit();
         try {
-            $id_u = $this->getObjectInstancier()->getInstance(UserCreationService::class)->create(
-                $login,
-                $email,
-                'admin',
-                'admin',
-                0,
-                $password
-            );
-        } catch (Exception $e) {
-            $this->setLastError($e->getMessage());
+            $this->getInstance(AdminUserService::class)->create($login, $email, $password);
+        } catch (Exception $exception) {
+            $this->setLastError($exception->getMessage());
             return false;
         }
-        $this->getInstance(UtilisateurRoleService::class)->addRole($id_u, 'admin', 0);
         return true;
     }
 
+    /**
+     * @deprecated 4.1.27 Use AdminUserService::refreshAdminRole() instead
+     */
     public function fixDroit()
     {
-        $roleService = $this->getInstance(RoleService::class);
-        $roleService->saveRole('admin', 'Administrateur');
-
-        foreach ($this->getRoleDroit()->getAllDroit() as $droit) {
-            if (!str_contains($droit, '-destinataire:') && !str_contains($droit, '-reponse:')) {
-                $roleService->addDroit('admin', $droit);
-            }
-        }
-        $this->getInstance(EntityHierarchyService::class)->updateAllAncestors();
+        $this->getInstance(AdminUserService::class)->refreshAdminRole();
     }
 
     /**
+     * @deprecated 4.1.27 Use AdminUserService::createOrUpdate() instead
      * @throws UnrecoverableException
      */
     public function createOrUpdateAdmin(string $login, string $email): void
     {
-        $pastellLogger = $this->getObjectInstancier()->getInstance(PastellLogger::class);
-        $utilisateurInfo = $this->getInstance(UserInfoService::class)->getInfoByLogin($login);
-        if (! $utilisateurInfo) {
-            $tokenGenerator = $this->getObjectInstancier()->getInstance(TokenGenerator::class);
-            $pastellLogger->info("L'utilisateur {$login} n'existe pas.");
-            $password = $tokenGenerator->generate();
-            $createAdminResult = $this->createAdmin(
-                $login,
-                $password,
-                $email
-            );
-            $pastellLogger->info("Mot de passe de l'administrateur : " . $password);
-            if (! $createAdminResult) {
-                $pastellLogger->error(
-                    "Erreur lors de la création de l'utilisateur :  " . $this->getLastError()->getLastError()
-                );
-                return;
-            }
-            $pastellLogger->info("Création de l'utilisateur {$login} OK");
-            return;
-        }
-        $pastellLogger->info("L'utilisateur {$login} existe déjà");
-        $this->getInstance(UserUpdateService::class)->updateEmail((int)$utilisateurInfo['id_u'], $email);
-        $pastellLogger->info("Mise à jour de l'utilisateur $login.");
+        $this->getInstance(AdminUserService::class)->createOrUpdate($login, $email);
     }
 }
