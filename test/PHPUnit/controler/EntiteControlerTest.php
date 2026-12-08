@@ -329,6 +329,6 @@ class EntiteControlerTest extends ControlerTestCase
         $job->etat_source = 'source';
         $job->etat_cible = 'cible';
         $job->id_daemon = $id_daemon;
-        return (int)$jobQueueSQL->createJob($job);
+        return $jobQueueSQL->insert($job);
     }
 }

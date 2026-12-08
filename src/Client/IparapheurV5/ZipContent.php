@@ -56,6 +56,7 @@ final class ZipContent
             if ($object->type === PremisObject::FILE) {
                 $significantProperty = $object->significantProperties[0];
                 if ($significantProperty->significantPropertiesType === SignificantProperties::MAIN_DOCUMENT) {
+                    $this->checkFilename($object->originalName);
                     if ($significantProperty->significantPropertiesValue === 'true') {
                         $zipContentModel->documentPrincipaux[] = $object->originalName;
                     } else {
@@ -68,6 +69,12 @@ final class ZipContent
             throw new UnrecoverableException("Impossible de trouver le nom du dossier dans l'archive");
         }
 
+        $matches = glob($folderPath . '/*_bordereau.pdf');
+        if (empty($matches)) {
+            throw new UnrecoverableException("Aucun fichier bordereau trouvé dans l'archive");
+        }
+        $zipContentModel->bordereau = basename($matches[0]);
+
         foreach ($zipContentModel->documentPrincipaux as $documentPrincipaux) {
             rename($folderPath . "/Documents principaux/$documentPrincipaux", $folderPath . "/$documentPrincipaux");
         }
@@ -79,13 +86,33 @@ final class ZipContent
             }
         }
 
-        $matches = glob($folderPath . '/*_bordereau.pdf');
-        if (empty($matches)) {
-            throw new UnrecoverableException("Aucun fichier bordereau trouvé dans l'archive");
-        }
-        $zipContentModel->bordereau = basename($matches[0]);
         return $zipContentModel;
     }
+
+    /**
+     * The file names come from the remote server: only plain file names are accepted,
+     * so that they cannot point outside the extraction folder.
+     *
+     * @throws UnrecoverableException
+     * @throws \JsonException
+     */
+    private function checkFilename(string $filename): void
+    {
+        if (
+            $filename === ''
+            || $filename === '.'
+            || $filename === '..'
+            || \str_contains($filename, '/')
+            || \str_contains($filename, '\\')
+            || \str_contains($filename, "\0")
+        ) {
+            throw new UnrecoverableException(
+                "Nom de fichier invalide dans l'archive : " .
+                \json_encode($filename, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
+            );
+        }
+    }
+
     private function getSerializer(): Serializer
     {
         $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());

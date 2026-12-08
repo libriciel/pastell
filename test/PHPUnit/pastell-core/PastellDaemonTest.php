@@ -72,7 +72,7 @@ final class PastellDaemonTest extends PastellTestCase
         $job->id_ce = 1;
         $job->etat_source = 'source';
         $job->etat_cible = 'target';
-        $id_job = (int)$jobQueueSQL->createJob($job);
+        $id_job = $jobQueueSQL->insert($job);
         $id_worker = $this->workerSQL->create(self::DEAD_PID, $id_job);
 
         $this->pastellDaemon->cleanDeadOrphanWorkers();

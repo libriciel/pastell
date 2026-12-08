@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Pastell\Utilities\FileName;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
 
@@ -45,6 +46,15 @@ abstract class SEDAConnecteur extends Connecteur
 
             if (!$filepath) {
                 break;
+            }
+            if (!FileName::isRelativePathInside((string)$filename)) {
+                throw new UnrecoverableException(
+                    "Nom de fichier invalide pour l'archive : "
+                    . \json_encode(
+                        $filename,
+                        JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                    )
+                );
             }
             $dirname = \dirname($tmp_folder . '/' . $filename);
             $filesystem = new Filesystem();

@@ -46,14 +46,38 @@ class GlaneurSFTP extends GlaneurConnecteur
     }
 
     /**
+     * @throws Exception
+     */
+    private function listDirectory(string $directory): array
+    {
+        $list = [];
+        foreach ($this->getSFTP()->listDirectory($directory) as $file) {
+            if (
+                $file === ''
+                || \str_contains($file, '/')
+                || \str_contains($file, '\\')
+                || \str_contains($file, "\0")
+            ) {
+                $this->getLogger()->warning(
+                    'Nom de fichier invalide ignoré sur le serveur SFTP',
+                    ['directory' => $directory, 'file' => $file]
+                );
+                continue;
+            }
+            $list[] = $file;
+        }
+        return $list;
+    }
+
+    /**
      * @param string $directory
      * @return array
      * @throws Exception
      */
     protected function listAllFile(string $directory): array
     {
-        return array_filter($this->getSFTP()->listDirectory($directory), function ($a) {
-            return ! in_array($a, [".",".."]);
+        return array_filter($this->listDirectory($directory), function ($a) {
+            return ! in_array($a, ['.', '..']);
         });
     }
 
@@ -64,7 +88,7 @@ class GlaneurSFTP extends GlaneurConnecteur
      */
     protected function listFile(string $directory): array
     {
-        $list = $this->getSFTP()->listDirectory($directory);
+        $list = $this->listDirectory($directory);
         $count = count($list) - 2;
 
         $new_list = array_slice($list, 0, GlaneurConnecteur::NB_MAX_FILE_DISPLAY);
@@ -78,7 +102,7 @@ class GlaneurSFTP extends GlaneurConnecteur
      */
     protected function getNextItem(string $directory): ?string
     {
-        $list = $this->getSFTP()->listDirectory($directory);
+        $list = $this->listDirectory($directory);
 
         foreach ($list as $file) {
             if (in_array($file, [".",".."])) {
@@ -112,7 +136,7 @@ class GlaneurSFTP extends GlaneurConnecteur
         }
 
 
-        foreach ($local_sftp->listDirectory($directory) as $file) {
+        foreach ($this->listDirectory($directory) as $file) {
             if (in_array($file, [".",".."])) {
                 continue;
             }

@@ -4,60 +4,53 @@ declare(strict_types=1);
 
 namespace Pastell\Tests\Command\Module;
 
-use DocumentControler;
 use Pastell\Command\Module\Reindex;
 use PastellTestCase;
-use RuntimeException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class ReindexCommandTest extends PastellTestCase
 {
+    private CommandTester $tester;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->tester = new CommandTester($this->getObjectInstancier()->getInstance(Reindex::class));
+    }
+
     public function testOk(): void
     {
-        $svc = $this->createMock(DocumentControler::class);
-        $svc->expects(self::once())
-            ->method('reindex')
-            ->with('flux-demo', 'champX', 10, 50);
+        $id_d = $this->createDocument('test')['id_d'];
+        $this->getInternalAPI()->patch("entite/1/document/$id_d", ['nom' => 'foo']);
+        $this->getSQLQuery()->query('DELETE FROM document_index');
+        self::assertEmpty($this->getInternalAPI()->get('entite/1/document?type=test&nom=foo'));
 
-        $cmd = new Reindex($svc);
-        $tester = new CommandTester($cmd);
-
-        $code = $tester->execute([
-            'type_de_document' => 'flux-demo',
-            'champ_a_reindexer' => 'champX',
-            'offset' => '10',
+        $code = $this->tester->execute([
+            'type_de_document' => 'test',
+            'champ_a_reindexer' => 'nom',
+            'offset' => '0',
             'limit' => '50',
         ]);
 
         self::assertSame(Command::SUCCESS, $code);
-        $out = $tester->getDisplay();
-        self::assertStringContainsString('Réindexation lancée.', $out);
-        self::assertStringContainsString("Type='flux-demo'", $out);
-        self::assertStringContainsString("Champ='champX'", $out);
-        self::assertStringContainsString('Offset=10', $out);
-        self::assertStringContainsString('Limit=50', $out);
+        $out = $this->tester->getDisplay();
+        self::assertStringContainsString('Nombre de documents : 1', $out);
+        self::assertStringContainsString("Réindexation du document  ($id_d)", $out);
+        self::assertStringContainsString("Réindexation lancée. Type='test', Champ='nom', Offset=0, Limit=50", $out);
+        self::assertSame($id_d, $this->getInternalAPI()->get('entite/1/document?type=test&nom=foo')[0]['id_d']);
     }
 
     public function testFail(): void
     {
-        $svc = $this->createMock(DocumentControler::class);
-        $svc->expects(self::once())
-            ->method('reindex')
-            ->with('flux-demo', 'champX', 0, -1)
-            ->willThrowException(new RuntimeException('échec de test'));
-
-        $cmd = new Reindex($svc);
-        $tester = new CommandTester($cmd);
-
-        $code = $tester->execute([
+        $code = $this->tester->execute([
             'type_de_document' => 'flux-demo',
             'champ_a_reindexer' => 'champX',
         ]);
 
         self::assertSame(Command::FAILURE, $code);
-        $out = $tester->getDisplay();
+        $out = $this->tester->getDisplay();
         self::assertStringContainsString('Erreur lors de la réindexation', $out);
-        self::assertStringContainsString('échec de test', $out);
+        self::assertStringContainsString('Le type de dossier flux-demo', $out);
     }
 }

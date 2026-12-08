@@ -327,4 +327,25 @@ class ConnecteurAssociationServiceTest extends PastellTestCase
 
         static::assertTrue($this->getMfaService()->isEnabled(self::ID_U_ERIC));
     }
+
+    public function testGetUniqueAssociatedFlux(): void
+    {
+        self::assertSame('actes-generique', $this->getConnecteurAssociationService()->getUniqueAssociatedFlux(1, 1));
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    public function testUniqueFluxSeveralAssociations(): void
+    {
+        $this->getConnecteurAssociationService()->addConnecteurAssociation(1, 1, 'signature', 0, 'mailsec');
+
+        self::assertNull($this->getConnecteurAssociationService()->getUniqueAssociatedFlux(1, 1));
+    }
+
+    public function testUniqueFluxWithoutAssociation(): void
+    {
+        self::assertNull($this->getConnecteurAssociationService()->getUniqueAssociatedFlux(1, 2));
+    }
 }
