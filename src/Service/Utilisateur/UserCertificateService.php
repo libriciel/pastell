@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Pastell\Service\Utilisateur;
 
+use NotFoundException;
+use Pastell\Service\Droit\DroitService;
+use Pastell\Service\Droit\DroitType;
 use Pastell\Utilities\Certificate;
 use UtilisateurSQL;
 
@@ -11,6 +14,7 @@ final class UserCertificateService
 {
     public function __construct(
         private readonly UtilisateurSQL $utilisateurSQL,
+        private readonly DroitService $droitService,
     ) {
     }
 
@@ -36,5 +40,21 @@ final class UserCertificateService
     public function getAllByCertificate(string $verif_number, int $offset, int $limit): array
     {
         return $this->utilisateurSQL->getAllByCertificat($verif_number, $offset, $limit);
+    }
+
+    /**
+     * @throws NotFoundException
+     */
+    public function getReadableByCertificate(int $id_u, string $verif_number, int $offset, int $limit): array
+    {
+        return array_values(array_filter(
+            $this->getAllByCertificate($verif_number, $offset, $limit),
+            fn(array $user_info): bool => $this->droitService->hasDroitFor(
+                $id_u,
+                (int)$user_info['id_e'],
+                DroitService::DROIT_UTILISATEUR,
+                DroitType::LECTURE
+            )
+        ));
     }
 }

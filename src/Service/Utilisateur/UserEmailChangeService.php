@@ -9,9 +9,13 @@ use DocumentCreationService;
 use DocumentSQL;
 use DonneesFormulaireFactory;
 use ForbiddenException;
+use JournalEventType;
 use NotFoundException;
 use NotificationMail;
+use Pastell\Mailer\Mailer;
+use Pastell\Service\Journal\JournalEntryService;
 use PasswordGenerator;
+use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use UnrecoverableException;
 use UtilisateurNewEmailSQL;
@@ -31,7 +35,48 @@ final class UserEmailChangeService
         private readonly DocumentSQL $documentSQL,
         private readonly DonneesFormulaireFactory $donneesFormulaireFactory,
         private readonly NotificationMail $notificationMail,
+        private readonly UserPasswordService $userPasswordService,
+        private readonly Mailer $mailer,
+        private readonly JournalEntryService $journalEntryService,
+        private readonly string $site_base,
     ) {
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws TransportExceptionInterface
+     */
+    public function requestChange(int $id_u, string $password, string $email): void
+    {
+        if (!$this->userPasswordService->verifyPassword($id_u, $password)) {
+            throw new UnrecoverableException('Le mot de passe est incorrect.');
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new UnrecoverableException("L'email que vous avez saisi ne semble pas être valide");
+        }
+        $utilisateur_info = $this->utilisateurSQL->getInfo($id_u);
+        $confirmation_password = $this->createRequest($id_u, $email);
+
+        $templatedEmail = (new TemplatedEmail())
+            ->to($email)
+            ->subject('[Pastell] Changement de mail sur Pastell')
+            ->htmlTemplate('changement-email.html.twig')
+            ->context([
+                'link' => sprintf(
+                    '%s/Utilisateur/modifEmailConfirm?password=%s',
+                    $this->site_base,
+                    $confirmation_password
+                ),
+            ]);
+        $this->mailer->send($templatedEmail);
+
+        $this->journalEntryService->add(
+            JournalEventType::USER_MODIFICATION,
+            (int)$utilisateur_info['id_e'],
+            JournalEntryService::NO_ID_D,
+            'change-email',
+            "Demande de changement d'email initiée {$utilisateur_info['email']} -> $email"
+        );
     }
 
     public function createRequest(int $id_u, string $email): string

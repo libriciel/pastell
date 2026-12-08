@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pastell\Tests\Service\Utilisateur;
 
 use Pastell\Service\Utilisateur\UserCertificateService;
+use Pastell\Service\Utilisateur\UtilisateurRoleService;
 use Pastell\Utilities\Certificate;
 use PastellTestCase;
 use UtilisateurSQL;
@@ -51,5 +52,21 @@ final class UserCertificateServiceTest extends PastellTestCase
 
         $userCertificateService->removeCertificate(self::ID_U_ADMIN);
         self::assertSame(0, $userCertificateService->countByCertificate($certificate->getMD5()));
+    }
+
+    public function testGetReadableByCertificate(): void
+    {
+        $certificate = new Certificate(
+            file_get_contents(__DIR__ . '/../../Utilities/fixtures/autorite-cert.pem') ?: ''
+        );
+        $userCertificateService = $this->getUserCertificateService();
+        $userCertificateService->setCertificate(self::ID_U_ADMIN, $certificate);
+        $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class)->removeAllRoles(2);
+
+        self::assertCount(
+            1,
+            $userCertificateService->getReadableByCertificate(self::ID_U_ADMIN, $certificate->getMD5(), 0, 10)
+        );
+        self::assertSame([], $userCertificateService->getReadableByCertificate(2, $certificate->getMD5(), 0, 10));
     }
 }
