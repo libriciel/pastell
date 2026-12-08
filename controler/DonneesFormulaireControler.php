@@ -1,8 +1,8 @@
 <?php
 
 use Flow\Request;
-use Pastell\File\Chunk\ChunkUploader;
 use Pastell\Service\DonneesFormulaire\DonneesFormulaireAccessService;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireChunkUploadService;
 use Pastell\Service\DonneesFormulaire\DonneesFormulaireFileService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Viewer\ViewerFactory;
@@ -78,71 +78,26 @@ class DonneesFormulaireControler extends PastellControler
         $id_ce = $postOrGetInfo->getInt('id_ce');
         $field = (string) $postOrGetInfo->get('field');
         $key = (string) $postOrGetInfo->get('key');
-        $request = new Request();
+        $file_name = (string) (new Request())->getFileName();
 
         $this->checkDroit($id_e, $id_d, $id_ce, $key, DroitType::EDITION);
 
-        if (\preg_match('#[^\w-]#', $field)) {
-            throw new UnrecoverableException("Champ `$field` incorrect");
-        }
-
-        $chunkUploader = $this->getInstance(ChunkUploader::class);
-        $uploaded_filename = basename($request->getFileName());
-        $upload_filepath = \sprintf(
-            '%s/%s_%s_%s_%s_%s_%s',
-            $chunkUploader->getUploadChunkDirectory(),
+        $onChangeActionResultList = $this->getInstance(DonneesFormulaireChunkUploadService::class)->uploadChunk(
             $id_e,
+            (int) $this->getId_u(),
             $id_d,
             $id_ce,
             $field,
-            time(),
-            random_int(0, mt_getrandmax())
+            $file_name
         );
-
-        $this->getLogger()->debug(
-            \sprintf(
-                'Chargement partiel du fichier : %s dans (id_e=%s,id_d=%s,id_ce=%s,field=%s)',
-                $upload_filepath,
-                $id_e,
-                $id_d,
-                $id_ce,
-                $field
-            )
-        );
-
-        if ($chunkUploader->uploadChunk($upload_filepath)) {
-            $donneesFormulaireFileService = $this->getInstance(DonneesFormulaireFileService::class);
-            if ($id_d !== '') {
-                $onChangeActionResultList = $donneesFormulaireFileService->addFileToDocument(
-                    $id_e,
-                    (int) $this->getId_u(),
-                    $id_d,
-                    $field,
-                    $uploaded_filename,
-                    $upload_filepath
-                );
-            } else {
-                $onChangeActionResultList = $donneesFormulaireFileService->addFileToConnecteur(
-                    (int) $this->getId_u(),
-                    $id_ce,
-                    $field,
-                    $uploaded_filename,
-                    $upload_filepath
-                );
+        foreach ($onChangeActionResultList as $onChangeActionResult) {
+            if (!$onChangeActionResult->success) {
+                $this->setLastError($onChangeActionResult->message);
+            } elseif ($onChangeActionResult->message) {
+                $this->setLastMessage($onChangeActionResult->message);
             }
-
-            foreach ($onChangeActionResultList as $onChangeActionResult) {
-                if (!$onChangeActionResult->success) {
-                    $this->setLastError($onChangeActionResult->message);
-                } elseif ($onChangeActionResult->message) {
-                    $this->setLastMessage($onChangeActionResult->message);
-                }
-            }
-            $this->getLogger()->debug('chargement terminé');
-            unlink($upload_filepath);
         }
 
-        $chunkUploader->pruneChunks();
         echo json_encode(['csrf_token' => $this->getInstance(CSRFToken::class)->getCSRFToken()]);
         exit_wrapper();
     }

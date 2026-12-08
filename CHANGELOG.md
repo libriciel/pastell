@@ -6,6 +6,7 @@
 
 - Configuration de la page de connexion : une configuration qui n'est pas un JSON valide est refusée #2653
 - Logique métier de `UtilisateurControler` déplacée dans des services #2655
+- Logique métier du `RecipientController` du mail sécurisé déplacée dans des services #2656
 
 ### Corrections
 
@@ -32,6 +33,7 @@
   `DonneesFormulaireFileService` #2652
 - Méthodes `apiExternalConnexion()` et `connexionActionRedirect()` de `ConnexionControler` dépréciées au profit des
   services `ExternalAuthenticationService` et `UserLoginService` #2658
+- Méthode `isFieldExposed()` de `MailsecManager` dépréciée au profit du service `MailsecFileService` #2656
 
 ### Sécurité
 

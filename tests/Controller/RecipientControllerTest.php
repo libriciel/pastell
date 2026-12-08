@@ -82,6 +82,48 @@ final class RecipientControllerTest extends WebTestCase
         self::assertResponseHeaderSame('Content-Disposition', 'attachment; filename=foo.txt');
     }
 
+    public function testGetMissingFile(): void
+    {
+        $mailsecInfo = $this->mailsec->createMailSec(
+            MailSecTestHelper::FLUX_MAILSEC,
+            MailSecTestHelper::ACTION_MAILSEC_ENVOI_MAIL
+        );
+        $this->client->request('GET', '/mail/' . $mailsecInfo['key'] . '/downloadFile?field=document_attache');
+
+        self::assertResponseRedirects('/mail/' . $mailsecInfo['key']);
+        $this->client->followRedirect();
+        self::assertStringContainsString('Ce fichier n&#039;existe pas', $this->client->getResponse()->getContent());
+    }
+
+    public function testDownloadFilesUnknownField(): void
+    {
+        $mailsecInfo = $this->mailsec->createMailSec(
+            MailSecTestHelper::FLUX_MAILSEC,
+            MailSecTestHelper::ACTION_MAILSEC_ENVOI_MAIL
+        );
+        $this->client->request('GET', '/mail/' . $mailsecInfo['key'] . '/downloadFiles?field=unknown');
+
+        self::assertResponseRedirects('/mail/' . $mailsecInfo['key']);
+        $this->client->followRedirect();
+        self::assertStringContainsString('Ce fichier n&#039;existe pas', $this->client->getResponse()->getContent());
+    }
+
+    public function testChunkUploadWithoutAccess(): void
+    {
+        $mailsecInfo = $this->mailsec->createMailSec(
+            MailSecTestHelper::FLUX_MAILSEC,
+            MailSecTestHelper::ACTION_MAILSEC_ENVOI_MAIL
+        );
+        $this->client->request(
+            'GET',
+            '/mail/' . $mailsecInfo['key'] . '/chunkUpload',
+            ['id_e' => 1, 'id_d' => $mailsecInfo['id_d'], 'field' => 'document_attache']
+        );
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('KO', $this->client->getResponse()->getContent());
+    }
+
     public function testDeleteFile(): void
     {
         $mailsecInfo = $this->mailsec->createMailSec(

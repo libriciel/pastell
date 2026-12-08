@@ -182,6 +182,9 @@ final class MailsecManager
         return $this->objectInstancier->getInstance(OfficeClient::class);
     }
 
+    /**
+     * @deprecated 4.1.27 Use MailsecFileService::isFieldExposed() instead
+     */
     public function isFieldExposed(?\DonneesFormulaire $donneesFormulaire, string $field): bool
     {
         if ($donneesFormulaire === null || $field === '') {

@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Mailsec\Controller;
 
-use DocumentSQL;
-use DonneesFormulaireControler;
+use CSRFToken;
 use DonneesFormulaireException;
-use DonneesFormulaireFactory;
 use Exception;
 use FileUploader;
 use Gabarit;
@@ -21,17 +19,20 @@ use ManifestFactory;
 use NotFoundException;
 use ObjectInstancier;
 use ObjectInstancierFactory;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireAccessService;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireChunkUploadService;
+use Pastell\Service\Droit\DroitType;
+use Pastell\Service\Mailsec\MailsecFileService;
+use Pastell\Service\Mailsec\MailsecResponseService;
 use PastellTimer;
 use Recuperateur;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use UnrecoverableException;
-use JournalEventType;
-use Pastell\Service\DonneesFormulaire\DonneesFormulaireFileService;
-use Pastell\Service\Journal\JournalEntryService;
 
 final class RecipientController extends AbstractController
 {
@@ -175,21 +176,19 @@ final class RecipientController extends AbstractController
 
         $mailSecInfo = $this->mailsecManager->createDocumentResponse($mailSecInfo);
         if ($request->isMethod(Request::METHOD_POST)) {
-            $fileUploader = new FileUploader();
-            $mailSecInfo->donneesFormulaireReponse->saveTab(
+            $mailsecResponseService = $this->objectInstancier->getInstance(MailsecResponseService::class);
+            $mailsecResponseService->save(
+                $mailSecInfo,
                 new Recuperateur($request->request->all()),
-                $fileUploader,
-                0
-            );
-            $this->objectInstancier->getInstance(DocumentSQL::class)->setTitre(
-                $mailSecInfo->id_d_reponse,
-                $mailSecInfo->donneesFormulaireReponse->getTitre()
+                new FileUploader()
             );
             if ($request->request->get('ajouter') === 'ajouter') {
                 return $this->redirectToRoute('mailsec_recipient_reply', ['key' => $key]);
             }
-            if (!$mailSecInfo->donneesFormulaireReponse->isValidable()) {
-                $this->addFlash('danger', $mailSecInfo->donneesFormulaireReponse->getLastError());
+            try {
+                $mailsecResponseService->checkIsValidable($mailSecInfo);
+            } catch (UnrecoverableException $e) {
+                $this->addFlash('danger', $e->getMessage());
                 return $this->redirectToRoute('mailsec_recipient_reply', ['key' => $key]);
             }
 
@@ -290,21 +289,44 @@ final class RecipientController extends AbstractController
         ]);
     }
 
-
     /**
      * @throws MissingPasswordException
      * @throws InvalidKeyException
      * @throws UnavailableMailException
      * @throws NotFoundException
+     * @throws UnrecoverableException
      * @throws Exception
      */
     #[Route('/mail/{key}/chunkUpload', name: 'mailsec_recipient_chunkUpload', methods: ['GET', 'POST'])]
     public function chunkUpload(string $key, Request $request): Response
     {
-        $this->mailsecManager->checkRecipientAccess($key, $request);
+        $parameters = $request->isMethod(Request::METHOD_POST) ? $request->request : $request->query;
+        $id_e = $parameters->getInt('id_e');
+        $id_d = (string) $parameters->get('id_d');
+        $field = (string) $parameters->get('field');
+        $file_name = (string) $parameters->get('flowFilename');
 
-        $this->objectInstancier->getInstance(DonneesFormulaireControler::class)->chunkUploadAction();
-        return $this->redirectToRoute('mailsec_recipient_reply', ['key' => $key]);
+        $this->mailsecManager->checkRecipientAccess($key, $request);
+        $has_document_access = $this->objectInstancier->getInstance(DonneesFormulaireAccessService::class)
+            ->hasDocumentAccess(null, $id_e, $id_d, $key, DroitType::EDITION);
+        if (!$has_document_access) {
+            return new Response('KO');
+        }
+
+        $onChangeActionResultList = $this->objectInstancier
+            ->getInstance(DonneesFormulaireChunkUploadService::class)
+            ->uploadChunk($id_e, 0, $id_d, 0, $field, $file_name);
+        foreach ($onChangeActionResultList as $onChangeActionResult) {
+            if (!$onChangeActionResult->success) {
+                $this->addFlash('danger', $onChangeActionResult->message);
+            } elseif ($onChangeActionResult->message) {
+                $this->addFlash('info', $onChangeActionResult->message);
+            }
+        }
+
+        return new JsonResponse(
+            ['csrf_token' => $this->objectInstancier->getInstance(CSRFToken::class)->getCSRFToken()]
+        );
     }
 
     /**
@@ -318,21 +340,18 @@ final class RecipientController extends AbstractController
     #[Route('/mail/{key}/deleteFile', name: 'mailsec_recipient_deleteFile', methods: ['GET'])]
     public function deleteFile(string $key, Request $request): Response
     {
+        $field = (string) $request->query->get('field');
+        $num = $request->query->getInt('num');
+
         $mailSecInfo = $this->mailsecManager->getMailsecInfo($key, $request);
         $this->mailsecManager->checkResponseCanBeEdited($mailSecInfo);
 
-        $field = $request->get('field');
-        $num = (int)$request->get('num');
-
-        $donneesFormulaire = $this->objectInstancier->getInstance(DonneesFormulaireFactory::class)->get(
-            $mailSecInfo->id_d_reponse,
-            $mailSecInfo->flux_reponse
-        );
-        if (!$this->mailsecManager->isFieldExposed($donneesFormulaire, $field)) {
-            $this->addFlash('danger', "Ce fichier n'existe pas");
-            return $this->redirectToRoute('mailsec_recipient_reply', ['key' => $key]);
+        try {
+            $this->objectInstancier->getInstance(MailsecFileService::class)
+                ->deleteResponseFile($mailSecInfo, $field, $num);
+        } catch (NotFoundException $e) {
+            $this->addFlash('danger', $e->getMessage());
         }
-        $donneesFormulaire->removeFile($field, $num);
         return $this->redirectToRoute('mailsec_recipient_reply', ['key' => $key]);
     }
 
@@ -346,39 +365,22 @@ final class RecipientController extends AbstractController
     #[Route('/mail/{key}/downloadFile', name: 'mailsec_recipient_downloadFile', methods: ['GET'])]
     public function downloadFile(string $key, Request $request): Response
     {
+        $field = (string) $request->query->get('field');
+        $num = $request->query->getInt('num');
+        $is_response_file = (bool) $request->query->get('fichier_reponse');
+
         $mailSecInfo = $this->mailsecManager->getMailsecInfo($key, $request);
 
-        $field = $request->get('field');
-        $num = (int)$request->get('num');
-        $responseFile = $request->get('fichier_reponse');
-
-        $donneesFormulaire = $responseFile
-            ? $mailSecInfo->donneesFormulaireReponse
-            : $mailSecInfo->donneesFormulaire;
-
-        if (!$this->mailsecManager->isFieldExposed($donneesFormulaire, $field)) {
-            $this->addFlash('danger', "Ce fichier n'existe pas");
+        try {
+            $documentFile = $this->objectInstancier->getInstance(MailsecFileService::class)
+                ->getFileToDownload($mailSecInfo, $field, $num, $is_response_file);
+        } catch (NotFoundException $e) {
+            $this->addFlash('danger', $e->getMessage());
             return $this->redirectToRoute('mailsec_recipient_index', ['key' => $key]);
         }
 
-        $filePath = $donneesFormulaire->getFilePath($field, $num);
-        $fileName = $donneesFormulaire->getFileName($field, $num);
-        $mimeType = $donneesFormulaire->getContentType($field, $num);
-
-        if (!file_exists($filePath)) {
-            $this->addFlash('danger', "Ce fichier n'existe pas");
-            return $this->redirectToRoute('mailsec_recipient_index', ['key' => $key]);
-        }
-
-        $response = $this->file($filePath, $fileName);
-        $response->headers->set('Content-Type', $mimeType);
-        $this->objectInstancier->getInstance(JournalEntryService::class)->add(
-            JournalEventType::DOCUMENT_CONSULTATION,
-            $mailSecInfo->id_e,
-            $mailSecInfo->id_d,
-            'Consulté',
-            "{$mailSecInfo->email} a consulté le fichier $fileName"
-        );
+        $response = $this->file($documentFile->path, $documentFile->name);
+        $response->headers->set('Content-Type', $documentFile->content_type);
         return $response;
     }
 
@@ -392,34 +394,24 @@ final class RecipientController extends AbstractController
     #[Route('/mail/{key}/downloadFiles', name: 'mailsec_recipient_downloadFiles', methods: ['GET'])]
     public function downloadFiles(string $key, Request $request): Response
     {
+        $field = (string) $request->query->get('field');
+        $is_response_file = (bool) $request->query->get('fichier_reponse');
+
         $mailSecInfo = $this->mailsecManager->getMailsecInfo($key, $request);
 
-        $field = $request->get('field');
-        $responseFile = (bool)$request->get('fichier_reponse');
-
-        $donneesFormulaire = $responseFile
-            ? $mailSecInfo->donneesFormulaireReponse
-            : $mailSecInfo->donneesFormulaire;
-
-        if (!$this->mailsecManager->isFieldExposed($donneesFormulaire, $field)) {
-            $this->addFlash('danger', "Ce fichier n'existe pas");
-            return $this->redirectToRoute('mailsec_recipient_index', ['key' => $key]);
-        }
-
-        $documentId = $responseFile ? $mailSecInfo->id_d_reponse : $mailSecInfo->id_d;
-
         \ob_start();
-        $this->objectInstancier->getInstance(DonneesFormulaireFileService::class)->sendArchive(
-            $donneesFormulaire,
-            (int) $mailSecInfo->id_e,
-            $documentId,
-            $field,
-        );
-        $content = (string)\ob_get_clean();
+        try {
+            $this->objectInstancier->getInstance(MailsecFileService::class)
+                ->sendArchive($mailSecInfo, $field, $is_response_file);
+        } catch (NotFoundException $e) {
+            $this->addFlash('danger', $e->getMessage());
+            return $this->redirectToRoute('mailsec_recipient_index', ['key' => $key]);
+        } finally {
+            $content = (string) \ob_get_clean();
+        }
 
         $response = new Response($content);
         $response->headers->set('Content-Type', 'application/zip');
-
         return $response;
     }
 }
