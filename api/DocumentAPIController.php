@@ -62,7 +62,7 @@ class DocumentAPIController extends BaseAPIController
     }
 
     /**
-     * @deprecated 4.1.26 Use get() instead
+     * @deprecated 4.1.27 Use get() instead
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws Exception
@@ -131,7 +131,7 @@ class DocumentAPIController extends BaseAPIController
     }
 
     /**
-     * @deprecated 4.1.26 Use get() instead
+     * @deprecated 4.1.27 Use get() instead
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
@@ -142,7 +142,7 @@ class DocumentAPIController extends BaseAPIController
     }
 
     /**
-     * @deprecated 4.1.26 Use patch() instead
+     * @deprecated 4.1.27 Use patch() instead
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
@@ -154,7 +154,7 @@ class DocumentAPIController extends BaseAPIController
     }
 
     /**
-     * @deprecated 4.1.26 Use get() instead
+     * @deprecated 4.1.27 Use get() instead
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
@@ -165,7 +165,7 @@ class DocumentAPIController extends BaseAPIController
     }
 
     /**
-     * @deprecated 4.1.26 Use post() instead
+     * @deprecated 4.1.27 Use post() instead
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
@@ -182,7 +182,7 @@ class DocumentAPIController extends BaseAPIController
     }
 
     /**
-     * @deprecated 4.1.26 Use get() instead
+     * @deprecated 4.1.27 Use get() instead
      * @throws ForbiddenException
      * @throws NotFoundException
      */
@@ -192,7 +192,7 @@ class DocumentAPIController extends BaseAPIController
     }
 
     /**
-     * @deprecated 4.1.26 Use post() instead
+     * @deprecated 4.1.27 Use post() instead
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
@@ -234,7 +234,7 @@ class DocumentAPIController extends BaseAPIController
     }
 
     /**
-     * @deprecated 4.1.26 Use post() instead
+     * @deprecated 4.1.27 Use post() instead
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws BadRequestException

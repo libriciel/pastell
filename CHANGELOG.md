@@ -14,6 +14,11 @@
 - Connexion externe : le message d'erreur d'un login inconnu inversait le login et le système d'authentification #2658
 - API : un morceau de fichier invalide envoyé sur `/chunk` renvoie une erreur 400 au lieu d'un succès #2656
 - Envoi de fichier par morceaux : l'envoi sur un champ qui n'est pas un champ fichier est refusé #2656
+- API : le passage d'un dossier en erreur fatale (`fatal-error`) supprime désormais ses travaux programmés, comme
+  depuis l'interface web #2648
+- API : l'ajout d'un fichier renvoie désormais une erreur lorsque l'action déclenchée par le champ (onchange) échoue
+  #2648
+- API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648
 
 ### Dépréciations
 
@@ -41,6 +46,9 @@
   `MailsecManager::peekMailsecInfo()` #2656
 - Méthodes `setRequest()`, `getUploadChunkDirectory()`, `getConfig()`, `getRequest()` et `uploadChunk()` de
   `ChunkUploader` dépréciées au profit de `ChunkUploader::receiveChunk()` #2656
+- Méthodes `getAll()`, `externalDataAction()`, `patchExternalData()`, `getFichier()`, `postFile()`,
+  `receiveFileAction()`, `actionAction()` et `postChunk()` de `DocumentAPIController` dépréciées au profit de `get()`,
+  `post()` et `patch()` #2648
 
 ### Sécurité
 
@@ -48,6 +56,10 @@
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2653
 - Faille de contrôle d'accès sur l'ajout de fichier à la réponse d'un mail sécurisé
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2656
+- Divulgation d'information dans le détail d'un dossier via l'API
+  (CVSS 4.2 - criticité MOYENNE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N) #2648
+- Renforcement des contrôles sur la modification d'un dossier via l'API
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2648
 
 ## [4.1.26] - 2026-12-07
 
@@ -58,11 +70,6 @@
   l'utilisateur au lieu des seuls droits du rôle #2635
 - Télétransmission par lot : seul le premier dossier passait dans l'état « Tentative de télétransmission sur le TDT »
   #2647
-- API : le passage d'un dossier en erreur fatale (`fatal-error`) supprime désormais ses travaux programmés, comme
-  depuis l'interface web #2648
-- API : l'ajout d'un fichier renvoie désormais une erreur lorsque l'action déclenchée par le champ (onchange) échoue
-  #2648
-- API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648
 
 ### Dépréciations
 
@@ -121,9 +128,6 @@
   `fixModuleChamps()` et `bulkModification()` dépréciées car inutilisées #2647
 - Méthode `chunkUploadAction()` de `DocumentControler` dépréciée au profit de
   `DonneesFormulaireControler::chunkUploadAction()` #2647
-- Méthodes `getAll()`, `externalDataAction()`, `patchExternalData()`, `getFichier()`, `postFile()`,
-  `receiveFileAction()`, `actionAction()` et `postChunk()` de `DocumentAPIController` dépréciées au profit de `get()`,
-  `post()` et `patch()` #2648
 
 ### Sécurité
 
@@ -137,10 +141,6 @@
   (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2649
 - Faille de traversée de chemin
   (CVSS 8.5 - criticité HAUTE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:H) #2650
-- Divulgation d'information dans le détail d'un dossier via l'API
-  (CVSS 4.2 - criticité MOYENNE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N) #2648
-- Renforcement des contrôles sur la modification d'un dossier via l'API
-  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2648
 
 ## [4.1.25] - 2026-11-02
 
