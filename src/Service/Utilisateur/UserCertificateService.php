@@ -47,14 +47,19 @@ final class UserCertificateService
      */
     public function getReadableByCertificate(int $id_u, string $verif_number, int $offset, int $limit): array
     {
-        return array_values(array_filter(
-            $this->getAllByCertificate($verif_number, $offset, $limit),
-            fn(array $user_info): bool => $this->droitService->hasDroitFor(
-                $id_u,
-                (int)$user_info['id_e'],
-                DroitService::DROIT_UTILISATEUR,
-                DroitType::LECTURE
-            )
-        ));
+        $readable_user_list = [];
+        foreach ($this->getAllByCertificate($verif_number, $offset, $limit) as $user_info) {
+            if (
+                $this->droitService->hasDroitFor(
+                    $id_u,
+                    (int)$user_info['id_e'],
+                    DroitService::DROIT_UTILISATEUR,
+                    DroitType::LECTURE
+                )
+            ) {
+                $readable_user_list[] = $user_info;
+            }
+        }
+        return $readable_user_list;
     }
 }

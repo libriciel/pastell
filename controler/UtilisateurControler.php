@@ -130,7 +130,7 @@ class UtilisateurControler extends PastellControler
      */
     public function modifEmailControlerAction()
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
         $password = (string)$recuperateur->get('password');
         $email = (string)$recuperateur->get('email');
 
@@ -500,15 +500,15 @@ class UtilisateurControler extends PastellControler
     public function ajoutRoleAction(): void
     {
         $recuperateur = $this->getPostInfo();
-        $id_u = $recuperateur->get('id_u');
-        $role = $recuperateur->get('role');
-        $id_e = $recuperateur->get('id_e', 0);
+        $id_u = $recuperateur->getInt('id_u');
+        $role = (string)$recuperateur->get('role');
+        $id_e = $recuperateur->getInt('id_e');
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION);
 
         try {
             $this->getInstance(RoleDelegationService::class)
-                ->delegateRole((int)$this->getId_u(), (int)$id_u, (string)$role, (int)$id_e);
+                ->delegateRole((int)$this->getId_u(), $id_u, $role, $id_e);
         } catch (UnrecoverableException $e) {
             $this->setLastError($e->getMessage());
         }
@@ -785,7 +785,7 @@ class UtilisateurControler extends PastellControler
      */
     public function doModifPasswordAction()
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
 
         $oldpassword = $recuperateur->get('old_password');
         $password = $recuperateur->get('password');

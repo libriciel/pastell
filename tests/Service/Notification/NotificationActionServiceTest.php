@@ -25,13 +25,13 @@ final class NotificationActionServiceTest extends PastellTestCase
 
     private function getSubscribedActions(): array
     {
-        return array_column(
-            array_filter(
-                $this->notificationActionService->getActionListWithSubscriptionState(1, 1, self::TYPE),
-                static fn(array $action): bool => $action['checked']
-            ),
-            'id'
-        );
+        $subscribed_action_list = [];
+        foreach ($this->notificationActionService->getActionListWithSubscriptionState(1, 1, self::TYPE) as $action) {
+            if ($action['checked']) {
+                $subscribed_action_list[] = $action['id'];
+            }
+        }
+        return $subscribed_action_list;
     }
 
     public function testGetSubscriptionsWithLabels(): void
