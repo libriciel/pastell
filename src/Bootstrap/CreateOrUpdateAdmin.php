@@ -4,18 +4,24 @@ declare(strict_types=1);
 
 namespace Pastell\Bootstrap;
 
+use Pastell\Service\Utilisateur\AdminUserService;
+use UnrecoverableException;
+
 class CreateOrUpdateAdmin implements InstallableBootstrap
 {
     public function __construct(
         private readonly string $pastell_admin_login,
         private readonly string $pastell_admin_email,
-        private readonly \AdminControler $adminControler,
+        private readonly AdminUserService $adminUserService,
     ) {
     }
 
+    /**
+     * @throws UnrecoverableException
+     */
     public function install(): InstallResult
     {
-        $this->adminControler->createOrUpdateAdmin($this->pastell_admin_login, $this->pastell_admin_email);
+        $this->adminUserService->createOrUpdate($this->pastell_admin_login, $this->pastell_admin_email);
         return InstallResult::InstallOk;
     }
 

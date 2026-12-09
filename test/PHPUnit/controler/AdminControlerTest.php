@@ -1,5 +1,8 @@
 <?php
 
+/**
+ * @deprecated 4.1.27 Use AdminUserServiceTest instead
+ */
 class AdminControlerTest extends ControlerTestCase
 {
     private AdminControler $adminControler;
