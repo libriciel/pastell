@@ -5,6 +5,7 @@
 ### Évolutions
 
 - Configuration de la page de connexion : une configuration qui n'est pas un JSON valide est refusée #2653
+- Logique métier de `UtilisateurControler` déplacée dans des services #2655
 
 ### Dépréciations
 
