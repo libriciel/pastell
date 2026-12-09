@@ -1,5 +1,7 @@
 <?php
 
+use Pastell\Service\Document\DocumentEmailRecipientType;
+use Pastell\Service\Document\DocumentEmailService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -79,5 +81,46 @@ class DonneesFormulaireControlerTest extends ControlerTestCase
             $donneesFormulaireControler->visionneuseAction();
         } catch (Exception $e) {
         }
+    }
+
+    public function testChunkUploadWithoutDroit(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+        $donneesFormulaireControler = $this->getControlerInstance(DonneesFormulaireControler::class);
+        $this->authenticateNewUserWithPermission([]);
+        $this->setGetInfo(['id_e' => self::ID_E_COL, 'id_d' => $id_d, 'field' => 'fichier']);
+
+        $this->expectOutputString('KO');
+        $this->expectExceptionMessage('Exit called with code 0');
+        $donneesFormulaireControler->chunkUploadAction();
+    }
+
+    public function testChunkUploadWithMailsecKey(): void
+    {
+        $id_d = $this->createDocument('mailsec-bidir')['id_d'];
+        $key = $this->getObjectInstancier()->getInstance(DocumentEmailService::class)
+            ->addRecipient($id_d, 'johndoe@example.invalid', DocumentEmailRecipientType::TO);
+        $id_de = $this->getObjectInstancier()->getInstance(DocumentEmailSQL::class)->getByKey($key)['id_de'];
+        $id_d_reponse = $this->createDocument('test')['id_d'];
+        $this->getObjectInstancier()->getInstance(DocumentEmailReponseSQL::class)
+            ->addDocumentReponseId($id_de, $id_d_reponse);
+        $donneesFormulaireControler = $this->getControlerInstance(DonneesFormulaireControler::class);
+        $this->authenticateNewUserWithPermission([]);
+        $this->setGetInfo(['id_e' => self::ID_E_COL, 'id_d' => $id_d_reponse, 'field' => 'bad field', 'key' => $key]);
+
+        $this->expectException(UnrecoverableException::class);
+        $donneesFormulaireControler->chunkUploadAction();
+    }
+
+    public function testChunkUploadAnonymous(): void
+    {
+        $id_ce = $this->createConnector('test', 'Test')['id_ce'];
+        $donneesFormulaireControler = $this->getControlerInstance(DonneesFormulaireControler::class);
+        $this->getObjectInstancier()->getInstance(Authentification::class)->deconnexion();
+        $this->setGetInfo(['id_e' => self::ID_E_COL, 'id_ce' => $id_ce, 'field' => 'fichier']);
+
+        $this->expectOutputString('KO');
+        $this->expectExceptionMessage('Exit called with code 0');
+        $donneesFormulaireControler->chunkUploadAction();
     }
 }
