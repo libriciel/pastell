@@ -81,4 +81,38 @@ class UtilisateurEntiteServiceTest extends PastellTestCase
         static::assertCount(1, $children);
         static::assertSame($child, $children[0]['id_e']);
     }
+
+    public function testHasSeveralEntities(): void
+    {
+        $droit = DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::LECTURE);
+        $id_u = $this->getObjectInstancier()->getInstance(UserCreationService::class)
+            ->create('login', 'email@example.invalid', 'firstname', 'lastname');
+
+        $this->roleService->addRole($id_u, 'admin', self::ID_E_COL);
+        static::assertFalse($this->service->hasSeveralEntities($id_u, $droit));
+
+        $this->roleService->addRole($id_u, 'admin', self::ID_E_SERVICE);
+        static::assertTrue($this->service->hasSeveralEntities($id_u, $droit));
+    }
+
+    public function testHasRootAccess(): void
+    {
+        $droit = DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::LECTURE);
+        $id_u = $this->getObjectInstancier()->getInstance(UserCreationService::class)
+            ->create('login', 'email@example.invalid', 'firstname', 'lastname');
+        $this->roleService->addRole($id_u, 'admin', self::ID_E_COL);
+
+        static::assertFalse($this->service->hasRootAccess($id_u, $droit));
+        static::assertTrue($this->service->hasRootAccess(self::ID_U_ADMIN, $droit));
+    }
+
+    public function testHasSeveralEntitiesOnRoot(): void
+    {
+        static::assertTrue(
+            $this->service->hasSeveralEntities(
+                self::ID_U_ADMIN,
+                DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::LECTURE)
+            )
+        );
+    }
 }

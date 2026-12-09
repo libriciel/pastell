@@ -4,81 +4,80 @@ use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Entite\EntiteDeletionService;
 use Pastell\Service\Entite\EntityCreationService;
+use Pastell\Service\Entite\EntityHierarchyService;
 use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\EntityUpdateService;
 use Pastell\Service\Utilisateur\UtilisateurEntiteService;
 
 final class EntiteAPIController extends BaseAPIController
 {
+    private const ACTION_ACTIVATE = 'activate';
+    private const ACTION_DEACTIVATE = 'deactivate';
+
     public function __construct(
-        private readonly EntiteSQL $entiteSQL,
         private readonly EntityCreationService $entityCreationService,
         private readonly EntityUpdateService $entityUpdateService,
         private readonly EntiteDeletionService $entiteDeletionService,
         private readonly UtilisateurEntiteService $utilisateurEntiteService,
         private readonly EntityInfoService $entityInfoService,
+        private readonly EntityHierarchyService $entityHierarchyService,
     ) {
     }
 
     /**
+     * @throws ForbiddenException
      * @throws NotFoundException
-     * @throws Exception
      */
     public function get()
     {
-        if ($this->getFromQueryArgs(0)) {
-            return $this->getInfo($this->getFromQueryArgs(0));
+        $id_e = $this->getFromQueryArgs(0);
+        if ($id_e) {
+            return $this->getInfo((int)$id_e);
         }
-        $data['is_active'] = $this->getFromRequest('is_active', null);
+        $is_active = $this->getFromRequest('is_active', null);
 
-        $users = $this->utilisateurEntiteService->getAllEntiteWithFille(
+        $entity_list = $this->utilisateurEntiteService->getAllEntiteWithFille(
             $this->getUtilisateurId(),
             DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::LECTURE),
-            $data['is_active']
+            $is_active
         );
 
-        foreach ($users as &$user) {
-            $user['id_e'] = (string)$user['id_e'];
-            $user['centre_de_gestion'] = (string)$user['centre_de_gestion'];
-            $user['is_active'] = (bool)$user['is_active'];
+        foreach ($entity_list as $i => $entity_info) {
+            $entity_list[$i]['id_e'] = (string)$entity_info['id_e'];
+            $entity_list[$i]['centre_de_gestion'] = (string)$entity_info['centre_de_gestion'];
+            $entity_list[$i]['is_active'] = (bool)$entity_info['is_active'];
         }
-        return $users;
+        return $entity_list;
     }
 
     /**
-     * @throws NotFoundException
      * @throws ForbiddenException
+     * @throws NotFoundException
      */
-    private function getInfo($id_e)
+    private function getInfo(int $id_e): array
     {
-        $infoEntite = $this->entiteSQL->getInfo($id_e);
-
-        if (!$infoEntite) {
+        $entity_info = $this->entityInfoService->getInfo($id_e);
+        if (!$entity_info) {
             throw new NotFoundException("L'entité $id_e n'a pas été trouvée");
         }
+
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
 
-        // Chargement des entités filles
-        $resultFille = [];
-        $entiteFille = $this->entiteSQL->getFille($id_e);
-        if ($entiteFille) {
-            //GDON : completer les TU pour passer dans la boucle.
-            foreach ($entiteFille as $key => $valeur) {
-                $resultFille[$key] = ['id_e' => (string)$valeur['id_e']];
-            }
+        $children = [];
+        foreach ($this->entityHierarchyService->getChildren($id_e) as $child_info) {
+            $children[] = ['id_e' => (string)$child_info['id_e']];
         }
 
-        $result = [];
-        $result['id_e'] = (string)$infoEntite['id_e'];
-        $result['denomination'] = $infoEntite['denomination'];
-        $result['siren'] = $infoEntite['siren'];
-        $result['type'] = $infoEntite['type'];
-        $result['entite_mere'] = $infoEntite['entite_mere'];
-        $result['entite_fille'] = $resultFille;
-        $result['centre_de_gestion'] = (string)$infoEntite['centre_de_gestion'];
-        $result['is_active'] = (bool)$infoEntite['is_active'];
-
-        return $result;
+        return [
+            'id_e' => (string)$entity_info['id_e'],
+            'denomination' => $entity_info['denomination'],
+            'siren' => $entity_info['siren'],
+            'type' => $entity_info['type'],
+            'entite_mere' => $entity_info['entite_mere'],
+            'entite_fille' => $children,
+            'centre_de_gestion' => (string)$entity_info['centre_de_gestion'],
+            'is_active' => (bool)$entity_info['is_active'],
+        ];
     }
 
     /**
@@ -89,47 +88,66 @@ final class EntiteAPIController extends BaseAPIController
     public function post()
     {
         $id_e = $this->getFromQueryArgs(0);
-        if ($id_e !== false && $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION)) {
-            $action = $this->getFromQueryArgs(1);
-            if ($action === 'activate') {
-                $this->entiteSQL->setActive($id_e, true);
-            } elseif ($action === 'deactivate') {
-                $this->entiteSQL->setActive($id_e, false);
-            } else {
-                throw new UnrecoverableException('Cette action n\'existe pas.');
-            }
-            return $this->getInfo($id_e);
+        if ($id_e !== false) {
+            return $this->setActive((int)$id_e, (string)$this->getFromQueryArgs(1));
         }
-        $entite_mere = $this->getFromRequest('entite_mere', 0);
-        $type = $this->getFromRequest('type');
-        $siren = $this->getFromRequest('siren', '');
-        $denomination = $this->getFromRequest('denomination');
-        $centre_de_gestion = $this->getFromRequest('centre_de_gestion', 0);
+        return $this->create();
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws NotFoundException
+     * @throws ForbiddenException
+     */
+    private function setActive(int $id_e, string $action): array
+    {
+        $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION);
+
+        if ($action !== self::ACTION_ACTIVATE && $action !== self::ACTION_DEACTIVATE) {
+            throw new UnrecoverableException("Cette action n'existe pas.");
+        }
+
+        $this->entityUpdateService->setActive($id_e, $action === self::ACTION_ACTIVATE);
+        return $this->getInfo($id_e);
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws NotFoundException
+     * @throws ForbiddenException
+     */
+    private function create(): array
+    {
+        $entite_mere = (int)$this->getFromRequest('entite_mere', 0);
+        $type = (string)$this->getFromRequest('type');
+        $siren = (string)$this->getFromRequest('siren', '');
+        $denomination = (string)$this->getFromRequest('denomination');
+        $centre_de_gestion = (int)$this->getFromRequest('centre_de_gestion', 0);
 
         $this->checkDroitFor($entite_mere, DroitService::DROIT_ENTITE, DroitType::EDITION);
+
         $id_e = $this->entityCreationService->create($denomination, $siren, $type, $entite_mere, $centre_de_gestion);
         return $this->getInfo($id_e);
     }
 
-
     /**
-     * @return mixed
      * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
      * @throws Exception
      */
     public function delete()
     {
-        $data['id_e'] = $this->getFromQueryArgs(0);
-        $data['denomination'] = $this->getFromRequest('denomination');
-        $infoEntiteExistante = $this->entityInfoService->getEntityFromData($data);
-        $id_e = $infoEntiteExistante['id_e'];
+        $entity_info = $this->entityInfoService->getEntityFromData([
+            'id_e' => $this->getFromQueryArgs(0),
+            'denomination' => $this->getFromRequest('denomination'),
+        ]);
+        $id_e = (int)$entity_info['id_e'];
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION);
 
         $this->entiteDeletionService->delete($id_e);
-
-        $result['result'] = self::RESULT_OK;
-        return $result;
+        return ['result' => self::RESULT_OK];
     }
 
     /**
@@ -140,37 +158,20 @@ final class EntiteAPIController extends BaseAPIController
      */
     public function patch()
     {
-        $data = $this->getRequest();
-        $data['id_e'] = $this->getFromQueryArgs(0);
+        $patch_data = $this->getRequest();
+        $patch_data['id_e'] = $this->getFromQueryArgs(0);
 
-        $infoEntiteExistante = $this->entityInfoService->getEntityFromData($data);
-
-        $id_e = $infoEntiteExistante['id_e'];
-
-        // Sauvegarde des valeurs. Si elles ne sont pas présentes dans $data, il faut les conserver.
-        $entite_mere = $infoEntiteExistante['entite_mere'];
-        $centre_de_gestion = $infoEntiteExistante['centre_de_gestion'];
-
-        // Modification de l'entité chargée avec les infos passées par l'API
-        foreach ($data as $key => $newValeur) {
-            if (array_key_exists($key, $infoEntiteExistante)) {
-                $infoEntiteExistante[$key] = $newValeur;
-            }
-        }
-
-        $type = $infoEntiteExistante['type'];
-        $siren = $infoEntiteExistante['siren'] ?? '';
-        $denomination = $infoEntiteExistante['denomination'];
-        if ($infoEntiteExistante['entite_mere']) {
-            $entite_mere = $infoEntiteExistante['entite_mere'];
-        }
-        if ($infoEntiteExistante['centre_de_gestion']) {
-            $centre_de_gestion = $infoEntiteExistante['centre_de_gestion'];
-        }
+        $entity_info = $this->entityInfoService->getEntityFromData($patch_data);
+        $id_e = (int)$entity_info['id_e'];
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION);
-        $this->checkDroitFor($entite_mere, DroitService::DROIT_ENTITE, DroitType::EDITION);
-        $this->entityUpdateService->update($id_e, $denomination, $siren, $type, $entite_mere, $centre_de_gestion);
+        $this->checkDroitFor(
+            $this->entityUpdateService->getParentAfterPatch($entity_info, $patch_data),
+            DroitService::DROIT_ENTITE,
+            DroitType::EDITION
+        );
+
+        $this->entityUpdateService->patch($entity_info, $patch_data);
 
         $result = $this->getInfo($id_e);
         $result['result'] = self::RESULT_OK;

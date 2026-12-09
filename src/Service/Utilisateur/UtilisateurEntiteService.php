@@ -62,6 +62,25 @@ final class UtilisateurEntiteService
         return $this->utilisateurRoleSQL->getEntiteWithDenomination($id_u, $droit);
     }
 
+    public function hasSeveralEntities(int $id_u, string $droit): bool
+    {
+        $entity_list = $this->getEntiteWithDenomination($id_u, $droit);
+        if (\count($entity_list) !== 1) {
+            return true;
+        }
+        return (int)$entity_list[0]['id_e'] === RootEntity::ID_E;
+    }
+
+    public function hasRootAccess(int $id_u, string $droit): bool
+    {
+        foreach ($this->getEntiteWithDenomination($id_u, $droit) as $entity_info) {
+            if ((int)$entity_info['id_e'] === RootEntity::ID_E) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public function getEntiteWithAnyDroit(int $id_u): array
     {
         return $this->utilisateurRoleSQL->getEntiteWithAnyDroit($id_u);
@@ -76,7 +95,8 @@ final class UtilisateurEntiteService
     {
         $result = [];
         while (\count($all) > 0) {
-            $result = array_merge($result, $this->flattenTreeRecursive(0, $all, 0));
+            $subtree = $this->flattenTreeRecursive(0, $all, 0);
+            array_push($result, ...$subtree);
         }
         return $result;
     }
@@ -91,7 +111,8 @@ final class UtilisateurEntiteService
             $line['profondeur'] = $profondeur;
             $result[] = $line;
             if (isset($all[$line['id_e']])) {
-                $result = array_merge($result, $this->flattenTreeRecursive($line['id_e'], $all, $profondeur + 1));
+                $subtree = $this->flattenTreeRecursive($line['id_e'], $all, $profondeur + 1);
+                array_push($result, ...$subtree);
             }
         }
         unset($all[$id_e]);

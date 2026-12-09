@@ -8,7 +8,18 @@ use EntiteSQL;
 use Exception;
 use FluxEntiteHeritageSQL;
 use FluxEntiteSQL;
+use JsonException;
+use MemoryCache;
+use ParagonIE\Halite\Alerts\CannotPerformOperation;
+use ParagonIE\Halite\Alerts\InvalidDigestLength;
+use ParagonIE\Halite\Alerts\InvalidKey;
+use ParagonIE\Halite\Alerts\InvalidMessage;
+use ParagonIE\Halite\Alerts\InvalidSalt;
+use ParagonIE\Halite\Alerts\InvalidType;
+use Pastell\Service\Crypto;
 use Pastell\Service\Entite\EntityHierarchyService;
+use Pastell\Service\TokenGenerator;
+use UnrecoverableException;
 
 class ExportConfigService
 {
@@ -23,6 +34,9 @@ class ExportConfigService
     public const INCLUDE_CONNECTOR = 'include_connector';
     public const INCLUDE_ASSOCIATION = 'include_association';
 
+    private const PASSWORD_CACHE_KEY = 'export_configuration_password_%d';
+    private const PASSWORD_CACHE_TTL = 60;
+
     public function __construct(
         private readonly EntiteSQL $entiteSQL,
         private readonly EntityHierarchyService $entityHierarchyService,
@@ -30,6 +44,9 @@ class ExportConfigService
         private readonly ConnecteurFactory $connecteurFactory,
         private readonly FluxEntiteSQL $fluxEntiteSQL,
         private readonly FluxEntiteHeritageSQL $fluxEntiteHeritageSQL,
+        private readonly MemoryCache $memoryCache,
+        private readonly TokenGenerator $tokenGenerator,
+        private readonly Crypto $crypto,
     ) {
     }
 
@@ -94,5 +111,40 @@ class ExportConfigService
     {
         $info = $this->getInfo($id_e, $options);
         return json_encode($info, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function generatePassword(int $id_e): string
+    {
+        $password = $this->tokenGenerator->generate();
+        $this->memoryCache->store($this->getPasswordCacheKey($id_e), $password, self::PASSWORD_CACHE_TTL);
+        return $password;
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws JsonException
+     * @throws CannotPerformOperation
+     * @throws InvalidDigestLength
+     * @throws InvalidKey
+     * @throws InvalidMessage
+     * @throws InvalidSalt
+     * @throws InvalidType
+     * @throws Exception
+     */
+    public function getEncryptedExportedFile(int $id_e, array $options): string
+    {
+        $password = $this->memoryCache->fetch($this->getPasswordCacheKey($id_e));
+        if (empty($password)) {
+            throw new UnrecoverableException('Export impossible : Expiration du mot de passe généré');
+        }
+        return $this->crypto->encrypt($this->getExportedFile($id_e, $options), $password);
+    }
+
+    private function getPasswordCacheKey(int $id_e): string
+    {
+        return sprintf(self::PASSWORD_CACHE_KEY, $id_e);
     }
 }

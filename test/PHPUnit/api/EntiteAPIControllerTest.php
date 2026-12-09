@@ -207,4 +207,25 @@ class EntiteAPIControllerTest extends PastellTestCase
         $this->expectExceptionMessage("Acces interdit id_e=1, droit=entite:edition,id_u=$user");
         $this->getInternalAPIAsUser($user)->post('/entite/1/deactivate');
     }
+
+    public function testPostUnknownAction(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage("Cette action n'existe pas.");
+        $this->getInternalAPI()->post('/entite/1/unknown');
+    }
+
+    public function testPatchKeepsParent(): void
+    {
+        $info = $this->getInternalAPI()->patch('/entite/2', ['siren' => '677203002', 'entite_mere' => 0]);
+        static::assertSame('677203002', $info['siren']);
+        static::assertSame(self::ID_E_COL, (int)$info['entite_mere']);
+    }
+
+    public function testPatchByDenomination(): void
+    {
+        $info = $this->getInternalAPI()->patch('/entite', ['denomination' => 'Bourg-en-Bresse', 'siren' => '677203002']);
+        static::assertSame('1', $info['id_e']);
+        static::assertSame('677203002', $info['siren']);
+    }
 }

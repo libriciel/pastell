@@ -25,6 +25,13 @@ final class RoleService
         return $this->roleSQL->getAllRole();
     }
 
+    public function getAllRoleWithAucunDroit(): array
+    {
+        $role_list = $this->getAllRole();
+        $role_list[] = ['role' => DroitService::AUCUN_DROIT, 'libelle' => DroitService::AUCUN_DROIT];
+        return $role_list;
+    }
+
     public function getInfo(string $role): ?array
     {
         return $this->roleSQL->getInfo($role) ?: null;

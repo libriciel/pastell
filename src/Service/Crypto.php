@@ -54,6 +54,7 @@ class Crypto
      * @throws InvalidSignature
      * @throws InvalidType
      * @throws UnrecoverableException
+     * @throws InvalidArgumentException
      */
     public function decrypt(string $encryptedMessage, string $password): string
     {

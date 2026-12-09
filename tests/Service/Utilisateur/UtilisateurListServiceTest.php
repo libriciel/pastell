@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pastell\Tests\Service\Utilisateur;
 
+use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Utilisateur\UtilisateurListService;
 use PastellTestCase;
 
@@ -33,5 +34,12 @@ class UtilisateurListServiceTest extends PastellTestCase
             $utilisateurListService->countByEntite(self::ID_E_COL)
         );
         self::assertSame(0, $utilisateurListService->countByEntite(self::ID_E_COL, false, '', 'unknown'));
+    }
+
+    public function testGetAllWithAncestors(): void
+    {
+        $user_list = $this->getObjectInstancier()->getInstance(UtilisateurListService::class)
+            ->getAllWithRolesAndAncestors(0);
+        static::assertSame([RootEntity::DENOMINATION], $user_list[0]['all_role'][0]['ancetre']);
     }
 }

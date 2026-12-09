@@ -1,8 +1,11 @@
 <?php
 
+use Pastell\Service\Entite\EntityCreationService;
+use Pastell\Service\Entite\EntityType;
+use Pastell\Service\Entite\EntityUpdateService;
+use Pastell\Service\ImportExportConfig\ExportConfigService;
 use Pastell\Service\Utilisateur\UserCreationService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
-use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
 
 class EntiteControlerTest extends ControlerTestCase
 {
@@ -38,15 +41,79 @@ class EntiteControlerTest extends ControlerTestCase
     /**
      * @throws Exception
      */
-    public function testDetailEntite()
+    public function testDetailAction(): void
     {
-        $this->expectOutputRegex("#Informations - Pastell#");
+        $this->expectOutputRegex('#Bourg-en-Bresse - Informations - Pastell#');
 
         $this->setGetInfo(['id_e' => 1]);
         $this->entiteControler->_beforeAction();
-        $this->entiteControler->detailEntite();
+        $this->entiteControler->detailAction();
         $info = $this->entiteControler->getViewParameter()['entiteExtendedInfo'];
-        $this->assertEquals('Bourg-en-Bresse', $info['denomination']);
+        static::assertSame('Bourg-en-Bresse', $info['denomination']);
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testDetailActionCdgLink(): void
+    {
+        $id_e_cdg = $this->getObjectInstancier()->getInstance(EntityCreationService::class)
+            ->create('CDG', '000000000', EntityType::CENTRE_DE_GESTION->value);
+        $this->getObjectInstancier()->getInstance(EntityUpdateService::class)
+            ->update(self::ID_E_COL, 'Bourg-en-Bresse', '000000000', EntityType::COLLECTIVITE->value, 0, $id_e_cdg);
+
+        $this->setGetInfo(['id_e' => self::ID_E_COL]);
+        $this->entiteControler->_beforeAction();
+        ob_start();
+        $this->entiteControler->detailAction();
+        ob_end_clean();
+
+        static::assertTrue($this->entiteControler->getViewParameter()['entite_lecture_cdg']);
+    }
+
+    public function testImportActionDefaultTab(): void
+    {
+        $this->setGetInfo(['id_e' => self::ID_E_COL]);
+        $this->entiteControler->_beforeAction();
+        ob_start();
+        $this->entiteControler->importAction();
+        ob_end_clean();
+
+        $view_parameter = $this->entiteControler->getViewParameter();
+        static::assertSame('collectivités', $view_parameter['onglet']);
+        static::assertArrayHasKey('allCDG', $view_parameter);
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testDoImportInvalidFile(): void
+    {
+        $tmpFolder = new TmpFolder();
+        $tmp_folder = $tmpFolder->create();
+        $file_path = "$tmp_folder/collectivite.csv";
+        file_put_contents($file_path, "\n");
+        $fileUploader = new FileUploader();
+        $fileUploader->setFiles(['csv_col' => ['tmp_name' => $file_path, 'error' => UPLOAD_ERR_OK]]);
+        $this->getObjectInstancier()->setInstance(FileUploader::class, $fileUploader);
+        $this->setPostInfo(['id_e' => self::ID_E_COL]);
+
+        try {
+            $this->expectException(LastErrorException::class);
+            $this->expectExceptionMessage('Le format du fichier csv est incorrect.');
+            $this->entiteControler->doImportAction();
+        } finally {
+            $tmpFolder->delete($tmp_folder);
+        }
+    }
+
+    public function testSupprimerActionWithChild(): void
+    {
+        $this->setGetInfo(['id_e' => self::ID_E_COL]);
+
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage("Suppression impossible : l'entité {id_e=1} possède des entités filles");
+        $this->entiteControler->supprimerAction();
     }
 
     public function testExportUtilisateurAction()
@@ -154,6 +221,7 @@ class EntiteControlerTest extends ControlerTestCase
      * @throws LastMessageException
      * @throws LastErrorException
      * @throws JsonException
+     * @throws Exception
      */
     public function testDoExportConfigAction(): void
     {
@@ -161,13 +229,7 @@ class EntiteControlerTest extends ControlerTestCase
         $this->setPostInfo([
             'id_e' => $id_e
         ]);
-        $generator = new UriSafeTokenGenerator();
-        $password = $generator->generateToken();
-        $this->getObjectInstancier()->getInstance(MemoryCache::class)->store(
-            "export_configuration_password_$id_e",
-            $password,
-            60
-        );
+        $this->getObjectInstancier()->getInstance(ExportConfigService::class)->generatePassword($id_e);
 
         $this->expectOutputRegex('/Content-type: application\/json;*/');
         $this->entiteControler->doExportConfigAction();
@@ -198,5 +260,15 @@ class EntiteControlerTest extends ControlerTestCase
         $result = ob_get_contents();
         ob_end_clean();
         static::assertMatchesRegularExpression('/1,000000000,Bourg-en-Bresse,collectivite,"0000-00-00 00:00:00",1,0/', $result);
+    }
+
+    public function testDoExportConfigExpired(): void
+    {
+        $this->getObjectInstancier()->getInstance(MemoryCache::class)->flushAll();
+        $this->setPostInfo(['id_e' => self::ID_E_COL]);
+
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('Export impossible : Expiration du mot de passe généré');
+        $this->entiteControler->doExportConfigAction();
     }
 }
