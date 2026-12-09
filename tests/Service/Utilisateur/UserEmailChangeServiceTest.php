@@ -6,15 +6,20 @@ namespace Pastell\Tests\Service\Utilisateur;
 
 use Date;
 use DocumentSQL;
+use MailerTransportTestingTrait;
 use Pastell\Service\Utilisateur\UserCreationService;
 use Pastell\Service\Utilisateur\UserEmailChangeService;
+use Pastell\Service\Utilisateur\UserPasswordService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
 use PastellTestCase;
 use RoleSQL;
+use UnrecoverableException;
 use UtilisateurNewEmailSQL;
 
 final class UserEmailChangeServiceTest extends PastellTestCase
 {
+    use MailerTransportTestingTrait;
+
     private const EMAIL = 'newmail@example.invalid';
     private const PASSWORD = 'abc1234';
 
@@ -105,5 +110,35 @@ final class UserEmailChangeServiceTest extends PastellTestCase
     public function testConfirmUnknownRequest(): void
     {
         self::assertFalse($this->getUserEmailChangeService()->confirmRequest('unknown'));
+    }
+
+    public function testRequestChange(): void
+    {
+        $this->setMailerTransportForTesting();
+        $this->getObjectInstancier()->getInstance(UserPasswordService::class)->setPassword(1, self::PASSWORD);
+
+        $this->getUserEmailChangeService()->requestChange(1, self::PASSWORD, self::EMAIL);
+
+        $this->assertMessageContainsString('Subject: [Pastell] Changement de mail sur Pastell');
+        self::assertSame(
+            self::EMAIL,
+            $this->getMailerTransport()->getSentMessage()->getEnvelope()->getRecipients()[0]->getAddress()
+        );
+    }
+
+    public function testRequestChangeWrongPassword(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage('Le mot de passe est incorrect.');
+        $this->getUserEmailChangeService()->requestChange(1, 'wrong', self::EMAIL);
+    }
+
+    public function testRequestChangeInvalidEmail(): void
+    {
+        $this->getObjectInstancier()->getInstance(UserPasswordService::class)->setPassword(1, self::PASSWORD);
+
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage("L'email que vous avez saisi ne semble pas être valide");
+        $this->getUserEmailChangeService()->requestChange(1, self::PASSWORD, 'foo');
     }
 }

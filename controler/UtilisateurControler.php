@@ -1,13 +1,13 @@
 <?php
 
-use Pastell\Mailer\Mailer;
+use Pastell\Helpers\ArrayHelper;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\FeatureToggle\CertificateAuthentication;
-use Pastell\Service\Journal\JournalEntryService;
 use Pastell\Service\Menu\MenuGaucheService;
+use Pastell\Service\Notification\NotificationActionService;
 use Pastell\Service\Notification\NotificationService;
 use Pastell\Service\PasswordEntropy;
 use Pastell\Service\Utilisateur\RoleDelegationService;
@@ -24,7 +24,6 @@ use Pastell\Service\Utilisateur\UtilisateurEntiteService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
 use Pastell\Utilities\Certificate;
 use Pastell\ViewModel\DeleteConfirmation;
-use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class UtilisateurControler extends PastellControler
@@ -127,50 +126,21 @@ class UtilisateurControler extends PastellControler
     /**
      * @throws LastErrorException
      * @throws LastMessageException
-     * @throws Exception
+     * @throws TransportExceptionInterface
      */
     public function modifEmailControlerAction()
     {
-        $recuperateur = new Recuperateur($_POST);
-        $password = $recuperateur->get('password');
-        if (!$this->getInstance(UserPasswordService::class)->verifyPassword($this->getId_u(), $password)) {
-            $this->setLastError('Le mot de passe est incorrect.');
+        $recuperateur = $this->getPostInfo();
+        $password = (string)$recuperateur->get('password');
+        $email = (string)$recuperateur->get('email');
+
+        try {
+            $this->getInstance(UserEmailChangeService::class)
+                ->requestChange((int)$this->getId_u(), $password, $email);
+        } catch (UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
             $this->redirect('/Utilisateur/modifEmail');
         }
-        $email = $recuperateur->get('email');
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $this->setLastError(
-                "L'email que vous avez saisi ne semble pas être valide"
-            );
-            $this->redirect('/Utilisateur/modifEmail');
-        }
-
-        $utilisateur_info = $this->getInstance(UserInfoService::class)->getInfo((int)$this->getId_u());
-
-        $confirmation_password = $this->getInstance(UserEmailChangeService::class)
-            ->createRequest($this->getId_u(), $email);
-
-        $link = sprintf(
-            '%s/Utilisateur/modifEmailConfirm?password=%s',
-            $this->getSiteBase(),
-            $confirmation_password
-        );
-        $templatedEmail = (new TemplatedEmail())
-            ->to($email)
-            ->subject('[Pastell] Changement de mail sur Pastell')
-            ->htmlTemplate('changement-email.html.twig')
-            ->context(['link' => $link]);
-        $this->getObjectInstancier()
-            ->getInstance(Mailer::class)
-            ->send($templatedEmail);
-
-        $this->getJournalEntryService()->add(
-            JournalEventType::USER_MODIFICATION,
-            $utilisateur_info['id_e'],
-            JournalEntryService::NO_ID_D,
-            'change-email',
-            "Demande de changement d'email initiée {$utilisateur_info['email']} -> $email"
-        );
 
         $this->setLastMessage(
             'Un email a été envoyé à votre nouvelle adresse. Merci de le consulter pour la suite de la procédure.'
@@ -212,24 +182,12 @@ class UtilisateurControler extends PastellControler
             'count',
             $this->getInstance(UserCertificateService::class)->countByCertificate($this->getViewParameterByKey('verif_number'))
         );
-        $user_list = $this->getInstance(UserCertificateService::class)->getAllByCertificate(
+        $readable_user_list = $this->getInstance(UserCertificateService::class)->getReadableByCertificate(
+            (int)$this->getId_u(),
             $this->getViewParameterByKey('verif_number'),
             $this->getViewParameterByKey('offset'),
             $this->getViewParameterByKey('limit')
         );
-
-        $readable_user_list = [];
-        foreach ($user_list as $user_info) {
-            $can_read = $this->getDroitService()->hasDroitFor(
-                $this->getId_u(),
-                (int) $user_info['id_e'],
-                DroitService::DROIT_UTILISATEUR,
-                DroitType::LECTURE
-            );
-            if ($can_read) {
-                $readable_user_list[] = $user_info;
-            }
-        }
         if (!$readable_user_list) {
             $this->redirect('/index.php');
         }
@@ -334,7 +292,10 @@ class UtilisateurControler extends PastellControler
         );
 
         if ((int) $id_u === $this->getId_u()) {
-            $this->setViewParameter('notification_list', $this->getNotificationList($id_u));
+            $this->setViewParameter(
+                'notification_list',
+                $this->getInstance(NotificationActionService::class)->getSubscriptionsWithLabelsByUser($id_u)
+            );
         }
 
         if ($this->hasDroitFor($user_info['id_e'], DroitService::DROIT_ROLE, DroitType::LECTURE)) {
@@ -389,26 +350,12 @@ class UtilisateurControler extends PastellControler
 
         $this->setViewParameter(
             'tree',
-            \json_encode(\Pastell\Helpers\ArrayHelper::buildTreeselectOptions($arbre), \JSON_THROW_ON_ERROR)
+            \json_encode(ArrayHelper::buildTreeselectOptions($arbre), \JSON_THROW_ON_ERROR)
         );
 
         $this->setDroitViewParameter((int) $user_info['id_e'], DroitService::DROIT_JOURNAL, DroitType::LECTURE);
         $this->setViewParameter('template_milieu', 'UtilisateurDetail');
         $this->renderDefault();
-    }
-
-    private function getNotificationList($id_u)
-    {
-        $result = $this->getNotificationService()->getSubscriptionsByUser($id_u);
-        foreach ($result as $i => $line) {
-            $documentType = $this->getDocumentTypeFactory()->getFluxDocumentType($line['type']);
-            $result[$i]['type_name'] = $documentType->getName();
-            $action = $documentType->getAction();
-            foreach ($line['action'] as $j => $action_id) {
-                $result[$i]['action'][$j] = $action->getActionName($action_id);
-            }
-        }
-        return $result;
     }
 
     /**
@@ -427,7 +374,10 @@ class UtilisateurControler extends PastellControler
             $this->getInstance(UtilisateurEntiteService::class)->getEntite($this->getId_u(), DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::EDITION))
         );
 
-        $this->setViewParameter('notification_list', $this->getNotificationList($id_u));
+        $this->setViewParameter(
+            'notification_list',
+            $this->getInstance(NotificationActionService::class)->getSubscriptionsWithLabelsByUser((int)$id_u)
+        );
 
         $this->setViewParameter('roleInfo', $this->getInstance(UtilisateurRoleService::class)->getRole((int) $id_u));
 
@@ -484,17 +434,20 @@ class UtilisateurControler extends PastellControler
         $is_api = $recuperateur->get('api_user');
         $certficate = $this->getInstance(FileUploader::class)->getFileContent('certificat') ?: null;
 
+        $user_info = $id_u ? $this->getInstance(UserInfoService::class)->getInfo($id_u) : null;
+        if ($id_u && !$user_info) {
+            $this->setLastError("Utilisateur $id_u inconnu");
+            $this->redirect('index.php');
+        }
         if ($id_u) {
-            $info = $this->getInstance(UtilisateurSQL::class)->getInfo($id_u);
-            $this->checkDroitFor($info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
+            $this->checkDroitFor((int)$user_info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
             $this->checkDroitFor($id_e, DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
         } else {
             $this->checkDroitFor($id_e, DroitService::DROIT_UTILISATEUR, DroitType::CREATION);
         }
         try {
             if ($id_u) {
-                $is_api = $this->getInstance(UtilisateurSQL::class)->getInfo($id_u)['is_api'];
-                if ($is_api) {
+                if ($user_info['is_api']) {
                     $this->getInstance(UserUpdateService::class)->updateAPI(
                         $id_u,
                         $login,
@@ -547,20 +500,17 @@ class UtilisateurControler extends PastellControler
     public function ajoutRoleAction(): void
     {
         $recuperateur = $this->getPostInfo();
-        $id_u = $recuperateur->get('id_u');
-        $role = $recuperateur->get('role');
-        $id_e = $recuperateur->get('id_e', 0);
+        $id_u = $recuperateur->getInt('id_u');
+        $role = (string)$recuperateur->get('role');
+        $id_e = $recuperateur->getInt('id_e');
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION);
 
-        if (!$this->getInstance(RoleDelegationService::class)->canDelegateRole($this->getId_u(), $role, (int) $id_e)) {
-            $this->setLastError(
-                'Vous ne pouvez pas attribuer un rôle contenant des droits que vous ne possédez pas sur cette entité.'
-            );
-        } elseif ($this->getInstance(UtilisateurRoleService::class)->hasRole((int) $id_u, $role, (int) $id_e)) {
-            $this->setLastError("Ce droit a déjà été attribué à l'utilisateur");
-        } elseif ($role) {
-            $this->getInstance(UtilisateurRoleService::class)->addRole((int) $id_u, $role, (int) $id_e);
+        try {
+            $this->getInstance(RoleDelegationService::class)
+                ->delegateRole((int)$this->getId_u(), $id_u, $role, $id_e);
+        } catch (UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
         }
         $this->redirect("/Utilisateur/detail?id_u=$id_u");
     }
@@ -694,16 +644,14 @@ class UtilisateurControler extends PastellControler
 
         $this->setViewParameter('has_daily_digest', $this->getNotificationService()->hasDailyDigest($id_u, $id_e, $type));
 
-        $documentType = $this->getDocumentTypeFactory()->getFluxDocumentType($type);
         $titreSelectAction = $type ? 'Paramètre des notifications des documents de type ' . $type :
             "La sélection des actions n'est pas possible car aucun type de dossier n'est spécifié";
-
-        $action_list = $documentType->getAction()->getActionWithNotificationPossible();
 
         $this->setViewParameter('titreSelectAction', $titreSelectAction);
         $this->setViewParameter(
             'action_list',
-            $this->getNotificationService()->setSubscriptionStateOnActionList($id_u, $id_e, $type, $action_list)
+            $this->getInstance(NotificationActionService::class)
+                ->getActionListWithSubscriptionState($id_u, $id_e, $type)
         );
         $this->setViewParameter('id_e', $id_e);
         $this->setViewParameter('type', $type);
@@ -765,34 +713,10 @@ class UtilisateurControler extends PastellControler
         }
         $this->verifEditMesNotifications($id_u, $id_e, $type, $source);
 
-        $documentType = $this->getDocumentTypeFactory()->getFluxDocumentType($type);
-        $action_list = $documentType->getAction()->getActionWithNotificationPossible();
-        $all_checked = true;
-        $no_checked = false;
-        $action_checked = [];
-        foreach ($action_list as $action) {
-            $checked = !!$recuperateur->get($action['id']);
-            $action_checked[$action['id']] = $checked;
-            $all_checked = $all_checked && $checked;
-            $no_checked = $no_checked || $checked;
-        }
-
-        $this->getNotificationService()->unsubscribeAll($id_u, $id_e, $type);
+        $this->getInstance(NotificationActionService::class)
+            ->updateSubscriptions($id_u, $id_e, $type, $recuperateur->getAll(), (bool)$daily_digest);
 
         $this->setLastMessage('Les notifications ont été modifiées');
-        if (!$no_checked) {
-            $this->redirectToPageUtilisateur($source, $id_u, $type);
-        }
-        if ($all_checked) {
-            $this->getNotificationService()->subscribe($id_u, $id_e, $type, NotificationSubscription::ALL_ACTION, (bool) $daily_digest);
-            $this->redirectToPageUtilisateur($source, $id_u, $type);
-        }
-        foreach ($action_list as $action) {
-            if (!$action_checked[$action['id']]) {
-                continue;
-            }
-            $this->getNotificationService()->subscribe($id_u, $id_e, $type, (string) $action['id'], (bool) $daily_digest);
-        }
         $this->redirectToPageUtilisateur($source, $id_u, $type);
     }
 
@@ -861,7 +785,7 @@ class UtilisateurControler extends PastellControler
      */
     public function doModifPasswordAction()
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
 
         $oldpassword = $recuperateur->get('old_password');
         $password = $recuperateur->get('password');
@@ -872,21 +796,13 @@ class UtilisateurControler extends PastellControler
         }
 
 
-        if (!$this->getInstance(UserPasswordService::class)->verifyPassword($this->getId_u(), $oldpassword)) {
-            $this->setLastError('Votre ancien mot de passe est incorrecte');
+        try {
+            $this->getInstance(UserPasswordService::class)
+                ->changePassword((int)$this->getId_u(), (string)$oldpassword, (string)$password);
+        } catch (UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
             $this->redirect('Utilisateur/modifPassword');
         }
-
-        $passwordEntropy = $this->getObjectInstancier()->getInstance(PasswordEntropy::class);
-        if (!$passwordEntropy->isPasswordStrongEnough($password)) {
-            $this->setLastError(
-                "Le mot de passe n'a pas été changé car le nouveau mot de passe n'est pas assez fort.<br/>" .
-                "Essayez de l'allonger ou de mettre des caractères de différents types. La barre de vérification doit être entièrement remplie"
-            );
-            $this->redirect('Utilisateur/modifPassword');
-        }
-
-        $this->getInstance(UserPasswordService::class)->setPassword($this->getId_u(), $password);
 
         $this->setLastMessage('Votre mot de passe a été modifié');
         $this->redirect('/Utilisateur/moi');

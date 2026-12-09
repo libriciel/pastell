@@ -9,6 +9,7 @@ use Pastell\Service\Utilisateur\RoleDelegationService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
 use PastellTestCase;
 use RoleSQL;
+use UnrecoverableException;
 
 class RoleDelegationServiceTest extends PastellTestCase
 {
@@ -74,5 +75,30 @@ class RoleDelegationServiceTest extends PastellTestCase
             ],
             $this->service->getDelegableRoles([])
         );
+    }
+
+    public function testDelegateRole(): void
+    {
+        $this->service->delegateRole(self::ADMIN_USER_ID, 2, 'autre', self::ID_E_COL);
+
+        static::assertTrue(
+            $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class)->hasRole(2, 'autre', self::ID_E_COL)
+        );
+    }
+
+    public function testDelegateRoleWithoutDroit(): void
+    {
+        $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class)->removeAllRoles(2);
+
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage('Vous ne pouvez pas attribuer un rôle');
+        $this->service->delegateRole(2, self::ADMIN_USER_ID, 'admin', RootEntity::ID_E);
+    }
+
+    public function testDelegateRoleAlreadyGranted(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage("Ce droit a déjà été attribué à l'utilisateur");
+        $this->service->delegateRole(self::ADMIN_USER_ID, self::ADMIN_USER_ID, 'admin', RootEntity::ID_E);
     }
 }

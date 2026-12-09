@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pastell\Service\Utilisateur;
 
 use RoleSQL;
+use UnrecoverableException;
 
 final class RoleDelegationService
 {
@@ -28,6 +29,22 @@ final class RoleDelegationService
             }
         }
         return false;
+    }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    public function delegateRole(int $id_u_delegant, int $id_u, string $role, int $id_e): void
+    {
+        if (!$this->canDelegateRole($id_u_delegant, $role, $id_e)) {
+            throw new UnrecoverableException(
+                'Vous ne pouvez pas attribuer un rôle contenant des droits que vous ne possédez pas sur cette entité.'
+            );
+        }
+        if ($this->utilisateurRoleService->hasRole($id_u, $role, $id_e)) {
+            throw new UnrecoverableException("Ce droit a déjà été attribué à l'utilisateur");
+        }
+        $this->utilisateurRoleService->addRole($id_u, $role, $id_e);
     }
 
     public function getDelegableRoles(array $droit_list): array
