@@ -105,6 +105,36 @@ final class DonneesFormulaireAccessServiceTest extends PastellTestCase
         );
     }
 
+    public function testAnonymousDocumentAccess(): void
+    {
+        $key = $this->createDocumentEmailKey();
+        $id_d_reponse = $this->createResponseDocument($key);
+
+        self::assertTrue($this->donneesFormulaireAccessService->hasDocumentAccess(
+            null,
+            self::ID_E_SERVICE,
+            $id_d_reponse,
+            $key,
+            DroitType::EDITION
+        ));
+        self::assertFalse($this->donneesFormulaireAccessService->hasDocumentAccess(
+            null,
+            self::ID_E_SERVICE,
+            $id_d_reponse,
+            'wrong',
+            DroitType::EDITION
+        ));
+    }
+
+    public function testAnonymousConnecteurDroit(): void
+    {
+        $id_ce = (int) $this->createConnector('test', 'Test')['id_ce'];
+
+        self::assertFalse(
+            $this->donneesFormulaireAccessService->hasConnecteurDroit(null, $id_ce, DroitType::EDITION)
+        );
+    }
+
     private function createDocumentEmailKey(): string
     {
         $id_d = $this->createDocument('mailsec-bidir')['id_d'];

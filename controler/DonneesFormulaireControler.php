@@ -15,7 +15,7 @@ class DonneesFormulaireControler extends PastellControler
      */
     private function checkDroit(int $id_e, string $id_d, int $id_ce, string $key, DroitType $droitType): void
     {
-        $id_u = (int) $this->getId_u();
+        $id_u = $this->getAuthentification()->isConnected() ? (int) $this->getId_u() : null;
         $donneesFormulaireAccessService = $this->getInstance(DonneesFormulaireAccessService::class);
         if ($id_d !== '') {
             $is_allowed = $donneesFormulaireAccessService->hasDocumentAccess($id_u, $id_e, $id_d, $key, $droitType);

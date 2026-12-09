@@ -42,17 +42,20 @@ final class DonneesFormulaireAccessService
     /**
      * @throws NotFoundException
      */
-    public function hasDocumentAccess(int $id_u, int $id_e, string $id_d, string $key, DroitType $droitType): bool
+    public function hasDocumentAccess(?int $id_u, int $id_e, string $id_d, string $key, DroitType $droitType): bool
     {
-        return $this->hasDocumentDroit($id_u, $id_e, $id_d, $droitType)
+        return ($id_u !== null && $this->hasDocumentDroit($id_u, $id_e, $id_d, $droitType))
             || $this->documentEmailService->isResponseOfKey($id_d, $key);
     }
 
     /**
      * @throws NotFoundException
      */
-    public function hasConnecteurDroit(int $id_u, int $id_ce, DroitType $droitType): bool
+    public function hasConnecteurDroit(?int $id_u, int $id_ce, DroitType $droitType): bool
     {
+        if ($id_u === null) {
+            return false;
+        }
         $connecteur_info = $this->connecteurInfoService->getInfo($id_ce);
         if (!$connecteur_info) {
             return false;

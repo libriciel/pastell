@@ -111,4 +111,16 @@ class DonneesFormulaireControlerTest extends ControlerTestCase
         $this->expectException(UnrecoverableException::class);
         $donneesFormulaireControler->chunkUploadAction();
     }
+
+    public function testChunkUploadAnonymous(): void
+    {
+        $id_ce = $this->createConnector('test', 'Test')['id_ce'];
+        $donneesFormulaireControler = $this->getControlerInstance(DonneesFormulaireControler::class);
+        $this->getObjectInstancier()->getInstance(Authentification::class)->deconnexion();
+        $this->setGetInfo(['id_e' => self::ID_E_COL, 'id_ce' => $id_ce, 'field' => 'fichier']);
+
+        $this->expectOutputString('KO');
+        $this->expectExceptionMessage('Exit called with code 0');
+        $donneesFormulaireControler->chunkUploadAction();
+    }
 }
