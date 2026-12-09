@@ -9,6 +9,7 @@ class Authentification
         }
         $_SESSION['connexion']['login'] = $login;
         $_SESSION['connexion']['id_u'] = $id_u;
+        $_SESSION['connexion']['connected_at'] = time();
     }
 
     /** @phpstan-impure  */
@@ -31,6 +32,11 @@ class Authentification
             return false;
         }
         return $_SESSION['connexion']['id_u'];
+    }
+
+    public function getConnectedAt(): int
+    {
+        return $_SESSION['connexion']['connected_at'] ?? 0;
     }
 
     public function deconnexion()
