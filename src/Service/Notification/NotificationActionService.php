@@ -53,7 +53,12 @@ final class NotificationActionService
     ): void {
         $this->notificationService->unsubscribeAll($id_u, $id_e, $type);
         $action_ids = $this->getNotifiableActionIds($type);
-        $checked_action_ids = array_filter($action_ids, static fn($action_id): bool => !empty($posted_values[$action_id]));
+        $checked_action_ids = [];
+        foreach ($action_ids as $action_id) {
+            if (!empty($posted_values[$action_id])) {
+                $checked_action_ids[] = $action_id;
+            }
+        }
         if ($checked_action_ids === []) {
             return;
         }
