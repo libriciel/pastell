@@ -140,6 +140,9 @@ final class DonneesFormulaireFileService
         if ($formField === false) {
             throw new UnrecoverableException("Champ `$field` inexistant");
         }
+        if (!$formField->isFile()) {
+            throw new UnrecoverableException("Le champ `$field` n'est pas un champ fichier");
+        }
         $file_num = 0;
         if ($formField->isMultiple()) {
             $file_num = count($donneesFormulaire->get($field) ?: []);

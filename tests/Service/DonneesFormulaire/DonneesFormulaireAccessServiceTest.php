@@ -10,7 +10,6 @@ use Pastell\Service\Document\DocumentEmailRecipientType;
 use Pastell\Service\Document\DocumentEmailService;
 use Pastell\Service\DonneesFormulaire\DonneesFormulaireAccessService;
 use Pastell\Service\Droit\DroitType;
-use Pastell\Service\Utilisateur\UserCreationService;
 use PastellTestCase;
 
 final class DonneesFormulaireAccessServiceTest extends PastellTestCase
@@ -78,50 +77,14 @@ final class DonneesFormulaireAccessServiceTest extends PastellTestCase
         ));
     }
 
-    public function testHasDocumentAccessWithKey(): void
+    public function testAnonymousDocumentDroit(): void
     {
-        $key = $this->createDocumentEmailKey();
-        $id_d_reponse = $this->createResponseDocument($key);
-        $id_u = $this->getObjectInstancier()->getInstance(UserCreationService::class)
-            ->create('no_role', 'no_role@example.invalid', 'user', 'user', self::ID_E_COL);
+        $id_d = $this->createDocument('test')['id_d'];
 
-        self::assertTrue(
-            $this->donneesFormulaireAccessService->hasDocumentAccess(
-                $id_u,
-                self::ID_E_COL,
-                $id_d_reponse,
-                $key,
-                DroitType::EDITION
-            )
-        );
-        self::assertFalse(
-            $this->donneesFormulaireAccessService->hasDocumentAccess(
-                $id_u,
-                self::ID_E_COL,
-                $id_d_reponse,
-                'wrong',
-                DroitType::EDITION
-            )
-        );
-    }
-
-    public function testAnonymousDocumentAccess(): void
-    {
-        $key = $this->createDocumentEmailKey();
-        $id_d_reponse = $this->createResponseDocument($key);
-
-        self::assertTrue($this->donneesFormulaireAccessService->hasDocumentAccess(
+        self::assertFalse($this->donneesFormulaireAccessService->hasDocumentDroit(
             null,
-            self::ID_E_SERVICE,
-            $id_d_reponse,
-            $key,
-            DroitType::EDITION
-        ));
-        self::assertFalse($this->donneesFormulaireAccessService->hasDocumentAccess(
-            null,
-            self::ID_E_SERVICE,
-            $id_d_reponse,
-            'wrong',
+            self::ID_E_COL,
+            $id_d,
             DroitType::EDITION
         ));
     }

@@ -2,6 +2,7 @@
 
 use Pastell\File\Chunk\ChunkRequest;
 use Pastell\File\Chunk\ChunkUploader;
+use Pastell\File\Chunk\ChunkUploadStatus;
 use Pastell\Service\Connecteur\ConnecteurCreationService;
 use Pastell\Service\Connecteur\ConnecteurDeletionService;
 use Pastell\Service\Connecteur\ConnecteurModificationService;
@@ -514,45 +515,43 @@ class ConnecteurAPIController extends BaseAPIController
             throw new BadRequestException('Les paramètres field_name et file_name sont obligatoires');
         }
 
-        $upload_filepath = sprintf(
-            '%s/%d_%d_%s_%s_%s',
-            $this->chunkUploader->getUploadChunkDirectory(),
-            $id_e,
-            $id_ce,
-            $field_name,
-            time(),
-            random_int(0, mt_getrandmax())
-        );
-
         try {
             $chunkRequest = new ChunkRequest();
         } catch (InvalidArgumentException $e) {
             header_wrapper('HTTP/1.1 400 Bad Request');
             throw new BadRequestException($e->getMessage());
         }
-
         $chunkRequest->setFileNumber($file_number);
-        $this->chunkUploader->setRequest($chunkRequest->getRequest());
-        if ($this->chunkUploader->uploadChunk($upload_filepath)) {
-            try {
-                $this->connecteurModificationService->addFileFromData(
-                    (int) $id_ce,
-                    $field_name,
-                    $file_name,
-                    file_get_contents($upload_filepath),
-                    $file_number,
-                    $this->getUtilisateurId(),
-                );
-            } finally {
-                unlink($upload_filepath);
-                header_wrapper('HTTP/1.1 201 Created');
-                $response = ['result' => 'success', 'message' => 'File uploaded'];
-            }
-        } else {
-            header_wrapper('HTTP/1.1 200 Ok');
-            $response = ['result' => 'success', 'message' => 'Chunk uploaded'];
+
+        $chunkUploadResult = $this->chunkUploader->receiveChunk(
+            $chunkRequest->getRequest(),
+            false,
+            $id_e,
+            $id_ce,
+            $field_name
+        );
+        if ($chunkUploadResult->chunkUploadStatus === ChunkUploadStatus::CHUNK_INVALID) {
+            throw new BadRequestException('Morceau de fichier invalide');
         }
-        $this->chunkUploader->pruneChunks();
-        return $response;
+        if (!$chunkUploadResult->isFileComplete()) {
+            header_wrapper('HTTP/1.1 200 Ok');
+            return ['result' => 'success', 'message' => 'Chunk uploaded'];
+        }
+        $upload_filepath = $chunkUploadResult->getFilePath();
+
+        try {
+            $this->connecteurModificationService->addFileFromData(
+                (int) $id_ce,
+                $field_name,
+                $file_name,
+                file_get_contents($upload_filepath),
+                $file_number,
+                $this->getUtilisateurId(),
+            );
+        } finally {
+            unlink($upload_filepath);
+        }
+        header_wrapper('HTTP/1.1 201 Created');
+        return ['result' => 'success', 'message' => 'File uploaded'];
     }
 }

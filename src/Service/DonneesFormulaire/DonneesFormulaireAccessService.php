@@ -26,8 +26,11 @@ final class DonneesFormulaireAccessService
     /**
      * @throws NotFoundException
      */
-    public function hasDocumentDroit(int $id_u, int $id_e, string $id_d, DroitType $droitType): bool
+    public function hasDocumentDroit(?int $id_u, int $id_e, string $id_d, DroitType $droitType): bool
     {
+        if ($id_u === null) {
+            return false;
+        }
         // A secure mail response inherits the rights of its document_email, issue #1703
         $document_info = $this->documentEmailService->getDocumentEmailFromIdReponse($id_d)
             ?: $this->documentInfoService->getInfo($id_d);
@@ -37,15 +40,6 @@ final class DonneesFormulaireAccessService
 
         return $this->droitService->hasDroitFor($id_u, $id_e, $document_info['type'], $droitType)
             && $this->documentRoleService->getRole($id_e, $document_info['id_d']);
-    }
-
-    /**
-     * @throws NotFoundException
-     */
-    public function hasDocumentAccess(?int $id_u, int $id_e, string $id_d, string $key, DroitType $droitType): bool
-    {
-        return ($id_u !== null && $this->hasDocumentDroit($id_u, $id_e, $id_d, $droitType))
-            || $this->documentEmailService->isResponseOfKey($id_d, $key);
     }
 
     /**

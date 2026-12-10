@@ -95,21 +95,26 @@ class DonneesFormulaireControlerTest extends ControlerTestCase
         $donneesFormulaireControler->chunkUploadAction();
     }
 
-    public function testChunkUploadWithMailsecKey(): void
+    public function testChunkUploadKeyRefused(): void
     {
-        $id_d = $this->createDocument('mailsec-bidir')['id_d'];
-        $key = $this->getObjectInstancier()->getInstance(DocumentEmailService::class)
-            ->addRecipient($id_d, 'johndoe@example.invalid', DocumentEmailRecipientType::TO);
-        $id_de = $this->getObjectInstancier()->getInstance(DocumentEmailSQL::class)->getByKey($key)['id_de'];
-        $id_d_reponse = $this->createDocument('test')['id_d'];
-        $this->getObjectInstancier()->getInstance(DocumentEmailReponseSQL::class)
-            ->addDocumentReponseId($id_de, $id_d_reponse);
         $donneesFormulaireControler = $this->getControlerInstance(DonneesFormulaireControler::class);
         $this->authenticateNewUserWithPermission([]);
-        $this->setGetInfo(['id_e' => self::ID_E_COL, 'id_d' => $id_d_reponse, 'field' => 'bad field', 'key' => $key]);
+        $this->setGetInfo($this->getMailsecResponseParameters());
 
-        $this->expectException(UnrecoverableException::class);
+        $this->expectOutputString('KO');
+        $this->expectExceptionMessage('Exit called with code 0');
         $donneesFormulaireControler->chunkUploadAction();
+    }
+
+    public function testDownloadAllKeyRefused(): void
+    {
+        $donneesFormulaireControler = $this->getControlerInstance(DonneesFormulaireControler::class);
+        $this->authenticateNewUserWithPermission([]);
+        $this->setGetInfo($this->getMailsecResponseParameters());
+
+        $this->expectOutputString('KO');
+        $this->expectExceptionMessage('Exit called with code 0');
+        $donneesFormulaireControler->downloadAllAction();
     }
 
     public function testChunkUploadAnonymous(): void
@@ -122,5 +127,18 @@ class DonneesFormulaireControlerTest extends ControlerTestCase
         $this->expectOutputString('KO');
         $this->expectExceptionMessage('Exit called with code 0');
         $donneesFormulaireControler->chunkUploadAction();
+    }
+
+    // The recipient key must be used through the mailsec routes only
+    private function getMailsecResponseParameters(): array
+    {
+        $id_d = $this->createDocument('mailsec-bidir')['id_d'];
+        $key = $this->getObjectInstancier()->getInstance(DocumentEmailService::class)
+            ->addRecipient($id_d, 'johndoe@example.invalid', DocumentEmailRecipientType::TO);
+        $id_de = $this->getObjectInstancier()->getInstance(DocumentEmailSQL::class)->getByKey($key)['id_de'];
+        $id_d_reponse = $this->createDocument('test')['id_d'];
+        $this->getObjectInstancier()->getInstance(DocumentEmailReponseSQL::class)
+            ->addDocumentReponseId($id_de, $id_d_reponse);
+        return ['id_e' => self::ID_E_COL, 'id_d' => $id_d_reponse, 'field' => 'fichier', 'key' => $key];
     }
 }

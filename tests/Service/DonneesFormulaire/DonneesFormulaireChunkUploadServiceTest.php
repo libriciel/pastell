@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Pastell\Tests\Service\DonneesFormulaire;
 
 use Exception;
+use Flow\Request;
 use Monolog\Logger;
 use Pastell\File\Chunk\ChunkUploader;
+use Pastell\File\Chunk\ChunkUploadResult;
+use Pastell\File\Chunk\ChunkUploadStatus;
 use Pastell\Service\DonneesFormulaire\DonneesFormulaireChunkUploadService;
 use Pastell\Service\DonneesFormulaire\DonneesFormulaireFileService;
 use PastellTestCase;
@@ -33,16 +36,14 @@ final class DonneesFormulaireChunkUploadServiceTest extends PastellTestCase
 
     private function getChunkUploadService(bool $is_last_chunk): DonneesFormulaireChunkUploadService
     {
+        $chunkUploadResult = new ChunkUploadResult(ChunkUploadStatus::CHUNK_RECEIVED);
+        if ($is_last_chunk) {
+            $upload_filepath = $this->tmp_folder . '/foo';
+            file_put_contents($upload_filepath, 'bar');
+            $chunkUploadResult = new ChunkUploadResult(ChunkUploadStatus::FILE_COMPLETE, $upload_filepath);
+        }
         $chunkUploader = $this->createMock(ChunkUploader::class);
-        $chunkUploader->method('getUploadChunkDirectory')->willReturn($this->tmp_folder);
-        $chunkUploader->method('uploadChunk')->willReturnCallback(
-            static function (string $upload_filepath) use ($is_last_chunk): bool {
-                if ($is_last_chunk) {
-                    file_put_contents($upload_filepath, 'bar');
-                }
-                return $is_last_chunk;
-            }
-        );
+        $chunkUploader->method('receiveChunk')->willReturn($chunkUploadResult);
 
         return new DonneesFormulaireChunkUploadService(
             $chunkUploader,
@@ -57,11 +58,12 @@ final class DonneesFormulaireChunkUploadServiceTest extends PastellTestCase
     public function testUploadInvalidField(): void
     {
         $id_d = $this->createDocument('test')['id_d'];
+        $request = new Request(['flowFilename' => 'foo.txt']);
 
         $this->expectException(UnrecoverableException::class);
         $this->expectExceptionMessage('Champ `bad field` incorrect');
         $this->getChunkUploadService(true)
-            ->uploadChunk(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 0, 'bad field', 'foo.txt');
+            ->uploadChunk(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 0, 'bad field', $request, false);
     }
 
     /**
@@ -70,11 +72,13 @@ final class DonneesFormulaireChunkUploadServiceTest extends PastellTestCase
     public function testUploadIncompleteChunk(): void
     {
         $id_d = $this->createDocument('test')['id_d'];
+        $request = new Request(['flowFilename' => 'foo.txt']);
 
-        $onChangeActionResultList = $this->getChunkUploadService(false)
-            ->uploadChunk(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 0, 'fichier_simple', 'foo.txt');
+        $donneesFormulaireChunkUploadResult = $this->getChunkUploadService(false)
+            ->uploadChunk(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 0, 'fichier_simple', $request, false);
 
-        self::assertSame([], $onChangeActionResultList);
+        self::assertSame(ChunkUploadStatus::CHUNK_RECEIVED, $donneesFormulaireChunkUploadResult->chunkUploadStatus);
+        self::assertSame([], $donneesFormulaireChunkUploadResult->on_change_action_result_list);
         self::assertFalse($this->getDonneesFormulaireFactory()->get($id_d)->get('fichier_simple'));
     }
 
@@ -84,9 +88,12 @@ final class DonneesFormulaireChunkUploadServiceTest extends PastellTestCase
     public function testUploadLastChunk(): void
     {
         $id_d = $this->createDocument('test')['id_d'];
+        $request = new Request(['flowFilename' => '../foo.txt']);
 
-        $this->getChunkUploadService(true)
-            ->uploadChunk(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 0, 'fichier_simple', '../foo.txt');
+        $donneesFormulaireChunkUploadResult = $this->getChunkUploadService(true)
+            ->uploadChunk(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 0, 'fichier_simple', $request, false);
+
+        self::assertSame(ChunkUploadStatus::FILE_COMPLETE, $donneesFormulaireChunkUploadResult->chunkUploadStatus);
 
         $donneesFormulaire = $this->getDonneesFormulaireFactory()->get($id_d);
         self::assertSame(['foo.txt'], $donneesFormulaire->get('fichier_simple'));

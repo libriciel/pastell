@@ -59,6 +59,22 @@ final class DonneesFormulaireFileServiceTest extends PastellTestCase
         );
     }
 
+    public function testAddFileWrongField(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage("Le champ `nom` n'est pas un champ fichier");
+        $this->getDonneesFormulaireFileService()->addFileToDocument(
+            self::ID_E_COL,
+            self::ID_U_ADMIN,
+            $id_d,
+            'nom',
+            'a.pdf',
+            self::FIXTURE_PATH
+        );
+    }
+
     public function testAddFileToConnecteur(): void
     {
         $id_ce = (int) $this->createConnector('s2low', 'S2low')['id_ce'];

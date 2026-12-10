@@ -6,9 +6,13 @@ namespace Pastell\Service\DonneesFormulaire;
 
 use DonneesFormulaireException;
 use Exception;
+use Flow\FileLockException;
 use Flow\FileOpenException;
+use Flow\RequestInterface;
+use LogicException;
 use Monolog\Logger;
 use Pastell\File\Chunk\ChunkUploader;
+use Pastell\File\Chunk\ChunkUploadStatus;
 use UnrecoverableException;
 
 final class DonneesFormulaireChunkUploadService
@@ -21,11 +25,11 @@ final class DonneesFormulaireChunkUploadService
     }
 
     /**
-     * Returns an empty list until the last chunk has been received.
-     *
      * @throws UnrecoverableException
      * @throws DonneesFormulaireException
+     * @throws FileLockException
      * @throws FileOpenException
+     * @throws LogicException
      * @throws Exception
      */
     public function uploadChunk(
@@ -34,54 +38,59 @@ final class DonneesFormulaireChunkUploadService
         string $id_d,
         int $id_ce,
         string $field,
-        string $file_name,
-    ): array {
+        RequestInterface $request,
+        bool $is_chunk_test,
+    ): DonneesFormulaireChunkUploadResult {
         if (\preg_match('#[^\w-]#', $field)) {
             throw new UnrecoverableException("Champ `$field` incorrect");
         }
 
-        $upload_filepath = \sprintf(
-            '%s/%s_%s_%s_%s_%s_%s',
-            $this->chunkUploader->getUploadChunkDirectory(),
-            $id_e,
-            $id_d,
-            $id_ce,
-            $field,
-            time(),
-            random_int(0, mt_getrandmax())
-        );
         $this->logger->debug(
             \sprintf(
-                'Chargement partiel du fichier : %s dans (id_e=%s,id_d=%s,id_ce=%s,field=%s)',
-                $upload_filepath,
+                'Chargement partiel du fichier dans (id_e=%s,id_d=%s,id_ce=%s,field=%s)',
                 $id_e,
                 $id_d,
                 $id_ce,
                 $field
             )
         );
+        $chunkUploadResult = $this->chunkUploader->receiveChunk(
+            $request,
+            $is_chunk_test,
+            $id_e,
+            $id_d,
+            $id_ce,
+            $field
+        );
+        if (!$chunkUploadResult->isFileComplete()) {
+            return new DonneesFormulaireChunkUploadResult($chunkUploadResult->chunkUploadStatus);
+        }
 
-        $onChangeActionResultList = [];
-        if ($this->chunkUploader->uploadChunk($upload_filepath)) {
-            $onChangeActionResultList = $this->addFile(
+        $upload_filepath = $chunkUploadResult->getFilePath();
+        $this->logger->debug(\sprintf('chargement terminé : %s', $upload_filepath));
+        $file_name = basename((string) $request->getFileName());
+        try {
+            $on_change_action_result_list = $this->addFile(
                 $id_e,
                 $id_u,
                 $id_d,
                 $id_ce,
                 $field,
-                basename($file_name),
+                $file_name,
                 $upload_filepath
             );
-            $this->logger->debug('chargement terminé');
+        } finally {
+            unlink($upload_filepath);
         }
-
-        $this->chunkUploader->pruneChunks();
-        return $onChangeActionResultList;
+        return new DonneesFormulaireChunkUploadResult(
+            ChunkUploadStatus::FILE_COMPLETE,
+            $on_change_action_result_list
+        );
     }
 
     /**
-     * @throws DonneesFormulaireException
      * @throws UnrecoverableException
+     * @throws DonneesFormulaireException
      * @throws Exception
      */
     private function addFile(
@@ -91,28 +100,18 @@ final class DonneesFormulaireChunkUploadService
         int $id_ce,
         string $field,
         string $file_name,
-        string $upload_filepath,
+        string $file_path,
     ): array {
-        try {
-            if ($id_d !== '') {
-                return $this->donneesFormulaireFileService->addFileToDocument(
-                    $id_e,
-                    $id_u,
-                    $id_d,
-                    $field,
-                    $file_name,
-                    $upload_filepath
-                );
-            }
-            return $this->donneesFormulaireFileService->addFileToConnecteur(
+        if ($id_d !== '') {
+            return $this->donneesFormulaireFileService->addFileToDocument(
+                $id_e,
                 $id_u,
-                $id_ce,
+                $id_d,
                 $field,
                 $file_name,
-                $upload_filepath
+                $file_path
             );
-        } finally {
-            unlink($upload_filepath);
         }
+        return $this->donneesFormulaireFileService->addFileToConnecteur($id_u, $id_ce, $field, $file_name, $file_path);
     }
 }

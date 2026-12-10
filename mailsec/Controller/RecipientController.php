@@ -8,7 +8,11 @@ use CSRFToken;
 use DonneesFormulaireException;
 use Exception;
 use FileUploader;
+use Flow\FileLockException;
+use Flow\FileOpenException;
+use Flow\Request as FlowRequest;
 use Gabarit;
+use LogicException;
 use Mailsec\Exception\InvalidKeyException;
 use Mailsec\Exception\MissingPasswordException;
 use Mailsec\Exception\NotEditableResponseException;
@@ -19,23 +23,27 @@ use ManifestFactory;
 use NotFoundException;
 use ObjectInstancier;
 use ObjectInstancierFactory;
-use Pastell\Service\DonneesFormulaire\DonneesFormulaireAccessService;
 use Pastell\Service\DonneesFormulaire\DonneesFormulaireChunkUploadService;
-use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Mailsec\MailsecFileService;
 use Pastell\Service\Mailsec\MailsecResponseService;
 use PastellTimer;
 use Recuperateur;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Routing\Attribute\Route;
+use Throwable;
 use UnrecoverableException;
 
 final class RecipientController extends AbstractController
 {
+    // The recipient is not a Pastell user and the response is a document, not a connector
+    private const RECIPIENT_ID_U = 0;
+    private const RESPONSE_ID_CE = 0;
+
     private ObjectInstancier $objectInstancier;
     private Gabarit $gabarit;
     private ManifestFactory $manifestFactory;
@@ -167,22 +175,24 @@ final class RecipientController extends AbstractController
      * @throws InvalidKeyException
      * @throws MissingPasswordException
      * @throws UnavailableMailException
+     * @throws TransportExceptionInterface
+     * @throws Throwable
+     * @throws Exception
      */
     #[Route('/mail/{key}/reply', name: 'mailsec_recipient_reply', methods: ['GET', 'POST'])]
     public function reply(string $key, Request $request): Response
     {
+        $recuperateur = new Recuperateur($request->request->all());
+        $is_add_request = $request->request->get('ajouter') === 'ajouter';
+
         $mailSecInfo = $this->mailsecManager->getMailsecInfo($key, $request);
         $this->mailsecManager->checkResponseCanBeEdited($mailSecInfo);
 
         $mailSecInfo = $this->mailsecManager->createDocumentResponse($mailSecInfo);
         if ($request->isMethod(Request::METHOD_POST)) {
             $mailsecResponseService = $this->objectInstancier->getInstance(MailsecResponseService::class);
-            $mailsecResponseService->save(
-                $mailSecInfo,
-                new Recuperateur($request->request->all()),
-                new FileUploader()
-            );
-            if ($request->request->get('ajouter') === 'ajouter') {
+            $mailsecResponseService->save($mailSecInfo, $recuperateur, new FileUploader());
+            if ($is_add_request) {
                 return $this->redirectToRoute('mailsec_recipient_reply', ['key' => $key]);
             }
             try {
@@ -295,28 +305,49 @@ final class RecipientController extends AbstractController
      * @throws UnavailableMailException
      * @throws NotFoundException
      * @throws UnrecoverableException
+     * @throws DonneesFormulaireException
+     * @throws FileLockException
+     * @throws FileOpenException
+     * @throws LogicException
      * @throws Exception
      */
     #[Route('/mail/{key}/chunkUpload', name: 'mailsec_recipient_chunkUpload', methods: ['GET', 'POST'])]
     public function chunkUpload(string $key, Request $request): Response
     {
         $parameters = $request->isMethod(Request::METHOD_POST) ? $request->request : $request->query;
-        $id_e = $parameters->getInt('id_e');
-        $id_d = (string) $parameters->get('id_d');
         $field = (string) $parameters->get('field');
-        $file_name = (string) $parameters->get('flowFilename');
+        $flowRequest = new FlowRequest($parameters->all(), $this->getUploadedChunk($request));
+        $is_chunk_test = $request->isMethod(Request::METHOD_GET);
 
-        $this->mailsecManager->checkRecipientAccess($key, $request);
-        $has_document_access = $this->objectInstancier->getInstance(DonneesFormulaireAccessService::class)
-            ->hasDocumentAccess(null, $id_e, $id_d, $key, DroitType::EDITION);
-        if (!$has_document_access) {
-            return new Response('KO');
+        $mailSecInfo = $this->mailsecManager->peekMailsecInfo($key, $request);
+        try {
+            $this->mailsecManager->checkResponseCanBeEdited($mailSecInfo);
+        } catch (NotEditableResponseException) {
+            return new Response('KO', Response::HTTP_FORBIDDEN);
         }
 
-        $onChangeActionResultList = $this->objectInstancier
-            ->getInstance(DonneesFormulaireChunkUploadService::class)
-            ->uploadChunk($id_e, 0, $id_d, 0, $field, $file_name);
-        foreach ($onChangeActionResultList as $onChangeActionResult) {
+        $mailSecInfo = $this->mailsecManager->createDocumentResponse($mailSecInfo);
+        try {
+            $donneesFormulaireChunkUploadResult = $this->objectInstancier
+                ->getInstance(DonneesFormulaireChunkUploadService::class)
+                ->uploadChunk(
+                    (int) $mailSecInfo->id_e,
+                    self::RECIPIENT_ID_U,
+                    (string) $mailSecInfo->id_d_reponse,
+                    self::RESPONSE_ID_CE,
+                    $field,
+                    $flowRequest,
+                    $is_chunk_test
+                );
+        } catch (UnrecoverableException $e) {
+            // Plain text: Flow displays the response body and the message contains the requested field
+            return new Response(
+                $e->getMessage(),
+                Response::HTTP_BAD_REQUEST,
+                ['Content-Type' => 'text/plain; charset=UTF-8']
+            );
+        }
+        foreach ($donneesFormulaireChunkUploadResult->on_change_action_result_list as $onChangeActionResult) {
             if (!$onChangeActionResult->success) {
                 $this->addFlash('danger', $onChangeActionResult->message);
             } elseif ($onChangeActionResult->message) {
@@ -325,8 +356,25 @@ final class RecipientController extends AbstractController
         }
 
         return new JsonResponse(
-            ['csrf_token' => $this->objectInstancier->getInstance(CSRFToken::class)->getCSRFToken()]
+            ['csrf_token' => $this->objectInstancier->getInstance(CSRFToken::class)->getCSRFToken()],
+            $donneesFormulaireChunkUploadResult->chunkUploadStatus->getHttpStatusCode()
         );
+    }
+
+    // Flow expects the $_FILES format; an empty array prevents it from reading the $_FILES superglobal
+    private function getUploadedChunk(Request $request): array
+    {
+        $uploadedFile = $request->files->get('file');
+        if (!$uploadedFile instanceof UploadedFile) {
+            return [];
+        }
+        return [
+            'name' => $uploadedFile->getClientOriginalName(),
+            'type' => $uploadedFile->getClientMimeType(),
+            'tmp_name' => $uploadedFile->getPathname(),
+            'error' => $uploadedFile->getError(),
+            'size' => $uploadedFile->getSize(),
+        ];
     }
 
     /**
@@ -336,6 +384,9 @@ final class RecipientController extends AbstractController
      * @throws MissingPasswordException
      * @throws DonneesFormulaireException
      * @throws UnavailableMailException
+     * @throws TransportExceptionInterface
+     * @throws Throwable
+     * @throws Exception
      */
     #[Route('/mail/{key}/deleteFile', name: 'mailsec_recipient_deleteFile', methods: ['GET'])]
     public function deleteFile(string $key, Request $request): Response
@@ -361,6 +412,9 @@ final class RecipientController extends AbstractController
      * @throws NotFoundException
      * @throws UnavailableMailException
      * @throws UnrecoverableException
+     * @throws TransportExceptionInterface
+     * @throws Throwable
+     * @throws Exception
      */
     #[Route('/mail/{key}/downloadFile', name: 'mailsec_recipient_downloadFile', methods: ['GET'])]
     public function downloadFile(string $key, Request $request): Response
@@ -389,6 +443,8 @@ final class RecipientController extends AbstractController
      * @throws InvalidKeyException
      * @throws UnavailableMailException
      * @throws NotFoundException
+     * @throws TransportExceptionInterface
+     * @throws Throwable
      * @throws Exception
      */
     #[Route('/mail/{key}/downloadFiles', name: 'mailsec_recipient_downloadFiles', methods: ['GET'])]
