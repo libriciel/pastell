@@ -39,7 +39,6 @@ class ConnexionControler extends PastellControler
                 $this->loginWithExternalSystem($authenticationConnecteur);
             }
         } catch (Exception) {
-            /* The user is redirected to the login page */
         }
         if (!$this->getAuthentification()->isConnected()) {
             $this->redirect('/Connexion/connexion');
