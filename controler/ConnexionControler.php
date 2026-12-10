@@ -1,14 +1,13 @@
 <?php
 
-use Pastell\Mailer\Mailer;
-use Pastell\Service\Journal\JournalEntryService;
-use Pastell\Service\LoginAttemptLimit;
 use Pastell\Service\LoginPageConfigurationService;
 use Pastell\Service\PasswordEntropy;
+use Pastell\Service\Utilisateur\ExternalAuthenticationService;
+use Pastell\Service\Utilisateur\PasswordResetMailService;
 use Pastell\Service\Utilisateur\PasswordResetService;
+use Pastell\Service\Utilisateur\UserCertificateService;
 use Pastell\Service\Utilisateur\UserInfoService;
-use Pastell\Service\Utilisateur\UserPasswordService;
-use Symfony\Bridge\Twig\Mime\TemplatedEmail;
+use Pastell\Service\Utilisateur\UserLoginService;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Twig\Error\LoaderError;
 use Twig\Error\RuntimeError;
@@ -34,13 +33,12 @@ class ConnexionControler extends PastellControler
             return true;
         }
         try {
-            /** @var AuthenticationConnecteur $authenticationConnecteur */
-            $authenticationConnecteur = $this->getConnecteurFactory()->getGlobalConnecteur('Authentification');
-            $id_u = $this->apiExternalConnexion();
-            if ($id_u) {
-                $this->setConnexion($id_u, $authenticationConnecteur->getExternalSystemName());
+            $authenticationConnecteur = $this->getInstance(ExternalAuthenticationService::class)
+                ->getAuthenticationConnecteur();
+            if ($authenticationConnecteur !== null) {
+                $this->loginWithExternalSystem($authenticationConnecteur);
             }
-        } catch (Exception $e) {
+        } catch (Exception) {
         }
         if (!$this->getAuthentification()->isConnected()) {
             $this->redirect('/Connexion/connexion');
@@ -86,114 +84,72 @@ class ConnexionControler extends PastellControler
         $this->redirect("/Connecteur/edition?id_ce=$id_ce");
     }
 
-
     /**
-     * @param AuthenticationConnecteur|null $authenticationConnecteur
-     * @return array|bool|mixed
+     * @deprecated 4.1.27 Use ExternalAuthenticationService::authenticate() instead
+     * @throws UnauthorizedException
+     * @throws UnrecoverableException
      * @throws Exception
      */
     public function apiExternalConnexion(
         ?AuthenticationConnecteur $authenticationConnecteur = null,
         bool $redirect = true
     ) {
-        if (is_null($authenticationConnecteur)) {
-            $authenticationConnecteur = $this->getConnecteurFactory()->getGlobalConnecteur('Authentification');
-        }
-        if (!$authenticationConnecteur) {
+        $externalAuthenticationService = $this->getInstance(ExternalAuthenticationService::class);
+        $authenticationConnecteur ??= $externalAuthenticationService->getAuthenticationConnecteur();
+        if ($authenticationConnecteur === null) {
             return false;
         }
-        /** @var AuthenticationConnecteur $authenticationConnecteur */
-        $redirectUrl = false;
-        if ($redirect) {
-            $redirectUrl = sprintf(
-                '%s/%s?request_uri=%s',
-                $this->getSiteBase(),
-                $this->getGetInfo()->get('page_request'),
-                urlencode($this->getGetInfo()->get('request_uri'))
-            );
-            if (!isset($_SESSION[self::OIDC_URI_REDIRECT_SESSION])) {
-                $_SESSION[self::OIDC_URI_REDIRECT_SESSION] = $this->getGetInfo()->get('request_uri');
-            }
-        }
-
-        $login = $authenticationConnecteur->authenticate($redirectUrl);
-        $externalSystem = $authenticationConnecteur->getExternalSystemName();
-
-        if (!$login) {
-            throw new Exception(
-                sprintf(
-                    "Le serveur %s n'a pas donné de login",
-                    $externalSystem
-                )
-            );
-        }
-        $id_u = $this->getInstance(UserInfoService::class)->getIdFromLogin((string)$login);
-        if (!$id_u) {
-            throw new Exception(
-                sprintf(
-                    'Votre login %s est inconnu sur Pastell (%s) ',
-                    $externalSystem,
-                    $login
-                )
-            );
-        }
-
-        $verificationConnecteur = $this->getConnecteurFactory()->getGlobalConnecteur('Vérification');
-
-        if (!$verificationConnecteur) {
-            return $id_u;
-        }
-        /** @var LDAPVerification $verificationConnecteur */
-
-        if (!$verificationConnecteur->getEntry($login)) {
-            throw new Exception("Vous ne pouvez pas vous connecter car vous êtes inconnu sur l'annuaire LDAP");
-        }
-        return $id_u;
+        return $externalAuthenticationService->authenticate(
+            $authenticationConnecteur,
+            $redirect ? $this->getExternalAuthenticationRedirectUrl() : false
+        );
     }
 
     /**
-     * @param AuthenticationConnecteur $authenticationConnecteur
-     * @return array|bool|mixed
      * @throws LastErrorException
      * @throws LastMessageException
      */
-    private function externalConnexion(AuthenticationConnecteur $authenticationConnecteur)
+    private function externalConnexion(AuthenticationConnecteur $authenticationConnecteur): void
     {
-        $id_u = false;
         try {
-            $id_u = $this->apiExternalConnexion($authenticationConnecteur);
-            if (!$id_u) {
-                return false;
-            }
-            $this->setConnexion($id_u, $authenticationConnecteur->getExternalSystemName());
+            $this->loginWithExternalSystem($authenticationConnecteur);
         } catch (Exception $e) {
             $this->setLastError($e->getMessage());
             $this->redirect('/Connexion/externalError');
         }
-        return $id_u;
     }
 
-    private function setConnexion($id_u, $external_system = 'UNKNOWN_SYSTEM')
+    /**
+     * @throws UnauthorizedException
+     * @throws UnrecoverableException
+     * @throws NotFoundException
+     * @throws Exception
+     */
+    private function loginWithExternalSystem(AuthenticationConnecteur $authenticationConnecteur): void
     {
-        $infoUtilisateur = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
-        $login = $infoUtilisateur['login'];
-        $this->getJournalEntryService()->setId($id_u);
-        // To remove along with the deprecated Journal class
-        $this->getInstance(Journal::class)->setId($id_u);
-        $nom = $infoUtilisateur['prenom'] . ' ' . $infoUtilisateur['nom'];
-        $this->getJournalEntryService()->add(
-            JournalEventType::LOGIN,
-            $infoUtilisateur['id_e'],
-            JournalEntryService::NO_ID_D,
-            'Connecté',
-            "$nom s'est connecté via $external_system depuis l'adresse " . $_SERVER['REMOTE_ADDR']
+        $id_u = $this->getInstance(ExternalAuthenticationService::class)->authenticate(
+            $authenticationConnecteur,
+            $this->getExternalAuthenticationRedirectUrl()
         );
-        $this->setSessionInfo($login, $id_u);
+        $this->getInstance(UserLoginService::class)->loginWithExternalSystem(
+            $id_u,
+            $authenticationConnecteur->getExternalSystemName(),
+            $this->getRemoteAddress()
+        );
     }
 
-    private function setSessionInfo(string $login, int $id_u): void
+    private function getExternalAuthenticationRedirectUrl(): string
     {
-        $this->getAuthentification()->connexion($login, $id_u);
+        $request_uri = (string)$this->getGetInfo()->get('request_uri');
+        if (!isset($_SESSION[self::OIDC_URI_REDIRECT_SESSION])) {
+            $_SESSION[self::OIDC_URI_REDIRECT_SESSION] = $request_uri;
+        }
+        return \sprintf(
+            '%s/%s?request_uri=%s',
+            $this->getSiteBase(),
+            $this->getGetInfo()->get('page_request'),
+            urlencode($request_uri)
+        );
     }
 
     /**
@@ -224,31 +180,28 @@ class ConnexionControler extends PastellControler
      */
     public function connexionAction(): void
     {
-        $authentificationConnecteur = $this->getConnecteurFactory()->getGlobalConnecteur('Authentification');
+        $request_uri = $this->getGetInfo()->get('request_uri');
 
-        if ($authentificationConnecteur) {
-            /** @var AuthenticationConnecteur $authentificationConnecteur */
-            if ($this->externalConnexion($authentificationConnecteur)) {
-                $this->setLastError('');
-                $this->redirect($this->getGetInfo()->get('request_uri'));
-            }
-        }
-        $certificatConnexion = $this->getObjectInstancier()->getInstance(CertificatConnexion::class);
-        $userId = $certificatConnexion->autoConnect();
-        if ($userId) {
-            $utilisateurInfo = $this->getObjectInstancier()->getInstance(UtilisateurSQL::class)->getInfo($userId);
-            $this->setViewParameter('login', $utilisateurInfo['login']);
+        $authenticationConnecteur = $this->getInstance(ExternalAuthenticationService::class)
+            ->getAuthenticationConnecteur();
+        if ($authenticationConnecteur !== null) {
+            $this->externalConnexion($authenticationConnecteur);
+            $this->setLastError('');
+            $this->redirect($request_uri);
         }
 
+        $login = $this->getInstance(UserCertificateService::class)->getLoginFromClientCertificate();
+        if ($login !== null) {
+            $this->setViewParameter('login', $login);
+        }
         $this->setViewParameter(
             'login_page_configuration',
             $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
         );
         $this->setViewParameter('page', 'connexion');
         $this->setViewParameter('page_title', 'Connexion');
-        $this->setViewParameter('request_uri', $this->getGetInfo()->get('request_uri'));
-        $lastMessage = $this->getObjectInstancier()->getInstance(LastError::class);
-        $lastMessage->setCssClass('alert-connexion');
+        $this->setViewParameter('request_uri', $request_uri);
+        $this->getLastError()->setCssClass('alert-connexion');
         $this->render('connexion/index.html.twig');
     }
 
@@ -258,9 +211,10 @@ class ConnexionControler extends PastellControler
      */
     public function oidcAction(): void
     {
-        /** @var AuthenticationConnecteur|false $authentificationConnecteur */
-        $authentificationConnecteur = $this->getConnecteurFactory()->getGlobalConnecteur('Authentification');
-        if ($authentificationConnecteur && $this->externalConnexion($authentificationConnecteur)) {
+        $authenticationConnecteur = $this->getInstance(ExternalAuthenticationService::class)
+            ->getAuthenticationConnecteur();
+        if ($authenticationConnecteur !== null) {
+            $this->externalConnexion($authenticationConnecteur);
             $this->setLastError('');
             $redirect = '/';
             if (isset($_SESSION[self::OIDC_URI_REDIRECT_SESSION])) {
@@ -301,21 +255,25 @@ class ConnexionControler extends PastellControler
      * @throws RuntimeError
      * @throws SyntaxError
      * @throws UnrecoverableException
+     * @throws Exception
      */
     public function changementMdpAction(): void
     {
-        $recuperateur = $this->getGetInfo();
-        $passwordEntropy = $this->getObjectInstancier()->getInstance(PasswordEntropy::class);
-        $this->setViewParameter('password_min_entropy', $passwordEntropy->getEntropyForDisplay());
+        $mail_verif_password = (string)$this->getGetInfo()->get('mail_verif');
+
+        $this->getUserIdFromTokenOrExit($mail_verif_password);
+
+        $this->setViewParameter(
+            'password_min_entropy',
+            $this->getInstance(PasswordEntropy::class)->getEntropyForDisplay()
+        );
         $this->setViewParameter(
             'login_page_configuration',
             $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
         );
-
-        $this->setViewParameter('mail_verif_password', $recuperateur->get('mail_verif'));
+        $this->setViewParameter('mail_verif_password', $mail_verif_password);
         $this->setViewParameter('page', 'oublie_identifiant');
         $this->setViewParameter('page_title', 'Oubli des identifiants');
-        $this->getId_uFromTokenOrFailed($this->getViewParameterByKey('mail_verif_password'));
         $this->render('connexion/password_update.html.twig');
     }
 
@@ -331,16 +289,15 @@ class ConnexionControler extends PastellControler
      */
     public function externalErrorAction()
     {
-        $authenticationConnecteur = $this->getConnecteurFactory()->getGlobalConnecteur('Authentification');
+        $authenticationConnecteur = $this->getInstance(ExternalAuthenticationService::class)
+            ->getAuthenticationConnecteur();
 
+        $this->setViewParameter(
+            'externalSystem',
+            $authenticationConnecteur?->getExternalSystemName() ?? "système d'authentification inconnu"
+        );
         $this->setViewParameter('page_title', "Erreur lors de l'authentification");
         $this->setViewParameter('template_milieu', 'ExternalError');
-        $this->setViewParameter('externalSystem', "système d'authentification inconnu");
-
-        if ($authenticationConnecteur) {
-            /** @var AuthenticationConnecteur $authenticationConnecteur */
-            $this->setViewParameter('externalSystem', $authenticationConnecteur->getExternalSystemName());
-        }
         $this->renderDefault();
     }
 
@@ -351,15 +308,11 @@ class ConnexionControler extends PastellControler
     public function logoutAction()
     {
         $this->getAuthentification()->deconnexion();
+        $this->getInstance(CSRFToken::class)->deleteToken();
 
-        $csrfToken = $this->getInstance(CSRFToken::class);
-        $csrfToken->deleteToken();
-
-        $authentificationConnecteur = $this->getConnecteurFactory()->getGlobalConnecteur('Authentification');
-        if ($authentificationConnecteur) {
-            /** @var AuthenticationConnecteur $authentificationConnecteur */
-            $authentificationConnecteur->logout($authentificationConnecteur->getLogoutRedirectUrl());
-        }
+        $authenticationConnecteur = $this->getInstance(ExternalAuthenticationService::class)
+            ->getAuthenticationConnecteur();
+        $authenticationConnecteur?->logout($authenticationConnecteur->getLogoutRedirectUrl());
 
         $this->redirect('/Connexion/connexion');
     }
@@ -371,131 +324,81 @@ class ConnexionControler extends PastellControler
     }
 
     /**
-     * @param $redirect_fail
-     * @return array|bool|mixed
+     * @deprecated 4.1.27 Use UserLoginService::checkCredentials() and UserLoginService::login() instead
      * @throws LastErrorException
      * @throws LastMessageException
-     * @throws Exception
+     * @throws NotFoundException
      */
     public function connexionActionRedirect($redirect_fail)
     {
         $recuperateur = $this->getPostInfo();
-        $login = $recuperateur->get('login');
-        $password = $recuperateur->get('password');
-
-        $authenticationConnecteur = $this->getConnecteurFactory()->getGlobalConnecteur('Authentification');
-
-        if ($authenticationConnecteur && $login != 'admin') {
-            /** @var AuthenticationConnecteur $authenticationConnecteur */
-            $this->setLastError(
-                sprintf(
-                    "Veuillez utiliser le serveur %s pour l'authentification",
-                    $authenticationConnecteur->getExternalSystemName()
-                )
-            );
-            $this->redirect($redirect_fail);
-        }
-        $id_u = $this->getInstance(UserInfoService::class)->getIdFromLogin((string)$login);
-
-        if (!$id_u) {
-            $this->setLastError('Identifiant ou mot de passe incorrect.');
-            $this->redirect($redirect_fail);
-        }
-        $verificationConnecteur = $this->getConnecteurFactory()->getGlobalConnecteur('Vérification');
-
-        $loginAttemptLimit = $this->getObjectInstancier()->getInstance(LoginAttemptLimit::class);
-        if ($loginAttemptLimit->getRateLimit($login)->getRemainingTokens() <= 0) {
-            $this->getLastError()->setLastError('Trop de tentatives de connexion, veuillez réessayer plus tard.');
-            $this->redirect($redirect_fail);
-        }
-
-        if ($verificationConnecteur && $login !== 'admin') {
-            /** @var LDAPVerification $verificationConnecteur */
-            if (!$verificationConnecteur->verifLDAP($login)) {
-                $loginAttemptLimit->consumeLoginAttempt($login);
-                $this->getLastError()->setLastError(
-                    "Vous ne pouvez pas vous connecter car vous êtes inconnu sur l'annuaire LDAP"
-                );
-                $this->redirect($redirect_fail);
-            }
-            if (!$verificationConnecteur->verifLogin($login, $password)) {
-                $loginAttemptLimit->consumeLoginAttempt($login);
-                $this->getLastError()->setLastError('Identifiant ou mot de passe incorrect. (LDAP)');
-                $this->redirect($redirect_fail);
-            }
-        } elseif (!$this->getInstance(UserPasswordService::class)->verifyPassword((int)$id_u, $password)) {
-            $loginAttemptLimit->consumeLoginAttempt($login);
-            $this->getLastError()->setLastError('Identifiant ou mot de passe incorrect.');
-            $this->redirect($redirect_fail);
-        }
-        $loginAttemptLimit->resetLoginAttempt($login);
-
-        $certificatConnexion = $this->getInstance(CertificatConnexion::class);
-
-        if (!$certificatConnexion->connexionGranted($id_u)) {
-            $this->setLastError('Vous devez avoir un certificat valide pour ce compte');
-            $this->redirect($redirect_fail);
-        }
-
-        $this->getJournalEntryService()->setId($id_u);
-        // To remove along with the deprecated Journal class
-        $this->getInstance(Journal::class)->setId($id_u);
-        $infoUtilisateur = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
-        $nom = $infoUtilisateur['prenom'] . ' ' . $infoUtilisateur['nom'];
-        $this->getJournalEntryService()->add(
-            JournalEventType::LOGIN,
-            $infoUtilisateur['id_e'],
-            JournalEntryService::NO_ID_D,
-            'Connecté',
-            "$nom s'est connecté depuis l'adresse " . $_SERVER['REMOTE_ADDR']
+        return $this->loginWithPassword(
+            (string)$recuperateur->get('login'),
+            (string)$recuperateur->get('password'),
+            (string)$redirect_fail
         );
-        $this->setSessionInfo($login, $id_u);
-        return $id_u;
     }
 
+    /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws NotFoundException
+     */
     public function doConnexionAction()
     {
-        $this->connexionActionRedirect('Connexion/connexion');
-        $request_uri = $this->getPostInfo()->get('request_uri');
+        $recuperateur = $this->getPostInfo();
+        $login = (string)$recuperateur->get('login');
+        $password = (string)$recuperateur->get('password');
+        $request_uri = (string)$recuperateur->get('request_uri');
 
+        $this->loginWithPassword($login, $password, 'Connexion/connexion');
         $this->redirect(urldecode($request_uri));
     }
 
+    /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws NotFoundException
+     */
     public function autoConnectAction()
     {
-        $certificatConnexion = $this->getInstance(CertificatConnexion::class);
-        $id_u = $certificatConnexion->autoConnect();
-
-        if (!$id_u) {
+        $id_u = $this->getInstance(UserCertificateService::class)->getIdFromClientCertificate();
+        if ($id_u === null) {
             $this->redirect('/Connexion/index');
         }
 
-        $utilisateurInfo = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
-
-        $this->getJournalEntryService()->setId($id_u);
-        // To remove along with the deprecated Journal class
-        $this->getInstance(Journal::class)->setId($id_u);
-        $nom = $utilisateurInfo['prenom'] . ' ' . $utilisateurInfo['nom'];
-        $this->getJournalEntryService()->add(
-            JournalEventType::LOGIN,
-            $utilisateurInfo['id_e'],
-            JournalEntryService::NO_ID_D,
-            'Connecté',
-            "$nom s'est connecté automatiquement depuis l'adresse " . $_SERVER['REMOTE_ADDR']
-        );
-
-        $this->setSessionInfo($utilisateurInfo['login'], $id_u);
+        $this->getInstance(UserLoginService::class)->loginWithCertificate($id_u, $this->getRemoteAddress());
         $this->redirect();
     }
 
-    private function getId_uFromTokenOrFailed(string $mail_verif_password)
+    /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws NotFoundException
+     */
+    private function loginWithPassword(string $login, string $password, string $redirect_fail): int
+    {
+        $userLoginService = $this->getInstance(UserLoginService::class);
+        try {
+            $id_u = $userLoginService->checkCredentials($login, $password);
+        } catch (UnauthorizedException | UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect($redirect_fail);
+        }
+        $userLoginService->login($id_u, $this->getRemoteAddress());
+        return $id_u;
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function getUserIdFromTokenOrExit(string $mail_verif_password): int
     {
         $id_u = $this->getInstance(UserInfoService::class)->getIdByPasswordResetToken(
             $mail_verif_password,
             self::CHANGE_PASSWORD_TOKEN_TTL_IN_SECONDS
         );
-
-        if (!$id_u) {
+        if ($id_u === null) {
             /* Note : on ne peut pas mettre de message d'erreur personnalisé pour le moment */
             echo 'Le lien du mail a expiré. Veuillez recommencer la procédure';
             exit_wrapper();
@@ -503,31 +406,34 @@ class ConnexionControler extends PastellControler
         return $id_u;
     }
 
+    /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws Exception
+     */
     public function doModifPasswordAction()
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
+        $mail_verif_password = (string)$recuperateur->get('mail_verif_password');
+        $password = (string)$recuperateur->get('password');
+        $password2 = (string)$recuperateur->get('password2');
 
-        $mail_verif_password = $recuperateur->get('mail_verif_password');
-        $password = $recuperateur->get('password');
-        $password2 = $recuperateur->get('password2');
-
-        $id_u = $this->getId_uFromTokenOrFailed($mail_verif_password);
+        $id_u = $this->getUserIdFromTokenOrExit($mail_verif_password);
 
         /* Cf issue #1002 le composant graphique Libriciel n'intègre pas encore de message d'erreur personnalisé.*/
         /* Cf également MR #883 */
-        if (! $password) {
+        if (!$password) {
             /* Note : on ne peut pas mettre de message d'erreur personnalisé pour le moment */
             $this->setLastError('Le mot de passe est obligatoire');
             $this->redirect("/Connexion/changementMdp?mail_verif=$mail_verif_password");
         }
-        if ($password != $password2) {
+        if ($password !== $password2) {
             /* Note : on ne peut pas mettre de message d'erreur personnalisé pour le moment */
             $this->setLastError('Les mots de passe ne correspondent pas');
             $this->redirect("/Connexion/changementMdp?mail_verif=$mail_verif_password");
         }
 
-        $passwordEntropy = $this->getObjectInstancier()->getInstance(PasswordEntropy::class);
-        if (! $passwordEntropy->isPasswordStrongEnough($password)) {
+        if (!$this->getInstance(PasswordEntropy::class)->isPasswordStrongEnough($password)) {
             /* Note : on ne peut pas mettre de message d'erreur personnalisé pour le moment */
             $this->setLastError(
                 "Le mot de passe n'a pas été changé car le nouveau mot de passe n'est pas assez fort. " .
@@ -537,9 +443,7 @@ class ConnexionControler extends PastellControler
             $this->redirect("/Connexion/changementMdp?mail_verif=$mail_verif_password");
         }
 
-        $this->getObjectInstancier()
-            ->getInstance(PasswordResetService::class)
-            ->changePassword((int) $id_u, $password);
+        $this->getInstance(PasswordResetService::class)->changePassword($id_u, $password);
 
         /* Note : on ne peut pas mettre de message personnalisé pour le moment */
         $this->setLastMessage('Votre mot de passe a été modifié');
@@ -549,39 +453,21 @@ class ConnexionControler extends PastellControler
     /**
      * @throws LastErrorException
      * @throws LastMessageException
-     * @throws Exception
+     * @throws NotFoundException
      * @throws TransportExceptionInterface
+     * @throws Exception
      */
     public function doOublieIdentifiantAction()
     {
-        $recuperateur = $this->getPostInfo();
-
-        $login = (string) $recuperateur->get('login');
+        $login = (string)$this->getPostInfo()->get('login');
 
         $id_u = $this->getInstance(UserInfoService::class)->getIdByLoginOrEmail($login);
-
-        if (!$id_u) {
+        if ($id_u === null) {
             $this->setLastError("Aucun compte n'a été trouvé avec ces informations");
             $this->redirect('/Connexion/oublieIdentifiant');
         }
-        $user_info = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
-        $mailVerifPassword = $this->getObjectInstancier()
-            ->getInstance(PasswordResetService::class)
-            ->generateResetToken((int) $id_u);
 
-        $link = sprintf(
-            '%s/Connexion/changementMdp?mail_verif=%s',
-            $this->getSiteBase(),
-            $mailVerifPassword
-        );
-        $templatedEmail = (new TemplatedEmail())
-            ->to($user_info['email'])
-            ->subject('[Pastell] Procédure de modification de mot de passe')
-            ->htmlTemplate('oublie-identifiant.html.twig')
-            ->context(['link' => $link]);
-        $this->getObjectInstancier()
-            ->getInstance(Mailer::class)
-            ->send($templatedEmail);
+        $this->getInstance(PasswordResetMailService::class)->sendResetMail($id_u);
 
         $this->setLastMessage('Un email vous a été envoyé avec la suite de la procédure');
         $this->redirect('/Connexion/oublieIdentifiant');
@@ -590,5 +476,10 @@ class ConnexionControler extends PastellControler
     public function indexAction(): void
     {
         $this->connexionAction();
+    }
+
+    private function getRemoteAddress(): string
+    {
+        return (string)$this->getServerInfo('REMOTE_ADDR');
     }
 }

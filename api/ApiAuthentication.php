@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use Pastell\Service\LoginAttemptLimit;
+use Pastell\Service\Utilisateur\ExternalAuthenticationService;
+use Pastell\Service\Utilisateur\UserCertificateService;
+use Pastell\Service\Utilisateur\UserInfoService;
 use Pastell\Service\Utilisateur\UserPasswordService;
 use Pastell\Service\Utilisateur\UserTokenService;
 use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
@@ -14,10 +17,10 @@ class ApiAuthentication
     private array $request = [];
 
     public function __construct(
-        private readonly ConnexionControler $connexionControler,
-        private readonly SQLQuery $sqlQuery,
+        private readonly ExternalAuthenticationService $externalAuthenticationService,
+        private readonly UserCertificateService $userCertificateService,
         private readonly LoginAttemptLimit $loginAttemptLimit,
-        private readonly UtilisateurSQL $utilisateurSQL,
+        private readonly UserInfoService $userInfoService,
         private readonly UserTokenService $userTokenService,
         private readonly UserPasswordService $userPasswordService,
         private readonly string $rateLimiterVariable,
@@ -36,6 +39,7 @@ class ApiAuthentication
 
     /**
      * @throws UnauthorizedException
+     * @throws RateLimitExceededException
      */
     public function getUtilisateurId(): int
     {
@@ -50,42 +54,57 @@ class ApiAuthentication
     }
 
     /**
+     * @throws UnauthorizedException
+     * @throws RateLimitExceededException
+     * @throws UnrecoverableException
      * @throws Exception
      */
     private function getUtilisateurIdThrow(): int
     {
         $recuperateur = new Recuperateur($this->request);
-        $auth = $recuperateur->get("auth");
+        $auth = $recuperateur->get('auth');
 
-        $id_u = false;
-
+        $id_u = null;
         if ($auth === 'cas') {
-            $id_u = $this->connexionControler->apiExternalConnexion(null, false);
+            $id_u = $this->authenticateByExternalSystem();
         }
-
-        $certificatConnexion = new CertificatConnexion($this->sqlQuery);
-
-        if (!$id_u) {
-            $id_u = $certificatConnexion->autoConnect();
+        if ($id_u === null) {
+            $id_u = $this->userCertificateService->getIdFromClientCertificate();
         }
-
-        if (!$id_u) {
+        if ($id_u === null) {
             if (!empty($this->server['HTTP_AUTHORIZATION']) && $this->isBearer($this->server['HTTP_AUTHORIZATION'])) {
                 $id_u = $this->authenticateByToken();
             } elseif (!empty($this->server['PHP_AUTH_USER'])) {
-                $id_u = $this->authenticateByPassword($certificatConnexion);
+                $id_u = $this->authenticateByPassword();
             }
         }
 
-        if (!$id_u) {
-            throw new UnauthorizedException("Accès interdit");
+        if ($id_u === null) {
+            throw new UnauthorizedException('Accès interdit');
         }
-        if (!$this->utilisateurSQL->isEnabled($id_u)) {
+        if (!$this->userInfoService->isEnabled($id_u)) {
             throw new UnauthorizedException('Votre compte a été désactivé');
         }
         return $id_u;
     }
 
+    /**
+     * @throws UnauthorizedException
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    private function authenticateByExternalSystem(): ?int
+    {
+        $authenticationConnecteur = $this->externalAuthenticationService->getAuthenticationConnecteur();
+        if ($authenticationConnecteur === null) {
+            return null;
+        }
+        return $this->externalAuthenticationService->authenticate($authenticationConnecteur, false);
+    }
+
+    /**
+     * @throws RateLimitExceededException
+     */
     private function authenticateByToken(): ?int
     {
         $this->checkRateLimit();
@@ -100,17 +119,20 @@ class ApiAuthentication
         return null;
     }
 
-    private function authenticateByPassword(CertificatConnexion $certificatConnexion): ?int
+    /**
+     * @throws RateLimitExceededException
+     */
+    private function authenticateByPassword(): ?int
     {
         $this->checkRateLimit();
-        $userId = $this->utilisateurSQL->getIdFromLogin($this->server['PHP_AUTH_USER']);
+        $userId = $this->userInfoService->getIdFromLogin((string)$this->server['PHP_AUTH_USER']);
         $password = $this->server['PHP_AUTH_PW'] ?? '';
-        if ($userId && $this->userPasswordService->verifyPassword((int)$userId, $password)) {
+        if ($userId !== null && $this->userPasswordService->verifyPassword($userId, $password)) {
             $this->resetRateLimit();
         } else {
             $userId = null;
         }
-        if (!$certificatConnexion->connexionGranted($userId)) {
+        if ($userId !== null && !$this->userCertificateService->isLoginAllowed($userId)) {
             $userId = null;
         }
 
@@ -142,6 +164,9 @@ class ApiAuthentication
         return null;
     }
 
+    /**
+     * @throws RateLimitExceededException
+     */
     private function checkRateLimit(): void
     {
         $rateLimiterVariable = $this->getRateLimiterVariable();
@@ -157,7 +182,11 @@ class ApiAuthentication
 
     private function attemptFailed(): void
     {
-        $this->loginAttemptLimit->consumeLoginAttempt($this->server[$this->getRateLimiterVariable()]);
+        $rateLimiterVariable = $this->getRateLimiterVariable();
+        if ($rateLimiterVariable === null) {
+            return;
+        }
+        $this->loginAttemptLimit->consumeLoginAttempt($this->server[$rateLimiterVariable]);
     }
 
     private function resetRateLimit(): void

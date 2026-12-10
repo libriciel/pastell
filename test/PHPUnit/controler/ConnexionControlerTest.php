@@ -1,7 +1,12 @@
 <?php
 
+use Pastell\Service\LoginAttemptLimit;
+use Symfony\Component\RateLimiter\RateLimit;
+
 class ConnexionControlerTest extends ControlerTestCase
 {
+    use MailerTransportTestingTrait;
+
     /**
      * @var ConnexionControler
      */
@@ -115,5 +120,90 @@ class ConnexionControlerTest extends ControlerTestCase
         }
 
         $this->assertArrayNotHasKey(CSRFToken::TOKEN_NAME, $_SESSION);
+    }
+
+    private function mockLoginAttemptLimit(): void
+    {
+        $loginAttemptLimit = $this->createMock(LoginAttemptLimit::class);
+        $loginAttemptLimit
+            ->method('getRateLimit')
+            ->willReturn(new RateLimit(5, new DateTimeImmutable(), true, 5));
+        $this->getObjectInstancier()->setInstance(LoginAttemptLimit::class, $loginAttemptLimit);
+    }
+
+    public function testDoConnexionAction(): void
+    {
+        $this->mockLoginAttemptLimit();
+        $authentification = $this->getObjectInstancier()->getInstance(Authentification::class);
+        $authentification->deconnexion();
+        $this->setPostInfo(['login' => 'admin', 'password' => 'admin', 'request_uri' => '/Document/index']);
+
+        $this->expectException(LastMessageException::class);
+        $this->expectExceptionMessage('/Document/index');
+        try {
+            $this->connexionControler->doConnexionAction();
+        } finally {
+            self::assertSame(self::ID_U_ADMIN, $authentification->getId());
+        }
+    }
+
+    public function testDoConnexionWrongPassword(): void
+    {
+        $this->mockLoginAttemptLimit();
+        $this->getObjectInstancier()->getInstance(Authentification::class)->deconnexion();
+        $this->setPostInfo(['login' => 'admin', 'password' => 'wrong']);
+
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('Identifiant ou mot de passe incorrect.');
+        $this->connexionControler->doConnexionAction();
+    }
+
+    public function testDoConnexionLdapUnavailable(): void
+    {
+        $this->mockLoginAttemptLimit();
+        $ldapVerification = $this->createMock(LDAPVerification::class);
+        $ldapVerification->method('verifLDAP')->willThrowException(new UnrecoverableException('LDAP indisponible'));
+        $connecteurFactory = $this->createMock(ConnecteurFactory::class);
+        $connecteurFactory
+            ->method('getGlobalConnecteur')
+            ->willReturnCallback(
+                static fn(string $type) => $type === LDAPVerification::CONNECTEUR_TYPE_ID ? $ldapVerification : false
+            );
+        $this->getObjectInstancier()->setInstance(ConnecteurFactory::class, $connecteurFactory);
+        $this->setPostInfo(['login' => 'eric', 'password' => 'password']);
+
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('LDAP indisponible');
+        $this->connexionControler->doConnexionAction();
+    }
+
+    public function testAutoConnectWithoutCertificate(): void
+    {
+        $this->expectException(LastMessageException::class);
+        $this->expectExceptionMessage('/Connexion/index');
+        $this->connexionControler->autoConnectAction();
+    }
+
+    public function testDoOublieIdentifiantAction(): void
+    {
+        $this->setMailerTransportForTesting();
+        $this->setPostInfo(['login' => 'admin']);
+
+        $this->expectException(LastMessageException::class);
+        $this->expectExceptionMessage('Un email vous a été envoyé avec la suite de la procédure');
+        try {
+            $this->connexionControler->doOublieIdentifiantAction();
+        } finally {
+            $this->assertMessageContainsString('mail_verif=3D');
+        }
+    }
+
+    public function testOublieIdentifiantUnknownLogin(): void
+    {
+        $this->setPostInfo(['login' => 'unknown']);
+
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage("Aucun compte n'a été trouvé avec ces informations");
+        $this->connexionControler->doOublieIdentifiantAction();
     }
 }
