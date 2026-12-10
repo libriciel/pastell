@@ -64,21 +64,16 @@ final class UtilisateurEntiteService
 
     public function hasSeveralEntities(int $id_u, string $droit): bool
     {
-        $entity_list = $this->getEntiteWithDenomination($id_u, $droit);
-        if (\count($entity_list) !== 1) {
+        if ($this->hasRootAccess($id_u, $droit)) {
             return true;
         }
-        return (int)$entity_list[0]['id_e'] === RootEntity::ID_E;
+        return \count($this->getEntiteWithDenomination($id_u, $droit)) !== 1;
     }
 
     public function hasRootAccess(int $id_u, string $droit): bool
     {
-        foreach ($this->getEntiteWithDenomination($id_u, $droit) as $entity_info) {
-            if ((int)$entity_info['id_e'] === RootEntity::ID_E) {
-                return true;
-            }
-        }
-        return false;
+        $root_droit_list = $this->utilisateurRoleService->getDroitsForEntite($id_u, RootEntity::ID_E);
+        return \in_array($droit, $root_droit_list, true);
     }
 
     public function getEntiteWithAnyDroit(int $id_u): array

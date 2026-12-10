@@ -21,6 +21,7 @@
 - Détail d'une entité : le centre de gestion n'était jamais affiché sous forme de lien #2660
 - Import CSV : la liste des centres de gestion était vide à l'ouverture de l'onglet par défaut, et l'import des grades
   ne revenait pas sur l'onglet « grades » #2660
+- Liste des entités : un rôle restant sur une entité supprimée donnait accès à la liste de toutes les entités #2660
 
 ### Dépréciations
 

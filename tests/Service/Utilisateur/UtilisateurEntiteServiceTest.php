@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Pastell\Tests\Service\Utilisateur;
 
+use ConflictException;
+use Exception;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
+use Pastell\Service\Entite\EntiteDeletionService;
 use Pastell\Service\Entite\EntityCreationService;
 use Pastell\Service\Entite\EntityType;
 use Pastell\Service\Entite\RootEntity;
@@ -13,6 +16,7 @@ use Pastell\Service\Utilisateur\UserCreationService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
 use Pastell\Service\Utilisateur\UtilisateurEntiteService;
 use PastellTestCase;
+use UnrecoverableException;
 
 class UtilisateurEntiteServiceTest extends PastellTestCase
 {
@@ -104,6 +108,52 @@ class UtilisateurEntiteServiceTest extends PastellTestCase
 
         static::assertFalse($this->service->hasRootAccess($id_u, $droit));
         static::assertTrue($this->service->hasRootAccess(self::ID_U_ADMIN, $droit));
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConflictException
+     * @throws Exception
+     */
+    public function testOrphanRoleIsNotRoot(): void
+    {
+        $droit = DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::LECTURE);
+        $id_u = $this->createUserWithOrphanRole();
+
+        static::assertFalse($this->service->hasRootAccess($id_u, $droit));
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConflictException
+     * @throws Exception
+     */
+    public function testOrphanRoleIsIgnored(): void
+    {
+        $droit = DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::LECTURE);
+        $id_u = $this->createUserWithOrphanRole();
+
+        $entity_list = $this->service->getEntiteWithDenomination($id_u, $droit);
+        static::assertCount(1, $entity_list);
+        static::assertSame(self::ID_E_COL, (int)$entity_list[0]['id_e']);
+        static::assertFalse($this->service->hasSeveralEntities($id_u, $droit));
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConflictException
+     * @throws Exception
+     */
+    private function createUserWithOrphanRole(): int
+    {
+        $id_e = $this->getObjectInstancier()->getInstance(EntityCreationService::class)
+            ->create('Deleted', '000000000');
+        $id_u = $this->getObjectInstancier()->getInstance(UserCreationService::class)
+            ->create('login', 'email@example.invalid', 'firstname', 'lastname', self::ID_E_COL);
+        $this->roleService->addRole($id_u, 'admin', self::ID_E_COL);
+        $this->roleService->addRole($id_u, 'admin', $id_e);
+        $this->getObjectInstancier()->getInstance(EntiteDeletionService::class)->deleteEmptyEntity($id_e);
+        return $id_u;
     }
 
     public function testHasSeveralEntitiesOnRoot(): void
