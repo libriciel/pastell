@@ -151,6 +151,7 @@ final class DocumentFileService
     }
 
     /**
+     * @throws NotFoundException
      * @throws UnrecoverableException
      * @throws Exception
      */
@@ -165,9 +166,28 @@ final class DocumentFileService
     ): void {
         $is_added = $this->documentModificationService
             ->addFile($id_e, $id_u, $id_d, $field_name, $num, $file_name, $file_path);
-        if (!$is_added) {
+        // A failing onchange action returns false although the file has been stored
+        if (!$is_added && !$this->isFileStored($id_d, $field_name, $num, $file_name, $file_path)) {
             throw new UnrecoverableException((string) $this->actionExecutorFactory->getLastMessage());
         }
+    }
+
+    /**
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     */
+    private function isFileStored(
+        string $id_d,
+        string $field_name,
+        int $num,
+        string $file_name,
+        string $file_path,
+    ): bool {
+        $donneesFormulaire = $this->donneesFormulaireFactory->get($id_d);
+        $stored_file_path = $donneesFormulaire->getFilePath($field_name, $num);
+        return ($donneesFormulaire->get($field_name)[$num] ?? null) === $file_name
+            && file_exists($stored_file_path)
+            && sha1_file($stored_file_path) === sha1_file($file_path);
     }
 
     private function truncateFileName(string $file_name): string

@@ -47,7 +47,7 @@ class DocumentAPIController extends BaseAPIController
             return $this->count();
         }
 
-        $id_e = $this->checkedEntite();
+        $id_e = $this->getCheckedEntityId();
         $id_d = $this->getFromQueryArgs(2);
         if ($id_d) {
             return $this->detail($id_e, $id_d);
@@ -83,7 +83,7 @@ class DocumentAPIController extends BaseAPIController
      */
     public function post()
     {
-        $id_e = $this->checkedEntite();
+        $id_e = $this->getCheckedEntityId();
         $id_d = $this->getFromQueryArgs(2);
         $type = (string) $this->getFromRequest('type', '');
 
@@ -112,7 +112,7 @@ class DocumentAPIController extends BaseAPIController
      */
     public function patch()
     {
-        $id_e = $this->checkedEntite();
+        $id_e = $this->getCheckedEntityId();
         $id_d = (string) $this->getFromQueryArgs(2);
 
         if ($this->getFromQueryArgs(3) === 'externalData') {
@@ -210,7 +210,7 @@ class DocumentAPIController extends BaseAPIController
      */
     public function delete(): array
     {
-        $id_e = $this->checkedEntite();
+        $id_e = $this->getCheckedEntityId();
         $id_d = (string) $this->getFromQueryArgs(2);
 
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
@@ -223,7 +223,8 @@ class DocumentAPIController extends BaseAPIController
         $deletion_action = $this->documentDeletionService->getDeletionActionName($type);
         $not_possible_reason = $deletion_action === null
             ? ''
-            : $this->documentActionService->getActionNotPossibleReason($id_e, $this->getUserId(), $id_d, $deletion_action);
+            : $this->documentActionService
+                ->getActionNotPossibleReason($id_e, $this->getUserId(), $id_d, $deletion_action);
         if ($not_possible_reason !== null) {
             throw new ForbiddenException("La suppression de ce dossier n'est pas permise : $not_possible_reason");
         }
@@ -256,7 +257,7 @@ class DocumentAPIController extends BaseAPIController
      * @throws NotFoundException
      * @throws ForbiddenException
      */
-    private function checkedEntite(): int
+    private function getCheckedEntityId(): int
     {
         $id_e = $this->getFromQueryArgs(0) ?: 0;
         if ($id_e && $this->entityInfoService->getInfo((int) $id_e) === null) {
@@ -279,7 +280,7 @@ class DocumentAPIController extends BaseAPIController
         return $document_info;
     }
 
-    private function resolveTypeDossier(string $id_d, string $type): string
+    private function resolveDocumentType(string $id_d, string $type): string
     {
         // A document_email_reponse is checked against the rights on its document_email (#2488)
         return $this->documentEmailService->getDocumentEmailFromIdReponse($id_d)['type'] ?? $type;
@@ -421,7 +422,7 @@ class DocumentAPIController extends BaseAPIController
     private function internalDetail(int $id_e, string $id_d): array
     {
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
-        $this->checkDroitFor($id_e, $this->resolveTypeDossier($id_d, $type), DroitType::LECTURE);
+        $this->checkDroitFor($id_e, $this->resolveDocumentType($id_d, $type), DroitType::LECTURE);
 
         $document_detail = $this->documentDetailService->getDetail($id_e, $this->getUserId(), $id_d);
         // V1 compatibility, must never be used in V2
@@ -531,7 +532,7 @@ class DocumentAPIController extends BaseAPIController
         $is_receive_mode = (bool) $this->getFromRequest('receive');
 
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
-        $this->checkDroitFor($id_e, $this->resolveTypeDossier($id_d, $type), DroitType::LECTURE);
+        $this->checkDroitFor($id_e, $this->resolveDocumentType($id_d, $type), DroitType::LECTURE);
 
         if ($is_receive_mode) {
             return $this->getFileNameAndContent($id_e, $id_d, $field_name, $num);
@@ -574,7 +575,6 @@ class DocumentAPIController extends BaseAPIController
     {
         $field_name = (string) $this->getFromQueryArgs(4);
         $num = (int) $this->getFromQueryArgs(5);
-        $file_name = (string) $this->getFileNameFromRequest();
         $file_content = $this->getFileUploader()->getFileContent('file_content')
             ?: (string) $this->getFromRequest('file_content');
 
@@ -583,6 +583,8 @@ class DocumentAPIController extends BaseAPIController
 
         $this->documentActionService
             ->checkActionPossible($id_e, $this->getUserId(), $id_d, Action::MODIFICATION);
+
+        $file_name = (string) $this->getFileNameFromRequest();
 
         $this->documentFileService->addFileFromContent(
             $id_e,
@@ -608,12 +610,12 @@ class DocumentAPIController extends BaseAPIController
     {
         $field_name = $this->getFromQueryArgs(4);
         $num = (int) $this->getFromQueryArgs(5);
-        $file_name = $this->getFileNameFromRequest();
 
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
         $this->checkModificationPossible($id_e, $id_d);
 
+        $file_name = $this->getFileNameFromRequest();
         if (!isset($field_name, $file_name)) {
             throw new BadRequestException('Les paramètres field_name et file_name sont obligatoires');
         }

@@ -12,6 +12,7 @@
 - Import de collectivités, suppression d'entité et import/export de configuration : les erreurs (fichier
   incorrect, mot de passe invalide ou expiré, entité non supprimable) sont affichées avec leur cause au lieu d'une
   page d'erreur ou d'un message générique #2660
+- Logique métier de `DocumentAPIController` déplacée dans des services #2648
 
 ### Corrections
 
@@ -25,8 +26,8 @@
   pas un identifiant d'entité est refusé avec un message explicite au lieu d'une erreur interne #2660
 - API : le passage d'un dossier en erreur fatale (`fatal-error`) supprime désormais ses travaux programmés, comme
   depuis l'interface web #2648
-- API : l'ajout d'un fichier renvoie désormais une erreur lorsque l'action déclenchée par le champ (onchange) échoue
-  #2648
+- API : l'ajout d'un fichier renvoie désormais une erreur lorsque le fichier n'a pas pu être ajouté (par exemple si
+  une action est déjà en cours sur le dossier) #2648
 - API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648
 
 ### Dépréciations
