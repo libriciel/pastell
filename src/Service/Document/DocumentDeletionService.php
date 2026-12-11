@@ -39,6 +39,11 @@ class DocumentDeletionService
         return null;
     }
 
+    public function isDeletionAction(string $action): bool
+    {
+        return \in_array($action, self::DELETION_ACTION_LIST, true);
+    }
+
     /**
      * @param string $id_d
      * @param string|null $message

@@ -147,7 +147,7 @@ class DocumentAPIControllerTest extends PastellTestCase
         $this->assertEquals('foo', $info['data']['test_external_data']);
     }
 
-    public function testPatchExternalDataPassesField(): void
+    public function testExternalDataPassesField(): void
     {
         $id_d = $this->createTestDocument();
         $actionExecutorFactory = $this->createMock(ActionExecutorFactory::class);
@@ -185,7 +185,7 @@ class DocumentAPIControllerTest extends PastellTestCase
         );
     }
 
-    public function testPatchExternalDataNotModifiable(): void
+    public function testExternalDataNotModifiable(): void
     {
         $id_d = $this->createDocument('actes-generique')['id_d'];
         $this->getObjectInstancier()->getInstance(ActionChange::class)

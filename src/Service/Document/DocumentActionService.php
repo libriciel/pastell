@@ -222,8 +222,10 @@ final class DocumentActionService
 
     public function getAllPossibleBatchActions(array $document_list): array
     {
-        $action_possible_list = array_column($document_list, 'action_possible');
-        $action_list = array_merge(...$action_possible_list);
+        $action_list = [];
+        foreach ($document_list as $document_info) {
+            $action_list = array_merge($action_list, $document_info['action_possible']);
+        }
         return array_unique($action_list);
     }
 

@@ -98,4 +98,12 @@ class DocumentDeletionServiceTest extends PastellTestCase
     {
         self::assertSame('supression', $this->getDocumentDeletionService()->getDeletionActionName('test'));
     }
+
+    public function testIsDeletionAction(): void
+    {
+        $documentDeletionService = $this->getDocumentDeletionService();
+        self::assertTrue($documentDeletionService->isDeletionAction('supression'));
+        self::assertTrue($documentDeletionService->isDeletionAction('suppression'));
+        self::assertFalse($documentDeletionService->isDeletionAction('modification'));
+    }
 }
