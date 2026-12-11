@@ -2,36 +2,37 @@
 
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
+use Pastell\Service\Utilisateur\UserCertificateService;
 use Pastell\Service\Utilisateur\UserCreationService;
 use Pastell\Service\Utilisateur\UserInfoService;
 use Pastell\Service\Utilisateur\UserUpdateService;
 use Pastell\Service\Utilisateur\UtilisateurDeletionService;
+use Pastell\Service\Utilisateur\UtilisateurListService;
 use Pastell\Service\Utilisateur\UserTokenService;
 
 class UtilisateurAPIController extends BaseAPIController
 {
     public function __construct(
-        private readonly UtilisateurSQL $utilisateur,
         private readonly UserCreationService $userCreationService,
         private readonly UserUpdateService $userUpdateService,
         private readonly UtilisateurDeletionService $utilisateurDeletionService,
         private readonly UserTokenService $userTokenService,
         private readonly UserInfoService $userInfoService,
+        private readonly UserCertificateService $userCertificateService,
+        private readonly UtilisateurListService $utilisateurListService,
     ) {
     }
 
     /**
-     * @param $id_u
-     * @return array|bool|mixed
      * @throws NotFoundException
      */
-    private function verifExists($id_u)
+    private function verifExists(int $id_u): array
     {
-        $infoUtilisateur = $this->utilisateur->getInfo($id_u);
-        if (!$infoUtilisateur) {
+        $user_info = $this->userInfoService->getInfo($id_u);
+        if (!$user_info) {
             throw new NotFoundException("L'utilisateur n'existe pas : {id_u=$id_u}");
         }
-        return $infoUtilisateur;
+        return $user_info;
     }
 
     /**
@@ -52,7 +53,7 @@ class UtilisateurAPIController extends BaseAPIController
 
         $this->checkDroitFor($id_e, DroitService::DROIT_UTILISATEUR, DroitType::LECTURE);
 
-        $listUtilisateur = $this->utilisateur->getAllByBaseEntite((int) $id_e);
+        $listUtilisateur = $this->utilisateurListService->getAllByBaseEntite((int) $id_e);
         $result = [];
         if ($listUtilisateur) {
             // Création d'un nouveau tableau pour ne retourner que les valeurs retenues
@@ -77,18 +78,16 @@ class UtilisateurAPIController extends BaseAPIController
     {
         $id_u = $this->getFromQueryArgs(0);
 
-        $info = $this->getDetailInfoForAPI($id_u);
+        $info = $this->getDetailInfoForAPI((int)$id_u);
 
         return $info;
     }
 
     /**
-     * @param $id_u
-     * @return array
      * @throws ForbiddenException
      * @throws NotFoundException
      */
-    private function getDetailInfoForAPI($id_u)
+    private function getDetailInfoForAPI(int $id_u): array
     {
         $infoUtilisateur = $this->verifExists($id_u);
         $this->checkDroitFor($infoUtilisateur['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::LECTURE);
@@ -122,11 +121,9 @@ class UtilisateurAPIController extends BaseAPIController
         $id_e = $this->getFromRequest('id_e', 0);
         $id_u = $this->getFromQueryArgs(0);
 
-        if (
-            $id_u !== false
-            && $this->verifExists($id_u)
-            && $this->checkDroitFor($this->utilisateur->getInfo($id_u)['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION)
-        ) {
+        if ($id_u !== false) {
+            $user_info = $this->verifExists((int)$id_u);
+            $this->checkDroitFor($user_info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
             $action = $this->getFromQueryArgs(1);
             if ($action === 'activate') {
                 $this->userUpdateService->enable((int) $id_u);
@@ -137,7 +134,7 @@ class UtilisateurAPIController extends BaseAPIController
 
                 $this->userUpdateService->disable((int) $id_u);
             } elseif ($action === 'token') {
-                if (!$this->utilisateur->getInfo($id_u)['is_api']) {
+                if (!$user_info['is_api']) {
                     throw new ForbiddenException('Les jetons ne peuvent être créés que pour des utilisateurs de type API');
                 }
                 return $this->postUserToken((int)$id_u);
@@ -203,29 +200,31 @@ class UtilisateurAPIController extends BaseAPIController
             }
         }
 
+        $id_u = (int)$infoUtilisateurExistant['id_u'];
         $login = $infoUtilisateurExistant['login'];
-        $password = $this->getFromRequest('password', null);
         $nom = $infoUtilisateurExistant['nom'];
         $prenom = $infoUtilisateurExistant['prenom'];
-        $email = $infoUtilisateurExistant['email'];
+        $certificat_content = $this->getFileUploader()->getFileContent('certificat') ?: null;
 
-        $certificat_content = $this->getFileUploader()->getFileContent('certificat');
-
-        $id_u = $this->userUpdateService->update(
-            $infoUtilisateurExistant['id_u'],
-            $login,
-            $email,
-            $prenom,
-            $nom,
-            $id_e,
-            $password,
-            $certificat_content ?: null
-        );
+        if ($infoUtilisateurExistant['is_api']) {
+            $this->userUpdateService->updateAPI($id_u, $login, $prenom, $nom, $id_e, $certificat_content);
+        } else {
+            $this->userUpdateService->update(
+                $id_u,
+                $login,
+                $infoUtilisateurExistant['email'],
+                $prenom,
+                $nom,
+                $id_e,
+                $this->getFromRequest('password', null),
+                $certificat_content
+            );
+        }
 
         // Si le certificat n'est pas passé, il faut le supprimer de l'utilisateur
         // Faut-il garder ce comportement ou faire des webservices dédiés à la gestion des certificats (au moins la suppression) ?
         if (!$certificat_content && ! $this->getFromRequest('dont_delete_certificate_if_empty', false)) {
-            $this->utilisateur->removeCertificat($infoUtilisateurExistant['id_u']);
+            $this->userCertificateService->removeCertificate($id_u);
         }
 
         $result = $this->getDetailInfoForAPI($id_u);
@@ -247,7 +246,7 @@ class UtilisateurAPIController extends BaseAPIController
 
         $id_u = $this->getFromQueryArgs(0);
         if ($id_u !== false && $this->getFromQueryArgs(1) === 'token') {
-            $this->verifExists($id_u);
+            $this->verifExists((int)$id_u);
             return $this->deleteUserToken((int)$id_u);
         }
 
@@ -258,7 +257,7 @@ class UtilisateurAPIController extends BaseAPIController
 
         $this->checkDroitFor($infoUtilisateur['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
 
-        $this->utilisateurDeletionService->delete($infoUtilisateur['id_u']);
+        $this->utilisateurDeletionService->delete((int)$infoUtilisateur['id_u']);
 
         $result['result'] = self::RESULT_OK;
         return $result;
@@ -282,7 +281,9 @@ class UtilisateurAPIController extends BaseAPIController
     }
 
     /**
-     * @throws Exception
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
      */
     private function postUserToken(?int $id_u = null): array
     {
@@ -302,13 +303,7 @@ class UtilisateurAPIController extends BaseAPIController
         }
 
         if ($expiration !== null) {
-            $date = DateTime::createFromFormat('Y-m-d', $expiration);
-            if (!$date || ($date->format('Y-m-d') !== $expiration)) {
-                throw new \RuntimeException("La date d'expiration est fausse, format attendu : 2020-03-31");
-            }
-            if ($date->format('Y-m-d') === $expiration && $expiration < date('Y-m-d H:i:s')) {
-                throw new \RuntimeException("La date d'expiration est antérieure à la date d'aujourd'hui");
-            }
+            $this->userTokenService->validateExpiration($expiration);
         }
 
         $token = $this->userTokenService->createToken($id_u, $name, $expiration);
@@ -323,7 +318,7 @@ class UtilisateurAPIController extends BaseAPIController
     {
         if ($id_u !== null) {
             $tokenId = $this->getFromQueryArgs(2);
-            $infoUtilisateur = $this->utilisateur->getInfo($id_u);
+            $infoUtilisateur = $this->verifExists($id_u);
             $this->checkDroitFor($infoUtilisateur['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
             if (!$infoUtilisateur['is_api']) {
                 throw new ForbiddenException('Les jetons ne peuvent être supprimés que pour des utilisateurs de type API');
@@ -348,7 +343,7 @@ class UtilisateurAPIController extends BaseAPIController
     private function renewUserToken(?int $id_u = null): array
     {
         if ($id_u !== null) {
-            $infoUtilisateur = $this->utilisateur->getInfo($id_u);
+            $infoUtilisateur = $this->verifExists($id_u);
             $this->checkDroitFor($infoUtilisateur['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
             $tokenId = $this->getFromQueryArgs(2);
         } else {

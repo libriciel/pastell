@@ -55,6 +55,11 @@ final class UtilisateurListService
         return $user_list;
     }
 
+    public function getAllByBaseEntite(int $id_e): array
+    {
+        return $this->utilisateurSQL->getAllByBaseEntite($id_e);
+    }
+
     public function countByEntite(int $id_e, bool $with_fille = false, string $role = '', string $search = ''): int
     {
         return $this->utilisateurSQL->countByEntite($id_e, $with_fille, $role, $search);

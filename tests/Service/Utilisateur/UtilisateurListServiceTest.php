@@ -42,4 +42,15 @@ class UtilisateurListServiceTest extends PastellTestCase
             ->getAllWithRolesAndAncestors(0);
         static::assertSame([RootEntity::DENOMINATION], $user_list[0]['all_role'][0]['ancetre']);
     }
+
+    public function testGetAllByBaseEntite(): void
+    {
+        self::assertEqualsCanonicalizing(
+            [1, 2],
+            array_column(
+                $this->getObjectInstancier()->getInstance(UtilisateurListService::class)->getAllByBaseEntite(0),
+                'id_u'
+            )
+        );
+    }
 }
