@@ -1,5 +1,7 @@
 <?php
 
+use Pastell\Service\Entite\RootEntity;
+
 class UtilisateurRoleSQL extends SQL
 {
     public function insertRole(int $id_u, string $role, int $id_e): void
@@ -155,10 +157,10 @@ SQL;
 SELECT DISTINCT entite.id_e, denomination, siren, type, is_active
 FROM utilisateur_role
 JOIN role_droit ON utilisateur_role.role = role_droit.role
-JOIN entite ON utilisateur_role.id_e = entite.id_e
-WHERE id_u = ? AND droit = ?
+LEFT JOIN entite ON utilisateur_role.id_e = entite.id_e
+WHERE id_u = ? AND droit = ? AND (entite.id_e IS NOT NULL OR utilisateur_role.id_e = ?)
 SQL;
-        return $this->query($sql, $id_u, $droit);
+        return $this->query($sql, $id_u, $droit, RootEntity::ID_E);
     }
 
     public function getEntite(int $id_u, string $droit): array

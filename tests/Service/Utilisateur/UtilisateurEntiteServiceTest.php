@@ -139,6 +139,16 @@ class UtilisateurEntiteServiceTest extends PastellTestCase
         static::assertFalse($this->service->hasSeveralEntities($id_u, $droit));
     }
 
+    public function testRootRoleIsKept(): void
+    {
+        $entity_list = $this->service->getEntiteWithDenomination(
+            self::ID_U_ADMIN,
+            DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::LECTURE)
+        );
+
+        static::assertContains(null, array_column($entity_list, 'id_e'));
+    }
+
     /**
      * @throws UnrecoverableException
      * @throws ConflictException

@@ -222,6 +222,33 @@ class EntiteAPIControllerTest extends PastellTestCase
         static::assertSame(self::ID_E_COL, (int)$info['entite_mere']);
     }
 
+    public function testCreateWithInvalidParent(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage("Le paramètre entite_mere doit être un identifiant d'entité");
+        $this->getInternalAPI()->post(
+            '/entite',
+            ['denomination' => 'Métropolis', 'type' => 'collectivite', 'entite_mere' => 'Bourg-en-Bresse']
+        );
+    }
+
+    public function testCreateWithInvalidCdg(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage("Le paramètre centre_de_gestion doit être un identifiant d'entité");
+        $this->getInternalAPI()->post(
+            '/entite',
+            ['denomination' => 'Métropolis', 'type' => 'collectivite', 'centre_de_gestion' => 'CDG']
+        );
+    }
+
+    public function testPatchWithInvalidParent(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage("Le paramètre entite_mere doit être un identifiant d'entité");
+        $this->getInternalAPI()->patch('/entite/2', ['entite_mere' => 'Bourg-en-Bresse']);
+    }
+
     public function testPatchByDenomination(): void
     {
         $info = $this->getInternalAPI()->patch('/entite', ['denomination' => 'Bourg-en-Bresse', 'siren' => '677203002']);

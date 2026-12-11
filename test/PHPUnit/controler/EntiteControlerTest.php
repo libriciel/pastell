@@ -55,6 +55,32 @@ class EntiteControlerTest extends ControlerTestCase
     /**
      * @throws Exception
      */
+    public function testDetailEntite(): void
+    {
+        $this->expectOutputRegex('#Informations - Pastell#');
+
+        $this->setGetInfo(['id_e' => 1]);
+        $this->entiteControler->_beforeAction();
+        $this->entiteControler->detailEntite();
+        $info = $this->entiteControler->getViewParameter()['entiteExtendedInfo'];
+        static::assertSame('Bourg-en-Bresse', $info['denomination']);
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testDetailEntiteOnRoot(): void
+    {
+        $this->setGetInfo(['id_e' => 0]);
+        $this->entiteControler->_beforeAction();
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessage("L'entité 0 n'existe pas");
+        $this->entiteControler->detailEntite();
+    }
+
+    /**
+     * @throws Exception
+     */
     public function testDetailActionCdgLink(): void
     {
         $id_e_cdg = $this->getObjectInstancier()->getInstance(EntityCreationService::class)

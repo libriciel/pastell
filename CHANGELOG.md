@@ -21,7 +21,8 @@
 - Détail d'une entité : le centre de gestion n'était jamais affiché sous forme de lien #2660
 - Import CSV : la liste des centres de gestion était vide à l'ouverture de l'onglet par défaut, et l'import des grades
   ne revenait pas sur l'onglet « grades » #2660
-- Liste des entités : un rôle restant sur une entité supprimée donnait accès à la liste de toutes les entités #2660
+- API : à la création ou à la modification d'une entité, un paramètre `entite_mere` ou `centre_de_gestion` qui n'est
+  pas un identifiant d'entité est refusé avec un message explicite au lieu d'une erreur interne #2660
 
 ### Dépréciations
 
@@ -59,6 +60,8 @@
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2653
 - Faille de contrôle d'accès sur l'ajout de fichier à la réponse d'un mail sécurisé
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2656
+- Faille de contrôle d'accès sur la liste des entités
+  (CVSS 3.1 - criticité FAIBLE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:N/A:N) #2660
 
 ## [4.1.26] - 2026-12-07
 

@@ -7,12 +7,15 @@ use Pastell\Service\Entite\EntityCreationService;
 use Pastell\Service\Entite\EntityHierarchyService;
 use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\EntityUpdateService;
+use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Utilisateur\UtilisateurEntiteService;
 
 final class EntiteAPIController extends BaseAPIController
 {
     private const ACTION_ACTIVATE = 'activate';
     private const ACTION_DEACTIVATE = 'deactivate';
+    private const KEY_ENTITE_MERE = 'entite_mere';
+    private const KEY_CENTRE_DE_GESTION = 'centre_de_gestion';
 
     public function __construct(
         private readonly EntityCreationService $entityCreationService,
@@ -118,11 +121,11 @@ final class EntiteAPIController extends BaseAPIController
      */
     private function create(): array
     {
-        $entite_mere = (int)$this->getFromRequest('entite_mere', 0);
+        $entite_mere = $this->getEntityIdFromRequest(self::KEY_ENTITE_MERE);
         $type = (string)$this->getFromRequest('type');
         $siren = (string)$this->getFromRequest('siren', '');
         $denomination = (string)$this->getFromRequest('denomination');
-        $centre_de_gestion = (int)$this->getFromRequest('centre_de_gestion', 0);
+        $centre_de_gestion = $this->getEntityIdFromRequest(self::KEY_CENTRE_DE_GESTION);
 
         $this->checkDroitFor($entite_mere, DroitService::DROIT_ENTITE, DroitType::EDITION);
 
@@ -161,6 +164,13 @@ final class EntiteAPIController extends BaseAPIController
         $patch_data = $this->getRequest();
         $patch_data['id_e'] = $this->getFromQueryArgs(0);
 
+        foreach ([self::KEY_ENTITE_MERE, self::KEY_CENTRE_DE_GESTION] as $key) {
+            // An empty value keeps the current one
+            if (isset($patch_data[$key]) && $patch_data[$key] !== '') {
+                $this->checkEntityIdFormat($key, $patch_data[$key]);
+            }
+        }
+
         $entity_info = $this->entityInfoService->getEntityFromData($patch_data);
         $id_e = (int)$entity_info['id_e'];
 
@@ -176,5 +186,25 @@ final class EntiteAPIController extends BaseAPIController
         $result = $this->getInfo($id_e);
         $result['result'] = self::RESULT_OK;
         return $result;
+    }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    private function getEntityIdFromRequest(string $key): int
+    {
+        $entity_id = $this->getFromRequest($key, RootEntity::ID_E);
+        $this->checkEntityIdFormat($key, $entity_id);
+        return (int)$entity_id;
+    }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    private function checkEntityIdFormat(string $key, mixed $entity_id): void
+    {
+        if (filter_var($entity_id, FILTER_VALIDATE_INT, ['options' => ['min_range' => RootEntity::ID_E]]) === false) {
+            throw new UnrecoverableException("Le paramètre $key doit être un identifiant d'entité");
+        }
     }
 }
