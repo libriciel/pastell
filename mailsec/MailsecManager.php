@@ -30,6 +30,7 @@ use NotificationMail;
 use ObjectInstancier;
 use Pastell\Service\Document\DocumentRoleService;
 use Pastell\Service\Document\DocumentEmailReadService;
+use Pastell\Service\Mailsec\MailsecFileService;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Throwable;
@@ -61,19 +62,70 @@ final class MailsecManager
      */
     public function getMailsecInfo(string $key, Request $request, bool $checkPassword = true): MailSecInfo
     {
+        $mailSecInfo = $this->getRecipientMailsecInfo($key, $request, $checkPassword);
+
+        $this->objectInstancier->getInstance(DocumentEmailReadService::class)->read($mailSecInfo->key);
+
+        $this->objectInstancier->getInstance(ActionExecutorFactory::class)->executeOnDocument(
+            $mailSecInfo->id_e,
+            0,
+            $mailSecInfo->id_d,
+            'compute_read_mail'
+        );
+
+        // Refresh form after update in previous actions
+        $mailSecInfo->donneesFormulaire = $this->objectInstancier->getInstance(DonneesFormulaireFactory::class)->get(
+            $mailSecInfo->id_d,
+            $mailSecInfo->flux_destinataire
+        );
+        $mailSecInfo->donneesFormulaire->getFormulaire()->setTabNumber(0);
+        $mailSecInfo->fieldDataList = $mailSecInfo->donneesFormulaire->getFieldDataList('', 0);
+
+        $this->setResponseInfo($mailSecInfo);
+
+        try {
+            $odtFile = $this->generateReceipt($mailSecInfo);
+            $pdfFile = $this->getOfficeClient()->convertToPdf($odtFile);
+            $mailSecInfo->donneesFormulaire->addFileFromData('accuse_notification', 'accuse_notification.pdf', $pdfFile);
+        } catch (ConnectionException) {
+        }
+        return $mailSecInfo;
+    }
+
+    /**
+     * @throws InvalidKeyException
+     * @throws UnavailableMailException
+     * @throws MissingPasswordException
+     * @throws NotFoundException
+     */
+    public function peekMailsecInfo(string $key, Request $request): MailSecInfo
+    {
+        $mailSecInfo = $this->getRecipientMailsecInfo($key, $request, true);
+        $this->setResponseInfo($mailSecInfo);
+        return $mailSecInfo;
+    }
+
+    /**
+     * @throws InvalidKeyException
+     * @throws UnavailableMailException
+     * @throws MissingPasswordException
+     * @throws NotFoundException
+     */
+    private function getRecipientMailsecInfo(string $key, Request $request, bool $checkPassword): MailSecInfo
+    {
         $mailSecInfo = new MailSecInfo();
         $mailSecInfo->key = $key;
 
-        $info = $this->getAvailableMailInfo($key);
+        $document_email_info = $this->getAvailableMailInfo($key);
 
-        $mailSecInfo->id_de = $info['id_de'];
-        $mailSecInfo->id_d = $info['id_d'];
-        $mailSecInfo->type_destinataire = $info['type_destinataire'];
+        $mailSecInfo->id_de = $document_email_info['id_de'];
+        $mailSecInfo->id_d = $document_email_info['id_d'];
+        $mailSecInfo->type_destinataire = $document_email_info['type_destinataire'];
 
-        $mailSecInfo->reponse = $info['reponse'];
+        $mailSecInfo->reponse = $document_email_info['reponse'];
         $mailSecInfo->has_reponse = (bool)$mailSecInfo->reponse;
 
-        $mailSecInfo->email = $info['email'];
+        $mailSecInfo->email = $document_email_info['email'];
 
         $mailSecInfo->id_e = $this->objectInstancier->getInstance(DocumentRoleService::class)->getEntiteIdWithRole(
             $mailSecInfo->id_d,
@@ -95,24 +147,14 @@ final class MailsecManager
         if ($checkPassword) {
             $this->validatePassword($mailSecInfo->donneesFormulaire, $mailSecInfo->key, $request);
         }
+        return $mailSecInfo;
+    }
 
-        $this->objectInstancier->getInstance(DocumentEmailReadService::class)->read($mailSecInfo->key);
-
-        $this->objectInstancier->getInstance(ActionExecutorFactory::class)->executeOnDocument(
-            $mailSecInfo->id_e,
-            0,
-            $mailSecInfo->id_d,
-            'compute_read_mail'
-        );
-
-        // Refresh form after update in previous actions
-        $mailSecInfo->donneesFormulaire = $this->objectInstancier->getInstance(DonneesFormulaireFactory::class)->get(
-            $mailSecInfo->id_d,
-            $mailSecInfo->flux_destinataire
-        );
-        $mailSecInfo->donneesFormulaire->getFormulaire()->setTabNumber(0);
-        $mailSecInfo->fieldDataList = $mailSecInfo->donneesFormulaire->getFieldDataList('', 0);
-
+    /**
+     * @throws NotFoundException
+     */
+    private function setResponseInfo(MailSecInfo $mailSecInfo): void
+    {
         $mailSecInfo->flux_reponse = $this->getReplyFlux(
             $mailSecInfo->type_document,
             $mailSecInfo->type_destinataire
@@ -134,17 +176,10 @@ final class MailsecManager
             $mailSecInfo->fieldDataListReponse =
                 $mailSecInfo->donneesFormulaireReponse->getFieldDataList('', 0);
         }
-
-        try {
-            $odtFile = $this->generateReceipt($mailSecInfo);
-            $pdfFile = $this->getOfficeClient()->convertToPdf($odtFile);
-            $mailSecInfo->donneesFormulaire->addFileFromData('accuse_notification', 'accuse_notification.pdf', $pdfFile);
-        } catch (ConnectionException) {
-        }
-        return $mailSecInfo;
     }
 
     /**
+     * @deprecated 4.1.27 Use MailsecManager::peekMailsecInfo() instead
      * @throws InvalidKeyException
      * @throws UnavailableMailException
      * @throws MissingPasswordException
@@ -182,12 +217,13 @@ final class MailsecManager
         return $this->objectInstancier->getInstance(OfficeClient::class);
     }
 
+    /**
+     * @deprecated 4.1.27 Use MailsecFileService::isFieldExposed() instead
+     */
     public function isFieldExposed(?\DonneesFormulaire $donneesFormulaire, string $field): bool
     {
-        if ($donneesFormulaire === null || $field === '') {
-            return false;
-        }
-        return $donneesFormulaire->getFormulaire()->getField($field) !== false;
+        return $this->objectInstancier->getInstance(MailsecFileService::class)
+            ->isFieldExposed($donneesFormulaire, $field);
     }
 
     private function getRecipientFlux(string $flux): string

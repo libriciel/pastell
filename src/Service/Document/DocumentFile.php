@@ -9,6 +9,7 @@ final class DocumentFile
     public function __construct(
         public readonly string $path,
         public readonly string $name,
+        public readonly string $content_type = '',
     ) {
     }
 }

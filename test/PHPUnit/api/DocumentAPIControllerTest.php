@@ -774,6 +774,31 @@ class DocumentAPIControllerTest extends PastellTestCase
         $this->getInternalAPI()->post("entite/1/document/$documentId/chunk/arrete/0");
     }
 
+    public function testPostInvalidChunk(): void
+    {
+        $id_d = $this->createTestDocument();
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_REQUEST['file_name'] = 'toto.txt';
+        $_REQUEST['chunk_number'] = 1;
+        $_REQUEST['total_chunks'] = 1;
+        $_REQUEST['total_size'] = 1;
+        $_FILES['file'] = [
+            'name' => 'chunk1',
+            'type' => 'text/plain',
+            'error' => UPLOAD_ERR_PARTIAL,
+            'size' => 1,
+            'tmp_name' => '/nonexistent',
+        ];
+
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage('Morceau de fichier invalide');
+        try {
+            $this->getInternalAPI()->post("entite/1/document/$id_d/chunk/fichier/0", ['file_name' => 'toto.txt']);
+        } finally {
+            unset($_FILES['file']);
+        }
+    }
+
     public static function fileNameWithPathProvider(): iterable
     {
         yield 'parent directory' => ['../../data/config/zz.php', 'zz.php'];

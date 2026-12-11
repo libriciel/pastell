@@ -41,15 +41,6 @@ class DocumentEmailService
         return $mailInfo;
     }
 
-    public function isResponseOfKey(string $id_d_reponse, string $key): bool
-    {
-        $document_email_info = $this->documentEmailSQL->getByKey($key);
-        if ($document_email_info === null) {
-            return false;
-        }
-        return $this->documentEmailReponseSQL->getDocumentReponseId($document_email_info['id_de']) === $id_d_reponse;
-    }
-
     public function addRecipient(string $id_d, string $email, DocumentEmailRecipientType $type): string
     {
         $key = $this->documentEmailSQL->getKey($id_d, $email);
