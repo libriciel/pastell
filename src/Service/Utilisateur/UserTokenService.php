@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Pastell\Service\Utilisateur;
 
+use DateTime;
 use Pastell\Service\Journal\JournalEntryService;
 use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
 use UserTokenSQL;
 use JournalEventType;
+use UnrecoverableException;
 
 final class UserTokenService
 {
@@ -35,6 +37,20 @@ final class UserTokenService
             $message
         );
         return $token;
+    }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    public function validateExpiration(string $expiration): void
+    {
+        $date = DateTime::createFromFormat('Y-m-d', $expiration);
+        if (!$date || $date->format('Y-m-d') !== $expiration) {
+            throw new UnrecoverableException("La date d'expiration est fausse, format attendu : 2020-03-31");
+        }
+        if ($expiration <= \date('Y-m-d')) {
+            throw new UnrecoverableException("La date d'expiration est antérieure à la date d'aujourd'hui");
+        }
     }
 
     public function getTokens(int $userId): array

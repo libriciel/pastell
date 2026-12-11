@@ -34,4 +34,15 @@ class UtilisateurListServiceTest extends PastellTestCase
         );
         self::assertSame(0, $utilisateurListService->countByEntite(self::ID_E_COL, false, '', 'unknown'));
     }
+
+    public function testGetAllByBaseEntite(): void
+    {
+        self::assertEqualsCanonicalizing(
+            [1, 2],
+            array_column(
+                $this->getObjectInstancier()->getInstance(UtilisateurListService::class)->getAllByBaseEntite(0),
+                'id_u'
+            )
+        );
+    }
 }

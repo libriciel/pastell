@@ -8,10 +8,12 @@
 - Logique métier de `UtilisateurControler` déplacée dans des services #2655
 - Logique métier du `RecipientController` du mail sécurisé déplacée dans des services #2656
 - Envoi de fichier par morceaux : la gestion des morceaux est centralisée dans `ChunkUploader::receiveChunk()` #2656
+- Logique métier de `UtilisateurAPIController` déplacée dans des services #2664
 
 ### Corrections
 
 - Connexion externe : le message d'erreur d'un login inconnu inversait le login et le système d'authentification #2658
+- API : la modification d'un utilisateur de type API échouait faute d'adresse email #2664
 - API : un morceau de fichier invalide envoyé sur `/chunk` renvoie une erreur 400 au lieu d'un succès #2656
 - Envoi de fichier par morceaux : l'envoi sur un champ qui n'est pas un champ fichier est refusé #2656
 
