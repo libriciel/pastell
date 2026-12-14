@@ -1,8 +1,9 @@
 <?php
 
-use Mailsec\MailsecManager;
 use Pastell\Service\Document\DocumentEntiteService;
 use Pastell\Service\Document\DocumentRoleService;
+use Pastell\Service\Mailsec\MailsecAccessService;
+use Pastell\Service\Mailsec\MailsecResponseService;
 use Pastell\Service\Utilisateur\UserCreationService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
 use Pastell\Utilities\Identifier\IdentifierGeneratorInterface;
@@ -562,18 +563,21 @@ class DocumentControlerTest extends ControlerTestCase
         $mail_sec_info = $this->createMailSec('mailsec-bidir', 'envoi-mail');
         $key = $mail_sec_info['key'];
 
-        $mailsecManager = $this->getObjectInstancier()->getInstance(MailsecManager::class);
-        $mailsecInfo = $mailsecManager->getMailsecInfo($key, new Request());
-        $mailsecInfo  = $mailsecManager->createDocumentResponse($mailsecInfo);
+        $mailSecInfo = $this->getObjectInstancier()
+            ->getInstance(MailsecAccessService::class)
+            ->getMailsecInfo($key, new Request());
+        $mailSecInfo = $this->getObjectInstancier()
+            ->getInstance(MailsecResponseService::class)
+            ->createDocumentResponse($mailSecInfo);
 
-        $donneesFormulaire = $this->getDonneesFormulaireFactory()->get($mailsecInfo->id_d_reponse);
+        $donneesFormulaire = $this->getDonneesFormulaireFactory()->get($mailSecInfo->id_d_reponse);
         $donneesFormulaire->addFileFromData('document_attache', 'foo.txt', 'bar');
 
         $documentController = $this->getControlerInstance(DocumentControler::class);
 
         $this->setGetInfo([
             'id_e' => 1,
-            'id_d' => $mailsecInfo->id_d_reponse,
+            'id_d' => $mailSecInfo->id_d_reponse,
             'field' => 'document_attache',
         ]);
 
