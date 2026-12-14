@@ -21,6 +21,11 @@
 - Logique métier de `UtilisateurAPIController` déplacée dans des services #2664
 - `MailsecManager` découpé dans les services `MailsecAccessService`, `MailsecReceiptService` et
   `MailsecResponseService` #2661
+- Envoi de fichier par morceaux : l'interface web, le mail sécurisé et l'API passent par le même service
+  `DonneesFormulaireChunkUploadService` ; depuis l'interface web et l'API, l'ajout est journalisé, et les actions
+  onchange d'un connecteur sont aussi exécutées depuis l'API #2662
+- API : l'ajout d'un fichier sur un dossier, et l'envoi d'un fichier par morceaux sur un connecteur, renvoient les
+  erreurs des actions onchange dans `onchange_error_list` #2662
 
 ### Corrections
 
@@ -41,6 +46,14 @@
 - API : l'ajout d'un fichier renvoie désormais une erreur lorsque le fichier n'a pas pu être ajouté (par exemple si
   une action est déjà en cours sur le dossier) #2648
 - API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648
+- API : l'envoi d'un fichier par morceaux sur un connecteur enregistrait l'identifiant de l'utilisateur à la place de
+  celui de l'entité dans l'historique du connecteur #2662
+- Envoi de fichier par morceaux depuis l'interface web : une erreur est renvoyée lorsque le fichier n'a pas pu être
+  ajouté (par exemple si une action est déjà en cours sur le dossier) #2662
+- Envoi de fichier par morceaux depuis l'interface web et le mail sécurisé : un nom de fichier vide, `.` ou `..` est
+  refusé, comme dans l'API #2662
+- API : l'ajout d'un fichier sur un champ qui n'est pas un champ fichier est refusé ; un champ absent de la définition
+  reste accepté #2662
 
 ### Dépréciations
 
@@ -92,6 +105,9 @@
   (CVSS 4.2 - criticité MOYENNE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N) #2648
 - Renforcement des contrôles sur la modification d'un dossier via l'API
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2648
+- Faille de contrôle d'accès sur l'envoi de fichier par morceaux depuis l'interface web : champ non modifiable ou
+  dossier qui ne peut plus être modifié
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2662
 
 ## [4.1.26] - 2026-12-07
 

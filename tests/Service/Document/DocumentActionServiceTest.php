@@ -7,6 +7,7 @@ namespace Pastell\Tests\Service\Document;
 use ActionChange;
 use Exception;
 use FatalError;
+use ForbiddenException;
 use JobQueueSQL;
 use NotFoundException;
 use Pastell\Service\Document\DocumentActionService;
@@ -343,6 +344,20 @@ final class DocumentActionServiceTest extends PastellTestCase
         $this->expectException(UnrecoverableException::class);
         $this->expectExceptionMessage("L'action « not-possible »  n'est pas permise : role_id_e n'est pas vérifiée");
         $this->documentActionService->checkActionPossible(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'not-possible');
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testModificationNotPossible(): void
+    {
+        $id_d = $this->createDocument('actes-generique')['id_d'];
+        $this->getObjectInstancier()->getInstance(ActionChange::class)
+            ->addAction($id_d, self::ID_E_COL, 0, 'send-tdt', 'test');
+
+        $this->expectException(ForbiddenException::class);
+        $this->expectExceptionMessage("L'action « modification »  n'est pas permise");
+        $this->documentActionService->checkModificationPossible(self::ID_E_COL, self::ID_U_ADMIN, $id_d);
     }
 
     /**

@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Pastell\Service\DonneesFormulaire;
 
 use ActionExecutorFactory;
-use Closure;
+use DocumentModificationService;
 use DonneesFormulaire;
 use DonneesFormulaireException;
 use DonneesFormulaireFactory;
 use Exception;
+use ForbiddenException;
+use NotFoundException;
+use Pastell\Service\Connecteur\ConnecteurActionService;
+use Pastell\Service\Connecteur\ConnecteurInfoService;
 use SendFileToBrowser;
 use TmpFolder;
 use UnrecoverableException;
@@ -17,9 +21,15 @@ use ZipArchive;
 
 final class DonneesFormulaireFileService
 {
+    // The recipient of a secure mail is not a Pastell user
+    private const MAILSEC_RECIPIENT_ID_U = 0;
+
     public function __construct(
         private readonly DonneesFormulaireFactory $donneesFormulaireFactory,
         private readonly ActionExecutorFactory $actionExecutorFactory,
+        private readonly DocumentModificationService $documentModificationService,
+        private readonly ConnecteurInfoService $connecteurInfoService,
+        private readonly ConnecteurActionService $connecteurActionService,
         private readonly TmpFolder $tmpFolder,
         private readonly SendFileToBrowser $sendFileToBrowser,
     ) {
@@ -27,8 +37,10 @@ final class DonneesFormulaireFileService
 
     /**
      * @return OnChangeActionResult[]
-     * @throws DonneesFormulaireException
      * @throws UnrecoverableException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws DonneesFormulaireException
      * @throws Exception
      */
     public function addFileToDocument(
@@ -38,25 +50,108 @@ final class DonneesFormulaireFileService
         string $field,
         string $file_name,
         string $file_path,
+        ?int $file_num = null,
     ): array {
-        return $this->addFile(
-            $this->donneesFormulaireFactory->get($id_d),
-            $field,
-            $file_name,
-            $file_path,
-            fn(string $action_name) => $this->actionExecutorFactory->executeOnDocument(
+        $file_num = $this->getFileNum($this->donneesFormulaireFactory->get($id_d), $field, $file_num);
+        try {
+            // The modification action checks that the field is editable and runs the onchange actions
+            $is_success = (bool) $this->documentModificationService->addFile(
                 $id_e,
                 $id_u,
                 $id_d,
-                $action_name
-            ),
+                $field,
+                $file_num,
+                $file_name,
+                $file_path
+            );
+        } catch (ForbiddenException | NotFoundException $exception) {
+            throw $exception;
+        } catch (Exception $exception) {
+            // A failing onchange action exception is rethrown although the file has been stored
+            return $this->getOnChangeFailure($id_d, $field, $file_num, $file_path, $exception->getMessage());
+        }
+        // On success, the last message is the one of the modification action, not of the onchange actions
+        if ($is_success) {
+            return [];
+        }
+        // A failing onchange action returns false although the file has been stored
+        return $this->getOnChangeFailure(
+            $id_d,
+            $field,
+            $file_num,
+            $file_path,
+            (string) $this->actionExecutorFactory->getLastMessage()
         );
     }
 
     /**
      * @return OnChangeActionResult[]
-     * @throws DonneesFormulaireException
      * @throws UnrecoverableException
+     * @throws DonneesFormulaireException
+     * @throws Exception
+     */
+    public function addFileToMailsecResponse(
+        int $id_e,
+        string $id_d,
+        string $field,
+        string $file_name,
+        string $file_path,
+    ): array {
+        // Like the other fields of the response, the file is saved without the modification action
+        $donneesFormulaire = $this->donneesFormulaireFactory->get($id_d);
+        // The recipient may only fill in the fields of the response form
+        if ($donneesFormulaire->getFormulaire()->getField($field) === false) {
+            throw new UnrecoverableException("Champ `$field` inexistant");
+        }
+        $file_num = $this->getFileNum($donneesFormulaire, $field, null);
+        $donneesFormulaire->addFileFromCopy($field, $file_name, $file_path, $file_num);
+
+        $result_list = [];
+        foreach ($donneesFormulaire->getOnChangeAction() as $action_name) {
+            $is_success = (bool) $this->actionExecutorFactory
+                ->executeOnDocument($id_e, self::MAILSEC_RECIPIENT_ID_U, $id_d, $action_name);
+            $result_list[] = new OnChangeActionResult(
+                $is_success,
+                (string) $this->actionExecutorFactory->getLastMessage()
+            );
+        }
+        return $result_list;
+    }
+
+    /**
+     * @return OnChangeActionResult[]
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     */
+    private function getOnChangeFailure(
+        string $id_d,
+        string $field,
+        int $file_num,
+        string $file_path,
+        string $message,
+    ): array {
+        if (!$this->isFileStored($id_d, $field, $file_num, $file_path)) {
+            throw new UnrecoverableException($message);
+        }
+        return [new OnChangeActionResult(false, $message)];
+    }
+
+    /**
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     */
+    private function isFileStored(string $id_d, string $field, int $file_num, string $file_path): bool
+    {
+        // The stored name is not compared: the modification action normalises it
+        $stored_file_path = $this->donneesFormulaireFactory->get($id_d)->getFilePath($field, $file_num);
+        return file_exists($stored_file_path)
+            && sha1_file($stored_file_path) === sha1_file($file_path);
+    }
+
+    /**
+     * @return OnChangeActionResult[]
+     * @throws UnrecoverableException
+     * @throws DonneesFormulaireException
      * @throws Exception
      */
     public function addFileToConnecteur(
@@ -65,18 +160,33 @@ final class DonneesFormulaireFileService
         string $field,
         string $file_name,
         string $file_path,
+        ?int $file_num = null,
     ): array {
-        return $this->addFile(
-            $this->donneesFormulaireFactory->getConnecteurEntiteFormulaire($id_ce),
-            $field,
-            $file_name,
-            $file_path,
-            fn(string $action_name) => $this->actionExecutorFactory->executeOnConnecteur(
-                $id_ce,
-                $id_u,
-                $action_name
-            ),
+        $connecteur_info = $this->connecteurInfoService->getInfo($id_ce);
+        if ($connecteur_info === null) {
+            throw new UnrecoverableException("Le connecteur $id_ce n'existe pas");
+        }
+        $donneesFormulaire = $this->donneesFormulaireFactory->getConnecteurEntiteFormulaire($id_ce);
+        $file_num = $this->getFileNum($donneesFormulaire, $field, $file_num);
+        $donneesFormulaire->addFileFromCopy($field, $file_name, $file_path, $file_num);
+        $this->connecteurActionService->add(
+            (int) $connecteur_info['id_e'],
+            $id_u,
+            $id_ce,
+            '',
+            ConnecteurActionService::ACTION_MODIFFIE,
+            "Le fichier $field a été modifié"
         );
+
+        $result_list = [];
+        foreach ($donneesFormulaire->getOnChangeAction() as $action_name) {
+            $is_success = (bool) $this->actionExecutorFactory->executeOnConnecteur($id_ce, $id_u, $action_name);
+            $result_list[] = new OnChangeActionResult(
+                $is_success,
+                (string) $this->actionExecutorFactory->getLastMessage()
+            );
+        }
+        return $result_list;
     }
 
     /**
@@ -123,40 +233,26 @@ final class DonneesFormulaireFileService
     }
 
     /**
-     * @param Closure(string): ?bool $executeAction
-     * @return OnChangeActionResult[]
-     * @throws DonneesFormulaireException
      * @throws UnrecoverableException
-     * @throws Exception
      */
-    private function addFile(
-        DonneesFormulaire $donneesFormulaire,
-        string $field,
-        string $file_name,
-        string $file_path,
-        Closure $executeAction,
-    ): array {
+    private function getFileNum(DonneesFormulaire $donneesFormulaire, string $field, ?int $file_num): int
+    {
         $formField = $donneesFormulaire->getFormulaire()->getField($field);
+        // A field missing from the definition is accepted: its data can be used later, e.g. by a transformation
         if ($formField === false) {
-            throw new UnrecoverableException("Champ `$field` inexistant");
+            return $file_num ?? 0;
         }
         if (!$formField->isFile()) {
             throw new UnrecoverableException("Le champ `$field` n'est pas un champ fichier");
         }
-        $file_num = 0;
+        if ($file_num !== null) {
+            return $file_num;
+        }
+        // Without an explicit number, a file is appended to a multiple field
         if ($formField->isMultiple()) {
-            $file_num = count($donneesFormulaire->get($field) ?: []);
+            return count($donneesFormulaire->get($field) ?: []);
         }
-        $donneesFormulaire->addFileFromCopy($field, $file_name, $file_path, $file_num);
-
-        $result_list = [];
-        foreach ($donneesFormulaire->getOnChangeAction() as $action_name) {
-            $result_list[] = new OnChangeActionResult(
-                (bool) $executeAction($action_name),
-                (string) $this->actionExecutorFactory->getLastMessage()
-            );
-        }
-        return $result_list;
+        return 0;
     }
 
     private function getUniqueFileName(string $file_name, array $file_name_list): string

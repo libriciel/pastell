@@ -42,10 +42,6 @@ use UnrecoverableException;
 
 final class RecipientController extends AbstractController
 {
-    // The recipient is not a Pastell user and the response is a document, not a connector
-    private const RECIPIENT_ID_U = 0;
-    private const RESPONSE_ID_CE = 0;
-
     private ObjectInstancier $objectInstancier;
     private Gabarit $gabarit;
     private ManifestFactory $manifestFactory;
@@ -321,6 +317,7 @@ final class RecipientController extends AbstractController
      * @throws FileLockException
      * @throws FileOpenException
      * @throws LogicException
+     * @throws JsonException
      * @throws Exception
      */
     #[Route('/mail/{key}/chunkUpload', name: 'mailsec_recipient_chunkUpload', methods: ['GET', 'POST'])]
@@ -342,11 +339,9 @@ final class RecipientController extends AbstractController
         try {
             $donneesFormulaireChunkUploadResult = $this->objectInstancier
                 ->getInstance(DonneesFormulaireChunkUploadService::class)
-                ->uploadChunk(
+                ->uploadMailsecResponseChunk(
                     (int) $mailSecInfo->id_e,
-                    self::RECIPIENT_ID_U,
                     (string) $mailSecInfo->id_d_reponse,
-                    self::RESPONSE_ID_CE,
                     $field,
                     $flowRequest,
                     $is_chunk_test

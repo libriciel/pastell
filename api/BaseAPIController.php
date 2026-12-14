@@ -1,5 +1,8 @@
 <?php
 
+use Pastell\File\Chunk\ChunkUploadStatus;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireChunkUploadResult;
+use Pastell\Service\DonneesFormulaire\OnChangeActionResult;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Utilities\FileName;
@@ -7,6 +10,7 @@ use Pastell\Utilities\FileName;
 abstract class BaseAPIController
 {
     public const RESULT_OK = "ok";
+    protected const ONCHANGE_ERROR_LIST_KEY = 'onchange_error_list';
 
     private $id_u;
     private array $request = [];
@@ -123,6 +127,44 @@ abstract class BaseAPIController
 
     /**
      * @throws BadRequestException
+     */
+    protected function getChunkUploadResponse(
+        DonneesFormulaireChunkUploadResult $donneesFormulaireChunkUploadResult,
+    ): array {
+        $chunkUploadStatus = $donneesFormulaireChunkUploadResult->chunkUploadStatus;
+        if ($chunkUploadStatus === ChunkUploadStatus::CHUNK_INVALID) {
+            throw new BadRequestException('Morceau de fichier invalide');
+        }
+        if ($chunkUploadStatus === ChunkUploadStatus::FILE_COMPLETE) {
+            header_wrapper('HTTP/1.1 201 Created');
+            return [
+                'result' => 'success',
+                'message' => 'File uploaded',
+                self::ONCHANGE_ERROR_LIST_KEY => $this->getOnChangeErrorList(
+                    $donneesFormulaireChunkUploadResult->on_change_action_result_list
+                ),
+            ];
+        }
+        header_wrapper('HTTP/1.1 200 Ok');
+        return ['result' => 'success', 'message' => 'Chunk uploaded'];
+    }
+
+    /**
+     * @param OnChangeActionResult[] $on_change_action_result_list
+     */
+    protected function getOnChangeErrorList(array $on_change_action_result_list): array
+    {
+        $onchange_error_list = [];
+        foreach ($on_change_action_result_list as $onChangeActionResult) {
+            if (!$onChangeActionResult->success) {
+                $onchange_error_list[] = $onChangeActionResult->message;
+            }
+        }
+        return $onchange_error_list;
+    }
+
+    /**
+     * @throws BadRequestException
      * @throws JsonException
      * @todo v6: refuse a file name containing a path instead of truncating it.
      */
@@ -135,8 +177,7 @@ abstract class BaseAPIController
         if (!\is_string($file_name)) {
             throw new BadRequestException('Le paramètre file_name doit être une chaîne de caractères');
         }
-        $path_parts = \explode('/', \str_replace('\\', '/', $file_name));
-        $base_name = \end($path_parts);
+        $base_name = FileName::getBaseName($file_name);
         if (!FileName::isPlainName($base_name)) {
             throw new BadRequestException(
                 'Le paramètre file_name doit être un nom de fichier : '
