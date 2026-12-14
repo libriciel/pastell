@@ -129,4 +129,14 @@ class RoleServiceTest extends PastellTestCase
         $this->roleService->deleteRole('autre');
         self::assertNull($this->roleService->getInfo('autre'));
     }
+
+    public function testRolesWithAucunDroit(): void
+    {
+        $role_list = $this->roleService->getAllRoleWithAucunDroit();
+        self::assertCount(\count($this->roleService->getAllRole()) + 1, $role_list);
+        self::assertSame(
+            ['role' => DroitService::AUCUN_DROIT, 'libelle' => DroitService::AUCUN_DROIT],
+            end($role_list)
+        );
+    }
 }

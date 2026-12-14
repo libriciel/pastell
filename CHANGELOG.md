@@ -8,12 +8,21 @@
 - Logique métier de `UtilisateurControler` déplacée dans des services #2655
 - Logique métier du `RecipientController` du mail sécurisé déplacée dans des services #2656
 - Envoi de fichier par morceaux : la gestion des morceaux est centralisée dans `ChunkUploader::receiveChunk()` #2656
+- Logique métier de `EntiteControler` et `EntiteAPIController` déplacée dans des services #2660
+- Import de collectivités, suppression d'entité et import/export de configuration : les erreurs (fichier
+  incorrect, mot de passe invalide ou expiré, entité non supprimable) sont affichées avec leur cause au lieu d'une
+  page d'erreur ou d'un message générique #2660
 
 ### Corrections
 
 - Connexion externe : le message d'erreur d'un login inconnu inversait le login et le système d'authentification #2658
 - API : un morceau de fichier invalide envoyé sur `/chunk` renvoie une erreur 400 au lieu d'un succès #2656
 - Envoi de fichier par morceaux : l'envoi sur un champ qui n'est pas un champ fichier est refusé #2656
+- Détail d'une entité : le centre de gestion n'était jamais affiché sous forme de lien #2660
+- Import CSV : la liste des centres de gestion était vide à l'ouverture de l'onglet par défaut, et l'import des grades
+  ne revenait pas sur l'onglet « grades » #2660
+- API : à la création ou à la modification d'une entité, un paramètre `entite_mere` ou `centre_de_gestion` qui n'est
+  pas un identifiant d'entité est refusé avec un message explicite au lieu d'une erreur interne #2660
 
 ### Dépréciations
 
@@ -41,6 +50,9 @@
   `MailsecManager::peekMailsecInfo()` #2656
 - Méthodes `setRequest()`, `getUploadChunkDirectory()`, `getConfig()`, `getRequest()` et `uploadChunk()` de
   `ChunkUploader` dépréciées au profit de `ChunkUploader::receiveChunk()` #2656
+- Méthodes `detailEntite()` et `listEntite()` de `EntiteControler` dépréciées au profit de `detailAction()` #2660
+- Méthode `hasManyCollectivite()` de `EntiteControler` dépréciée au profit de
+  `UtilisateurEntiteService::hasSeveralEntities()` #2660
 
 ### Sécurité
 
@@ -48,6 +60,8 @@
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2653
 - Faille de contrôle d'accès sur l'ajout de fichier à la réponse d'un mail sécurisé
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2656
+- Faille de contrôle d'accès sur la liste des entités
+  (CVSS 3.1 - criticité FAIBLE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:N/A:N) #2660
 
 ## [4.1.26] - 2026-12-07
 

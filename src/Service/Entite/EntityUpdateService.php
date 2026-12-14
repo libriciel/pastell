@@ -13,6 +13,12 @@ use Pastell\Service\Journal\JournalEntryService;
 
 final class EntityUpdateService
 {
+    private const COLUMN_DENOMINATION = 'denomination';
+    private const COLUMN_SIREN = 'siren';
+    private const COLUMN_TYPE = 'type';
+    private const COLUMN_ENTITE_MERE = 'entite_mere';
+    private const COLUMN_CENTRE_DE_GESTION = 'centre_de_gestion';
+
     public function __construct(
         private readonly EntiteSQL $entiteSQL,
         private readonly JournalEntryService $journalEntryService,
@@ -63,5 +69,45 @@ final class EntityUpdateService
     public function setActive(int $id_e, bool $active): void
     {
         $this->entiteSQL->setActive($id_e, $active);
+    }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    public function patch(array $entity_info, array $patch_data): void
+    {
+        // Values missing from $patch_data are kept, as well as the parent and the cdg when the new value is empty
+        $type = $this->getPatchedValue($entity_info, $patch_data, self::COLUMN_TYPE);
+
+        $this->update(
+            (int)$entity_info['id_e'],
+            (string)$this->getPatchedValue($entity_info, $patch_data, self::COLUMN_DENOMINATION),
+            (string)$this->getPatchedValue($entity_info, $patch_data, self::COLUMN_SIREN),
+            $type === null ? null : (string)$type,
+            $this->getPatchedNonEmptyId($entity_info, $patch_data, self::COLUMN_ENTITE_MERE),
+            $this->getPatchedNonEmptyId($entity_info, $patch_data, self::COLUMN_CENTRE_DE_GESTION),
+        );
+    }
+
+    public function getParentAfterPatch(array $entity_info, array $patch_data): int
+    {
+        return $this->getPatchedNonEmptyId($entity_info, $patch_data, self::COLUMN_ENTITE_MERE);
+    }
+
+    private function getPatchedValue(array $entity_info, array $patch_data, string $column): mixed
+    {
+        if (array_key_exists($column, $patch_data)) {
+            return $patch_data[$column];
+        }
+        return $entity_info[$column];
+    }
+
+    private function getPatchedNonEmptyId(array $entity_info, array $patch_data, string $column): int
+    {
+        $patched_id = (int)$this->getPatchedValue($entity_info, $patch_data, $column);
+        if ($patched_id !== 0) {
+            return $patched_id;
+        }
+        return (int)$entity_info[$column];
     }
 }

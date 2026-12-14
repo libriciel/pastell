@@ -5,9 +5,18 @@ namespace Pastell\Service\ImportExportConfig;
 use ConnecteurFactory;
 use DonneesFormulaireException;
 use Exception;
+use InvalidArgumentException;
+use JsonException;
+use ParagonIE\Halite\Alerts\CannotPerformOperation;
+use ParagonIE\Halite\Alerts\InvalidDigestLength;
+use ParagonIE\Halite\Alerts\InvalidKey;
+use ParagonIE\Halite\Alerts\InvalidSalt;
+use ParagonIE\Halite\Alerts\InvalidSignature;
+use ParagonIE\Halite\Alerts\InvalidType;
 use Pastell\Service\Connecteur\ConnecteurAssociationService;
 use Pastell\Service\Connecteur\ConnecteurCreationService;
 use Pastell\Service\Connecteur\FluxInheritanceService;
+use Pastell\Service\Crypto;
 use Pastell\Service\Entite\EntityCreationService;
 use UnrecoverableException;
 use Pastell\Service\Entite\RootEntity;
@@ -25,12 +34,38 @@ final class ImportConfigService
         private readonly FluxInheritanceService $fluxInheritanceService,
         private readonly ConnecteurCreationService $connecteurCreationService,
         private readonly ConnecteurAssociationService $connecteurAssociationService,
+        private readonly Crypto $crypto,
     ) {
     }
 
     public function getLastErrors(): array
     {
         return $this->lastErrors;
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws DonneesFormulaireException
+     * @throws CannotPerformOperation
+     * @throws InvalidDigestLength
+     * @throws InvalidKey
+     * @throws InvalidSalt
+     * @throws InvalidSignature
+     * @throws InvalidType
+     * @throws Exception
+     */
+    public function importEncrypted(string $encrypted_content, string $password, int $id_e_root): void
+    {
+        try {
+            $content = $this->crypto->decrypt($encrypted_content, $password);
+            $exportedData = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
+        } catch (InvalidArgumentException | JsonException) {
+            throw new UnrecoverableException("Le fichier d'import est incorrect");
+        }
+        if (!\is_array($exportedData)) {
+            throw new UnrecoverableException("Le fichier d'import est incorrect");
+        }
+        $this->import($exportedData, $id_e_root);
     }
 
     /**
