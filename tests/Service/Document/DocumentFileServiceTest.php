@@ -80,6 +80,23 @@ final class DocumentFileServiceTest extends PastellTestCase
      * @throws UnrecoverableException
      * @throws Exception
      */
+    public function testDownloadsEmptyFileName(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+        $this->getDonneesFormulaireFactory()->get($id_d)->addFileFromData('fichier_simple', '', 'bar');
+
+        $documentFile = $this->documentFileService
+            ->getFileToDownload(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'fichier_simple', 0);
+
+        self::assertSame('', $documentFile->name);
+        self::assertSame('bar', file_get_contents($documentFile->path));
+    }
+
+    /**
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
     public function testGetFileKeepsLongName(): void
     {
         $id_d = $this->createDocument('test')['id_d'];
@@ -153,6 +170,29 @@ final class DocumentFileServiceTest extends PastellTestCase
 
         $this->getDocumentFileService($documentModificationService)
             ->addFileFromContent(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'fichier', 0, 'foo.txt', 'bar');
+
+        self::assertSame('foo.txt', $this->documentFileService->getFileName($id_d, 'fichier', 0));
+        self::assertSame('bar', $this->documentFileService->getFileContent($id_d, 'fichier', 0));
+    }
+
+    /**
+     * @throws NotFoundException
+     * @throws Exception
+     */
+    public function testAddFileNormalisedName(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+        $donneesFormulaire = $this->getDonneesFormulaireFactory()->get($id_d);
+        $documentModificationService = $this->createMock(DocumentModificationService::class);
+        $documentModificationService->method('addFile')->willReturnCallback(
+            static function ($id_e, $id_u, $id_d, $field, $num, $file_name, $file_path) use ($donneesFormulaire) {
+                $donneesFormulaire->addFileFromCopy($field, trim($file_name), $file_path, $num);
+                return false;
+            }
+        );
+
+        $this->getDocumentFileService($documentModificationService)
+            ->addFileFromContent(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'fichier', 0, ' foo.txt ', 'bar');
 
         self::assertSame('foo.txt', $this->documentFileService->getFileName($id_d, 'fichier', 0));
         self::assertSame('bar', $this->documentFileService->getFileContent($id_d, 'fichier', 0));

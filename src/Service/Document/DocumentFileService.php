@@ -61,10 +61,11 @@ final class DocumentFileService
         $document_info = $this->documentSQL->getInfo($id_d);
         $donneesFormulaire = $this->donneesFormulaireFactory->get($id_d, $document_info['type']);
 
-        $file_name = (string) ($donneesFormulaire->get($field_name)[$num] ?? '');
-        if ($file_name === '') {
+        $file_name = $donneesFormulaire->get($field_name)[$num] ?? null;
+        if ($file_name === null) {
             throw new NotFoundException("Ce fichier n'existe pas");
         }
+        $file_name = (string) $file_name;
         $file_path = $donneesFormulaire->getFilePath($field_name, $num);
         if (!file_exists($file_path)) {
             throw new UnrecoverableException("Ce fichier n'existe pas");
@@ -167,7 +168,7 @@ final class DocumentFileService
         $is_added = $this->documentModificationService
             ->addFile($id_e, $id_u, $id_d, $field_name, $num, $file_name, $file_path);
         // A failing onchange action returns false although the file has been stored
-        if (!$is_added && !$this->isFileStored($id_d, $field_name, $num, $file_name, $file_path)) {
+        if (!$is_added && !$this->isFileStored($id_d, $field_name, $num, $file_path)) {
             throw new UnrecoverableException((string) $this->actionExecutorFactory->getLastMessage());
         }
     }
@@ -180,13 +181,11 @@ final class DocumentFileService
         string $id_d,
         string $field_name,
         int $num,
-        string $file_name,
         string $file_path,
     ): bool {
-        $donneesFormulaire = $this->donneesFormulaireFactory->get($id_d);
-        $stored_file_path = $donneesFormulaire->getFilePath($field_name, $num);
-        return ($donneesFormulaire->get($field_name)[$num] ?? null) === $file_name
-            && file_exists($stored_file_path)
+        // The stored name is not compared: the modification action normalises it
+        $stored_file_path = $this->donneesFormulaireFactory->get($id_d)->getFilePath($field_name, $num);
+        return file_exists($stored_file_path)
             && sha1_file($stored_file_path) === sha1_file($file_path);
     }
 

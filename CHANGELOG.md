@@ -24,8 +24,9 @@
   ne revenait pas sur l'onglet « grades » #2660
 - API : à la création ou à la modification d'une entité, un paramètre `entite_mere` ou `centre_de_gestion` qui n'est
   pas un identifiant d'entité est refusé avec un message explicite au lieu d'une erreur interne #2660
-- API : le passage d'un dossier en erreur fatale (`fatal-error`) supprime désormais ses travaux programmés, comme
-  depuis l'interface web #2648
+- Passage d'un dossier en erreur fatale (`fatal-error`) : ses travaux programmés ne sont plus supprimés lorsque
+  l'action échoue, et le sont désormais aussi via l'API #2648
+- API : un fichier dont le nom est vide ou vaut « 0 » peut désormais être téléchargé #2648
 - API : l'ajout d'un fichier renvoie désormais une erreur lorsque le fichier n'a pas pu être ajouté (par exemple si
   une action est déjà en cours sur le dossier) #2648
 - API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648

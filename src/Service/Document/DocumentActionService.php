@@ -58,11 +58,11 @@ final class DocumentActionService
             $action_params
         );
         $message = (string) $this->actionExecutorFactory->getLastMessage();
-        if ($action === FatalError::ACTION_ID) {
-            $this->jobManager->deleteDocumentForAllEntities($id_d);
-        }
         if (!$result) {
             throw new UnrecoverableException($message);
+        }
+        if ($action === FatalError::ACTION_ID) {
+            $this->jobManager->deleteDocumentForAllEntities($id_d);
         }
         return $message;
     }

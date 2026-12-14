@@ -11,6 +11,7 @@ use JobQueueSQL;
 use NotFoundException;
 use Pastell\Service\Document\DocumentActionService;
 use PastellTestCase;
+use Symfony\Component\Lock\LockFactory;
 use UnrecoverableException;
 
 final class DocumentActionServiceTest extends PastellTestCase
@@ -61,6 +62,26 @@ final class DocumentActionServiceTest extends PastellTestCase
         $this->documentActionService->execute(self::ID_E_COL, self::ID_U_ADMIN, $id_d, FatalError::ACTION_ID);
 
         self::assertFalse($jobQueueSQL->hasDocumentJob(self::ID_E_COL, $id_d));
+    }
+
+    public function testFailedFatalErrorKeepsJobs(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+        $this->triggerActionOnDocument($id_d, 'action-auto');
+        $jobQueueSQL = $this->getObjectInstancier()->getInstance(JobQueueSQL::class);
+        $documentLock = $this->getObjectInstancier()->getInstance(LockFactory::class)->createLock("document-$id_d");
+        self::assertTrue($documentLock->acquire());
+
+        try {
+            $this->documentActionService->execute(self::ID_E_COL, self::ID_U_ADMIN, $id_d, FatalError::ACTION_ID);
+            self::fail('UnrecoverableException expected');
+        } catch (UnrecoverableException $e) {
+            self::assertSame('Une action est déjà en cours de réalisation sur ce document', $e->getMessage());
+        } finally {
+            $documentLock->release();
+        }
+
+        self::assertTrue($jobQueueSQL->hasDocumentJob(self::ID_E_COL, $id_d));
     }
 
     /**
