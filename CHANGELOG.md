@@ -19,6 +19,7 @@
 
 - Connexion externe : le message d'erreur d'un login inconnu inversait le login et le système d'authentification #2658
 - API : la modification d'un utilisateur de type API échouait faute d'adresse email #2664
+- Interface web : la création d'un jeton vérifie désormais le nom et la date d'expiration, comme l'API #2664
 - API : un morceau de fichier invalide envoyé sur `/chunk` renvoie une erreur 400 au lieu d'un succès #2656
 - Envoi de fichier par morceaux : l'envoi sur un champ qui n'est pas un champ fichier est refusé #2656
 - Détail d'une entité : le centre de gestion n'était jamais affiché sous forme de lien #2660

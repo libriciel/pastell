@@ -42,8 +42,14 @@ final class UserTokenService
     /**
      * @throws UnrecoverableException
      */
-    public function validateExpiration(string $expiration): void
+    public function validateToken(?string $name, ?string $expiration): void
     {
+        if ($name === null || $name === '') {
+            throw new UnrecoverableException('Le nom du token est obligatoire');
+        }
+        if ($expiration === null) {
+            return;
+        }
         $date = DateTime::createFromFormat('Y-m-d', $expiration);
         if (!$date || $date->format('Y-m-d') !== $expiration) {
             throw new UnrecoverableException("La date d'expiration est fausse, format attendu : 2020-03-31");

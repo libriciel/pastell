@@ -36,24 +36,31 @@ final class UserTokenServiceTest extends PastellTestCase
     /**
      * @throws UnrecoverableException
      */
-    public function testValidateExpiration(): void
+    public function testValidateToken(): void
     {
         $this->expectNotToPerformAssertions();
         $this->getObjectInstancier()->getInstance(UserTokenService::class)
-            ->validateExpiration(\date('Y-m-d', \strtotime('+1 day')));
+            ->validateToken('token', \date('Y-m-d', \strtotime('+1 day')));
     }
 
-    public function testValidateExpirationWrongFormat(): void
+    public function testValidateTokenWithoutName(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage('Le nom du token est obligatoire');
+        $this->getObjectInstancier()->getInstance(UserTokenService::class)->validateToken(null, null);
+    }
+
+    public function testValidateTokenWrongDate(): void
     {
         $this->expectException(UnrecoverableException::class);
         $this->expectExceptionMessage("La date d'expiration est fausse, format attendu : 2020-03-31");
-        $this->getObjectInstancier()->getInstance(UserTokenService::class)->validateExpiration('2024');
+        $this->getObjectInstancier()->getInstance(UserTokenService::class)->validateToken('token', '2024');
     }
 
-    public function testValidateExpirationToday(): void
+    public function testValidateTokenToday(): void
     {
         $this->expectException(UnrecoverableException::class);
         $this->expectExceptionMessage("La date d'expiration est antérieure à la date d'aujourd'hui");
-        $this->getObjectInstancier()->getInstance(UserTokenService::class)->validateExpiration(\date('Y-m-d'));
+        $this->getObjectInstancier()->getInstance(UserTokenService::class)->validateToken('token', \date('Y-m-d'));
     }
 }

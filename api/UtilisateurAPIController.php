@@ -193,6 +193,8 @@ class UtilisateurAPIController extends BaseAPIController
             $this->checkDroitFor($id_e, DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
         }
 
+        $is_api = (bool)$infoUtilisateurExistant['is_api'];
+
         // Modification de l'utilisateur chargé avec les infos passées par l'API
         foreach ($data as $key => $newValeur) {
             if (array_key_exists($key, $infoUtilisateurExistant)) {
@@ -206,7 +208,7 @@ class UtilisateurAPIController extends BaseAPIController
         $prenom = $infoUtilisateurExistant['prenom'];
         $certificat_content = $this->getFileUploader()->getFileContent('certificat') ?: null;
 
-        if ($infoUtilisateurExistant['is_api']) {
+        if ($is_api) {
             $this->userUpdateService->updateAPI($id_u, $login, $prenom, $nom, $id_e, $certificat_content);
         } else {
             $this->userUpdateService->update(
@@ -246,7 +248,6 @@ class UtilisateurAPIController extends BaseAPIController
 
         $id_u = $this->getFromQueryArgs(0);
         if ($id_u !== false && $this->getFromQueryArgs(1) === 'token') {
-            $this->verifExists((int)$id_u);
             return $this->deleteUserToken((int)$id_u);
         }
 
@@ -298,13 +299,7 @@ class UtilisateurAPIController extends BaseAPIController
         $name = $this->getFromRequest('name') ?: null;
         $expiration = $this->getFromRequest('expiration') ?: null;
 
-        if ($name === null) {
-            throw new \RuntimeException('Le nom du token est obligatoire');
-        }
-
-        if ($expiration !== null) {
-            $this->userTokenService->validateExpiration($expiration);
-        }
+        $this->userTokenService->validateToken($name, $expiration);
 
         $token = $this->userTokenService->createToken($id_u, $name, $expiration);
         return $this->getTokenInfo($token);
