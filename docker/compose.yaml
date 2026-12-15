@@ -185,7 +185,7 @@ services:
       - /var/lib/nginx/tmp:mode=770,uid=10001,gid=10001,rw,noexec,nosuid,nodev
 
   flow:
-    image: 'registry.libriciel.fr/public/libriciel/outils-documentaires/flow:1.7.2@sha256:36c7a9a7929c68bb3e1776127eccd428f8cae29d88d6d07c752ea7ddfffaa3c2'
+    image: 'registry.libriciel.fr/public/libriciel/outils-documentaires/flow:1.7.3@sha256:571646ccc34d1497001341459f9e2cc67b8e3bfceb817cd5636d411275e483ec'
     restart: unless-stopped
     read_only: true
     cap_drop:
