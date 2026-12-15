@@ -708,6 +708,8 @@ class S2low extends TdtConnecteur
 
         $id_e = $this->getEntiteForReponsePrefecture($acteDocumentId);
 
+        $file_content = $this->getReponsePrefecture($reponse['id']);
+
         $documentCreationService = $this->objectInstancier->getInstance(DocumentCreationService::class);
         $new_id_d = $documentCreationService->createDocumentWithoutAuthorizationChecking(
             $id_e,
@@ -747,8 +749,6 @@ class S2low extends TdtConnecteur
             );
             $acteDocument->setData('has_reponse_prefecture', true);
         }
-
-        $file_content = $this->getReponsePrefecture($reponse['id']);
 
         $donneesFormulaire->setData("has_{$type}", true);
         $donneesFormulaire->setData('date', date('Y-m-d H:i:m'));

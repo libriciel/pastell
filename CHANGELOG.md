@@ -44,6 +44,8 @@
 - Passage d'un dossier en erreur fatale (`fatal-error`) : ses travaux programmés ne sont plus supprimés lorsque
   l'action échoue, et le sont désormais aussi via l'API #2648
 - API : un fichier dont le nom est vide ou vaut « 0 » peut désormais être téléchargé #2648
+- Récupération des réponses de la préfecture (S2low) : un échec de téléchargement ne crée plus de dossier vide #XXXX
+- Tâches automatiques : l'arrêt d'un worker sur une erreur PHP est désormais journalisé #XXXX
 - API : l'ajout d'un fichier renvoie désormais une erreur lorsque le fichier n'a pas pu être ajouté (par exemple si
   une action est déjà en cours sur le dossier) #2648
 - API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648

@@ -104,6 +104,33 @@ EOT,
         $this->assertFalse($reponsePrefectureDocument->get('url_acte'));
     }
 
+    public function testNoDocumentWhenDownloadFails(): void
+    {
+        $this->mockCurl([
+            '/admin/users/api-list-login.php' => true,
+            '/modules/actes/api/list_document_prefecture.php' => <<<EOT
+[
+  {
+    "id": "3267",
+    "type": "2",
+    "related_transaction_id": "3266",
+    "number": "201908291002",
+    "unique_id": "034-491011698-20190829-201908291002-AI",
+    "last_status_id": "21"
+  }
+]
+EOT,
+        ]);
+
+        $s2low = $this->createConnector('s2low', 's2low');
+        $this->triggerActionOnConnector($s2low['id_ce'], 'recup-reponse-prefecture');
+
+        self::assertSame(
+            [],
+            $this->getInternalAPI()->get('/entite/' . self::ID_E_COL . '/document?type=actes-reponse-prefecture')
+        );
+    }
+
     /**
      * @throws NotFoundException
      * @throws Exception

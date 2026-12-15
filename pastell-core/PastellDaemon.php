@@ -115,7 +115,7 @@ class PastellDaemon
     {
         try {
             $this->runningWorkerThrow($jobId);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->logger->error('Worker ends with an error : ' . $e->getMessage());
             return;
         }
