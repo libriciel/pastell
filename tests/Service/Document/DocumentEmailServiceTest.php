@@ -156,4 +156,30 @@ class DocumentEmailServiceTest extends PastellTestCase
         self::assertCount(1, $response_list);
         self::assertSame($id_d_reponse, current($response_list)['id_d_reponse']);
     }
+
+    public function testGetRecipientsWithoutKey(): void
+    {
+        $id_d = $this->createDocument('mailsec-bidir')['id_d'];
+        $documentEmailService = $this->getObjectInstancier()->getInstance(DocumentEmailService::class);
+        $documentEmailService->addRecipient($id_d, 'johndoe@example.invalid', DocumentEmailRecipientType::TO);
+
+        $recipient_list = $documentEmailService->getRecipientsWithoutKey($id_d);
+
+        self::assertSame('johndoe@example.invalid', $recipient_list[0]['email']);
+        self::assertArrayNotHasKey('key', $recipient_list[0]);
+    }
+
+    public function testRecipientsWithoutKeyHideError(): void
+    {
+        $id_d = $this->createDocument('mailsec-bidir')['id_d'];
+        $documentEmailService = $this->getObjectInstancier()->getInstance(DocumentEmailService::class);
+        $key = $documentEmailService->addRecipient($id_d, 'johndoe@example.invalid', DocumentEmailRecipientType::TO);
+        $id_de = $documentEmailService->getRecipientsWithoutKey($id_d)[0]['id_de'];
+        $documentEmailService->addError((int) $id_de, "Undelivered mail with link ?key=$key");
+
+        $recipient_list = $documentEmailService->getRecipientsWithoutKey($id_d);
+
+        self::assertStringNotContainsString($key, $recipient_list[0]['last_error']);
+        self::assertStringContainsString('XXXX-LA-CLE-NE-PEUT-ETRE-DIVULGUEE-ICI-XXXX', $recipient_list[0]['last_error']);
+    }
 }

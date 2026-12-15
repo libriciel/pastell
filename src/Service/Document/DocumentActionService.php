@@ -39,23 +39,67 @@ final class DocumentActionService
     /**
      * @throws UnrecoverableException
      */
-    public function execute(int $id_e, int $id_u, string $id_d, string $action, array $recipient_id_e_list = []): string
-    {
+    public function execute(
+        int $id_e,
+        int $id_u,
+        string $id_d,
+        string $action,
+        array $recipient_id_e_list = [],
+        bool $from_api = false,
+        array $action_params = [],
+    ): string {
         $result = $this->actionExecutorFactory->executeOnDocument(
             $id_e,
             $id_u,
             $id_d,
             $action,
-            $recipient_id_e_list
+            $recipient_id_e_list,
+            $from_api,
+            $action_params
         );
         $message = (string) $this->actionExecutorFactory->getLastMessage();
-        if ($action === FatalError::ACTION_ID) {
-            $this->jobManager->deleteDocumentForAllEntities($id_d);
-        }
         if (!$result) {
             throw new UnrecoverableException($message);
         }
+        if ($action === FatalError::ACTION_ID) {
+            $this->jobManager->deleteDocumentForAllEntities($id_d);
+        }
         return $message;
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function getActionNotPossibleReason(int $id_e, int $id_u, string $id_d, string $action): ?string
+    {
+        if ($this->actionPossible->isActionPossible($id_e, $id_u, $id_d, $action)) {
+            return null;
+        }
+        return (string) $this->actionPossible->getLastBadRule();
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    public function checkActionPossible(int $id_e, int $id_u, string $id_d, string $action): void
+    {
+        $not_possible_reason = $this->getActionNotPossibleReason($id_e, $id_u, $id_d, $action);
+        if ($not_possible_reason !== null) {
+            throw new UnrecoverableException("L'action « $action »  n'est pas permise : $not_possible_reason");
+        }
+    }
+
+    /**
+     * @throws UnrecoverableException
+     */
+    public function getChoiceActionName(string $type, string $field_name): string
+    {
+        $field = $this->documentTypeFactory->getFluxDocumentType($type)->getFormulaire()->getField($field_name);
+        if (!$field) {
+            throw new UnrecoverableException("Type $field_name introuvable");
+        }
+        return (string) $field->getProperties('choice-action');
     }
 
     /**

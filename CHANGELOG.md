@@ -12,6 +12,7 @@
 - Import de collectivités, suppression d'entité et import/export de configuration : les erreurs (fichier
   incorrect, mot de passe invalide ou expiré, entité non supprimable) sont affichées avec leur cause au lieu d'une
   page d'erreur ou d'un message générique #2660
+- Logique métier de `DocumentAPIController` déplacée dans des services #2648
 
 ### Corrections
 
@@ -23,6 +24,12 @@
   ne revenait pas sur l'onglet « grades » #2660
 - API : à la création ou à la modification d'une entité, un paramètre `entite_mere` ou `centre_de_gestion` qui n'est
   pas un identifiant d'entité est refusé avec un message explicite au lieu d'une erreur interne #2660
+- Passage d'un dossier en erreur fatale (`fatal-error`) : ses travaux programmés ne sont plus supprimés lorsque
+  l'action échoue, et le sont désormais aussi via l'API #2648
+- API : un fichier dont le nom est vide ou vaut « 0 » peut désormais être téléchargé #2648
+- API : l'ajout d'un fichier renvoie désormais une erreur lorsque le fichier n'a pas pu être ajouté (par exemple si
+  une action est déjà en cours sur le dossier) #2648
+- API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648
 
 ### Dépréciations
 
@@ -53,6 +60,9 @@
 - Méthodes `detailEntite()` et `listEntite()` de `EntiteControler` dépréciées au profit de `detailAction()` #2660
 - Méthode `hasManyCollectivite()` de `EntiteControler` dépréciée au profit de
   `UtilisateurEntiteService::hasSeveralEntities()` #2660
+- Méthodes `getAll()`, `externalDataAction()`, `patchExternalData()`, `getFichier()`, `postFile()`,
+  `receiveFileAction()`, `actionAction()` et `postChunk()` de `DocumentAPIController` dépréciées au profit de `get()`,
+  `post()` et `patch()` #2648
 
 ### Sécurité
 
@@ -62,6 +72,10 @@
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2656
 - Faille de contrôle d'accès sur la liste des entités
   (CVSS 3.1 - criticité FAIBLE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:N/A:N) #2660
+- Divulgation d'information dans le détail d'un dossier via l'API
+  (CVSS 4.2 - criticité MOYENNE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N) #2648
+- Renforcement des contrôles sur la modification d'un dossier via l'API
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2648
 
 ## [4.1.26] - 2026-12-07
 

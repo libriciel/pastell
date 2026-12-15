@@ -7,6 +7,7 @@ namespace Pastell\Service\Document;
 use DocumentActionEntiteSQL;
 use DocumentEntiteSQL;
 use DocumentIndexSQL;
+use DocumentTypeFactory;
 
 final class DocumentSearchService
 {
@@ -16,7 +17,22 @@ final class DocumentSearchService
         private readonly DocumentActionEntiteSQL $documentActionEntiteSQL,
         private readonly DocumentEntiteSQL $documentEntiteSQL,
         private readonly DocumentIndexSQL $documentIndexSQL,
+        private readonly DocumentTypeFactory $documentTypeFactory,
     ) {
+    }
+
+    public function getIndexValuesFromRequest(string $type, array $request, bool $date_in_fr): array
+    {
+        $formulaire = $this->documentTypeFactory->getFluxDocumentType($type)->getFormulaire();
+        $index_value_list = [];
+        foreach (array_keys($formulaire->getIndexedFields()) as $field_name) {
+            $index_value = $request[$field_name] ?? false;
+            if ($date_in_fr && $formulaire->getField($field_name)->getType() === 'date') {
+                $index_value = date_fr_to_iso($index_value);
+            }
+            $index_value_list[$field_name] = $index_value;
+        }
+        return $index_value_list;
     }
 
     public function search(

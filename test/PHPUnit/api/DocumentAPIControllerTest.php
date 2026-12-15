@@ -147,6 +147,33 @@ class DocumentAPIControllerTest extends PastellTestCase
         $this->assertEquals('foo', $info['data']['test_external_data']);
     }
 
+    public function testExternalDataPassesField(): void
+    {
+        $id_d = $this->createTestDocument();
+        $actionExecutorFactory = $this->createMock(ActionExecutorFactory::class);
+        $actionExecutorFactory->expects(self::once())
+            ->method('goChoice')
+            ->with(
+                1,
+                self::ID_U_ADMIN,
+                $id_d,
+                'test-external-data',
+                self::identicalTo(true),
+                self::identicalTo('test_external_data'),
+                0
+            );
+        $this->getObjectInstancier()->setInstance(ActionExecutorFactory::class, $actionExecutorFactory);
+        $this->getObjectInstancier()->setInstance(
+            DocumentAPIController::class,
+            $this->getObjectInstancier()->newInstance(DocumentAPIController::class)
+        );
+
+        $this->getInternalAPI()->patch(
+            "entite/1/document/$id_d/externalData/test_external_data",
+            ['choix' => 'foo']
+        );
+    }
+
     public function testPatchExternalDataFailed()
     {
         $id_d = $this->createTestDocument();
@@ -155,6 +182,20 @@ class DocumentAPIControllerTest extends PastellTestCase
         $this->getInternalAPI()->patch(
             "entite/1/document/$id_d/externalData/test_external_data_not_existing",
             ['choix' => 'foo']
+        );
+    }
+
+    public function testExternalDataNotModifiable(): void
+    {
+        $id_d = $this->createDocument('actes-generique')['id_d'];
+        $this->getObjectInstancier()->getInstance(ActionChange::class)
+            ->addAction($id_d, self::ID_E_COL, 0, 'send-tdt', 'test');
+
+        $this->expectException(ForbiddenException::class);
+        $this->expectExceptionMessage("L'action « modification »  n'est pas permise : ");
+        $this->getInternalAPI()->patch(
+            "entite/1/document/$id_d/externalData/type_piece",
+            ['type_pj' => '[]']
         );
     }
 
