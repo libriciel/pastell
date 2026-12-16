@@ -7,6 +7,7 @@ use ParagonIE\Halite\Alerts\InvalidMessage;
 use ParagonIE\Halite\Alerts\InvalidSalt;
 use ParagonIE\Halite\Alerts\InvalidType;
 use Pastell\Service\Connecteur\ConnecteurActionService;
+use Pastell\Service\Connecteur\ConnecteurInfoService;
 use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
 
 class ConnecteurControlerTest extends ControlerTestCase
@@ -199,5 +200,73 @@ class ConnecteurControlerTest extends ControlerTestCase
         $this->expectExceptionMessageMatches("/Le champ unknown_field n'existe pas/");
 
         $this->connecteurControler->externalDataAction();
+    }
+
+    /**
+     * @throws LastErrorException
+     */
+    public function testDoEditionLibelle(): void
+    {
+        $this->setPostInfo(['id_ce' => 11, 'libelle' => 'foo']);
+        try {
+            $this->connecteurControler->doEditionLibelleAction();
+        } catch (LastMessageException $e) {
+            self::assertStringEndsWith('Le connecteur « foo » a été modifié.', $e->getMessage());
+        }
+        self::assertSame(
+            'foo',
+            $this->getObjectInstancier()->getInstance(ConnecteurInfoService::class)->getInfo(11)['libelle']
+        );
+    }
+
+    /**
+     * @throws LastMessageException
+     */
+    public function testDoEditionLibelleEmpty(): void
+    {
+        $this->setPostInfo(['id_ce' => 11, 'libelle' => '']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches('/Le libellé est obligatoire./');
+        $this->connecteurControler->doEditionLibelleAction();
+    }
+
+    /**
+     * @throws LastErrorException
+     */
+    public function testDoDelete(): void
+    {
+        $id_ce = (int)$this->createConnector('test', 'to_delete')['id_ce'];
+        $this->setPostInfo(['id_ce' => $id_ce]);
+        try {
+            $this->connecteurControler->doDeleteAction();
+        } catch (LastMessageException $e) {
+            self::assertStringEndsWith('Le connecteur « to_delete » a été supprimé.', $e->getMessage());
+        }
+        self::assertNull($this->getObjectInstancier()->getInstance(ConnecteurInfoService::class)->getInfo($id_ce));
+    }
+
+    /**
+     * @throws LastMessageException
+     * @throws Exception
+     */
+    public function testRecupFileNotFound(): void
+    {
+        $this->setGetInfo(['id_ce' => 12, 'field' => 'champs5', 'num' => 0]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches("/Ce fichier n'existe pas/");
+        $this->connecteurControler->recupFileAction();
+    }
+
+    /**
+     * @throws LastMessageException
+     * @throws Exception
+     */
+    public function testDoNewRootWithoutDroit(): void
+    {
+        $this->authenticateNewUserWithPermission(['connecteur:edition']);
+        $this->setPostInfo(['id_e' => 0, 'global' => 1, 'id_connecteur' => 'test', 'libelle' => 'foo']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches("/Vous n'avez pas les droits nécessaires/");
+        $this->connecteurControler->doNewAction();
     }
 }

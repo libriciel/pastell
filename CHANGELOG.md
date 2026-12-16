@@ -30,6 +30,7 @@
 - Logique métier de `UtilisateurRoleAPIController` déplacée dans `RoleDelegationService` : l'interface web et l'API
   appliquent les mêmes contrôles à l'ajout et au retrait d'un rôle (utilisateur et rôle existants, rôle délégable)
   #2668
+- Logique métier de `ConnecteurControler` déplacée dans des services #2666
 
 ### Corrections
 
@@ -66,6 +67,7 @@
   d'erreur au lieu d'être effectué ou d'afficher un message incomplet #2668
 - API : le rôle « aucun droit » peut être retiré d'un utilisateur, comme dans l'interface web #2668
 - Interface web : l'ajout d'un rôle ne propose que les entités sur lesquelles on peut modifier les utilisateurs #2668
+- Connecteur : le téléchargement d'un fichier absent affiche une erreur au lieu d'un fichier vide #2666
 
 ### Dépréciations
 
