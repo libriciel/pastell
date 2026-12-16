@@ -27,6 +27,7 @@
 - API : l'ajout d'un fichier sur un dossier, et l'envoi d'un fichier par morceaux sur un connecteur, renvoient les
   erreurs des actions onchange dans `onchange_error_list` #2662
 - Logique métier de `RoleControler` déplacée dans `RoleService` #2665
+- Logique métier de `ConnecteurControler` déplacée dans des services #2666
 
 ### Corrections
 
@@ -55,6 +56,7 @@
   refusé, comme dans l'API #2662
 - API : l'ajout d'un fichier sur un champ qui n'est pas un champ fichier est refusé ; un champ absent de la définition
   reste accepté #2662
+- Connecteur : le téléchargement d'un fichier absent affiche une erreur au lieu d'un fichier vide #2666
 
 ### Dépréciations
 
