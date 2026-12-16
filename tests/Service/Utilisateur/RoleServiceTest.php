@@ -10,6 +10,9 @@ use Pastell\Service\Notification\NotificationService;
 use Pastell\Service\Utilisateur\RoleService;
 use PastellTestCase;
 use RoleSQL;
+use UnrecoverableException;
+use UtilisateurRoleSQL;
+use AnnuaireRoleSQL;
 
 class RoleServiceTest extends PastellTestCase
 {
@@ -128,6 +131,53 @@ class RoleServiceTest extends PastellTestCase
     {
         $this->roleService->deleteRole('autre');
         self::assertNull($this->roleService->getInfo('autre'));
+    }
+
+    public function testDeleteRoleAttributed(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage('Le rôle autre est attribué à des utilisateurs');
+        $this->getObjectInstancier()->getInstance(UtilisateurRoleSQL::class)
+            ->insertRole(1, 'autre', self::ID_E_COL);
+        $this->roleService->deleteRole('autre');
+    }
+
+    public function testDeleteRoleUsedInAnnuaire(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage("Le rôle autre est utilisé dans l'annuaire");
+        $this->getObjectInstancier()->getInstance(AnnuaireRoleSQL::class)
+            ->add('Groupe Test', self::ID_E_COL, self::ID_E_COL, 'autre');
+        $this->roleService->deleteRole('autre');
+    }
+
+    public function testEditRoleNormalisesCode(): void
+    {
+        self::assertSame('mon_role', $this->roleService->editRole("mon \t role", 'Mon rôle', true));
+        self::assertSame('Mon rôle', $this->roleService->getInfo('mon_role')['libelle']);
+    }
+
+    public function testEditRoleKeepsDroits(): void
+    {
+        $this->roleService->editRole('autre', 'Autre libellé', false);
+        self::assertSame(
+            [],
+            $this->getObjectInstancier()->getInstance(RoleSQL::class)->getDroitList('autre')
+        );
+    }
+
+    public function testGetUnrestrictedDroitMap(): void
+    {
+        $roleSQL = $this->getObjectInstancier()->getInstance(RoleSQL::class);
+        $roleSQL->insertDroit('autre', 'entite:lecture');
+        $roleSQL->insertDroit('autre', 'test:lecture');
+        $this->setListPack(['suppl_test' => false]);
+
+        $droit_map = $this->roleService->getUnrestrictedDroitMap('autre');
+
+        self::assertTrue($droit_map['entite:lecture']);
+        self::assertFalse($droit_map['entite:edition']);
+        self::assertArrayNotHasKey('test:lecture', $droit_map);
     }
 
     public function testRolesWithAucunDroit(): void

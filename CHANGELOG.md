@@ -21,6 +21,7 @@
 - Logique métier de `UtilisateurAPIController` déplacée dans des services #2664
 - `MailsecManager` découpé dans les services `MailsecAccessService`, `MailsecReceiptService` et
   `MailsecResponseService` #2661
+- Logique métier de `RoleControler` déplacée dans `RoleService` #2665
 
 ### Corrections
 
