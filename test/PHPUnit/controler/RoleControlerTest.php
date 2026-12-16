@@ -69,6 +69,14 @@ class RoleControlerTest extends ControlerTestCase
         $this->roleControler->doDeleteAction();
     }
 
+    public function testDoDeleteActionRoleAttributed(): void
+    {
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('Le rôle admin est attribué à des utilisateurs');
+        $this->setPostInfo(['role' => 'admin']);
+        $this->roleControler->doDeleteAction();
+    }
+
     public function testDoDetailAction()
     {
         $this->expectException("LastMessageException");

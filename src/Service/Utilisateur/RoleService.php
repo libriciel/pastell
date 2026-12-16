@@ -6,9 +6,11 @@ namespace Pastell\Service\Utilisateur;
 
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
+use AnnuaireRoleSQL;
 use Pastell\Service\Notification\NotificationService;
 use RoleDroit;
 use RoleSQL;
+use UnrecoverableException;
 
 final class RoleService
 {
@@ -17,6 +19,8 @@ final class RoleService
         private readonly RoleDroit $roleDroit,
         private readonly NotificationService $notificationService,
         private readonly DroitService $droitService,
+        private readonly UtilisateurRoleService $utilisateurRoleService,
+        private readonly AnnuaireRoleSQL $annuaireRoleSQL,
     ) {
     }
 
@@ -37,9 +41,29 @@ final class RoleService
         return $this->roleSQL->getInfo($role) ?: null;
     }
 
+    /**
+     * @throws UnrecoverableException
+     */
     public function deleteRole(string $role): void
     {
+        if ($this->utilisateurRoleService->anybodyHasRole($role)) {
+            throw new UnrecoverableException("Le rôle $role est attribué à des utilisateurs");
+        }
+        if ($this->annuaireRoleSQL->getNbByRole($role) > 0) {
+            throw new UnrecoverableException("Le rôle $role est utilisé dans l'annuaire");
+        }
         $this->roleSQL->delete($role);
+    }
+
+    public function editRole(string $role, string $libelle, bool $is_new): string
+    {
+        $role = preg_replace('/\s+/', '_', $role);
+        if ($is_new) {
+            $this->createRole($role, $libelle);
+        } else {
+            $this->saveRole($role, $libelle);
+        }
+        return $role;
     }
 
     public function saveRole(string $role, string $libelle): void
@@ -72,6 +96,13 @@ final class RoleService
             $result[$droit] = true;
         }
         return $result;
+    }
+
+    public function getUnrestrictedDroitMap(string $role): array
+    {
+        return $this->droitService->clearRestrictedDroit(
+            $this->getDroitMap($this->roleDroit->getAllDroit(), $role)
+        );
     }
 
     public function getUnrestrictedDroitList(string $role): array
