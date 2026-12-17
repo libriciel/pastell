@@ -14,6 +14,8 @@
   page d'erreur ou d'un message générique #2660
 - Logique métier de `DocumentAPIController` déplacée dans des services #2648
 - Logique métier de `UtilisateurAPIController` déplacée dans des services #2664
+- `MailsecManager` découpé dans les services `MailsecAccessService`, `MailsecReceiptService` et
+  `MailsecResponseService` #2661
 
 ### Corrections
 
@@ -57,7 +59,12 @@
   services `ExternalAuthenticationService` et `UserLoginService` #2658
 - Méthode `isFieldExposed()` de `MailsecManager` dépréciée au profit du service `MailsecFileService` #2656
 - Méthode `checkRecipientAccess()` de `MailsecManager` dépréciée au profit de
-  `MailsecManager::peekMailsecInfo()` #2656
+  `MailsecAccessService::peekMailsecInfo()` #2656
+- Classe `MailsecManager` dépréciée #2661 :
+  - `getMailsecInfo()`, `peekMailsecInfo()` et `verifyPassword()` au profit de `MailsecAccessService`
+  - `generateReceipt()` et `updateReceipt()` au profit de `MailsecReceiptService`
+  - `checkResponseCanBeEdited()`, `createDocumentResponse()` et `validateResponse()` au profit de
+    `MailsecResponseService`
 - Méthodes `setRequest()`, `getUploadChunkDirectory()`, `getConfig()`, `getRequest()` et `uploadChunk()` de
   `ChunkUploader` dépréciées au profit de `ChunkUploader::receiveChunk()` #2656
 - Méthodes `detailEntite()` et `listEntite()` de `EntiteControler` dépréciées au profit de `detailAction()` #2660

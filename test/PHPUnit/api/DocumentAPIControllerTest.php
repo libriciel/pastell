@@ -4,9 +4,9 @@ use Pastell\File\Chunk\ChunkRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Pastell\Service\Document\DocumentEmailRecipientType;
 use Pastell\Service\Document\DocumentEmailService;
+use Pastell\Service\Mailsec\MailsecResponseService;
 use Pastell\Service\Utilisateur\UserCreationService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
-use Mailsec\MailsecManager;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Utilisateur\RoleService;
@@ -447,7 +447,7 @@ class DocumentAPIControllerTest extends PastellTestCase
         $mailSecInfo->id_e = self::ID_E_COL;
         $mailSecInfo->flux_reponse = 'mailsec-bidir-reponse';
         $mailSecInfo = $this->getObjectInstancier()
-            ->getInstance(MailsecManager::class)
+            ->getInstance(MailsecResponseService::class)
             ->createDocumentResponse($mailSecInfo);
         $id_d_reponse = $mailSecInfo->id_d_reponse;
 
