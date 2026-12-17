@@ -229,6 +229,28 @@ class UtilisateurAPIControllerTest extends PastellTestCase
         );
     }
 
+    public function testEditByLogin(): void
+    {
+        $user_info = $this->getInternalAPI()->patch('/utilisateur', ['login' => 'admin', 'nom' => 'Dupont']);
+        self::assertSame('1', $user_info['id_u']);
+        self::assertSame('admin', $user_info['login']);
+        self::assertSame('Dupont', $user_info['nom']);
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConflictException
+     */
+    public function testEditApiByLogin(): void
+    {
+        $id_u = $this->createApiUser();
+        $user_info = $this->getInternalAPI()->patch('/utilisateur', ['login' => 'api-bot', 'nom' => 'Robot']);
+        self::assertSame((string)$id_u, $user_info['id_u']);
+        self::assertSame('api-bot', $user_info['login']);
+        self::assertSame('Robot', $user_info['nom']);
+        self::assertSame('', $user_info['email']);
+    }
+
     /**
      * @throws UnrecoverableException
      * @throws ConflictException
