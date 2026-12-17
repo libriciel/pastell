@@ -160,6 +160,21 @@ class UtilisateurControlerTest extends ControlerTestCase
         }
     }
 
+    public function testAddTokenWithoutName(): void
+    {
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('Le nom du token est obligatoire');
+        $this->getUtilisateurControler()->doAddTokenAction();
+    }
+
+    public function testAddTokenWithPastDate(): void
+    {
+        $this->setPostInfo(['name' => 'token', 'expiration' => '2022-04-23']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage("La date d'expiration est antérieure à la date d'aujourd'hui");
+        $this->getUtilisateurControler()->doAddTokenAction();
+    }
+
     public function testDeleteToken(): void
     {
         $userTokenService = $this->getObjectInstancier()->getInstance(UserTokenService::class);
@@ -245,6 +260,7 @@ class UtilisateurControlerTest extends ControlerTestCase
     {
         $this->setUpRemoteToken();
         $this->setGetInfo(['id_u' => $this->api_user_id]);
+        $this->setPostInfo(['name' => 'token']);
         try {
             $this->getUtilisateurControler()->doAddTokenAction();
         } catch (Exception $e) {

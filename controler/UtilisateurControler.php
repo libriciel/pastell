@@ -950,9 +950,16 @@ class UtilisateurControler extends PastellControler
         $id_u = $recupGet->get('id_u') ?: $this->getId_u();
         $source = $recupGet->get('source') ?: 'moi';
         $this->verifDroitApi($id_u);
-        $token = $this->getObjectInstancier()
-            ->getInstance(UserTokenService::class)
-            ->createToken($id_u, $recuperateur->get('name'), $recuperateur->get('expiration') ?: null);
+        $name = $recuperateur->get('name') ?: null;
+        $expiration = $recuperateur->get('expiration') ?: null;
+        $userTokenService = $this->getObjectInstancier()->getInstance(UserTokenService::class);
+        try {
+            $userTokenService->validateToken($name, $expiration);
+        } catch (UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect('/Utilisateur/addToken?' . http_build_query(['id_u' => $id_u, 'source' => $source]));
+        }
+        $token = $userTokenService->createToken($id_u, $name, $expiration);
 
         $message = <<<EOT
 La valeur de votre jeton est <strong>$token</strong><br />
