@@ -7,13 +7,13 @@ namespace Pastell\Tests\Command\User;
 use Pastell\Command\User\InvalidatePassword;
 use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Utilisateur\PasswordInvalidationService;
+use Pastell\Service\Utilisateur\UserInfoService;
 use Pastell\Service\Utilisateur\UserPasswordService;
 use Pastell\Service\Utilisateur\UserTokenService;
 use PastellTestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use UserTokenSQL;
-use UtilisateurSQL;
 
 final class InvalidatePasswordTest extends PastellTestCase
 {
@@ -27,7 +27,7 @@ final class InvalidatePasswordTest extends PastellTestCase
         parent::setUp();
         $this->commandTester = new CommandTester(new InvalidatePassword(
             $this->getObjectInstancier()->getInstance(PasswordInvalidationService::class),
-            $this->getObjectInstancier()->getInstance(UtilisateurSQL::class),
+            $this->getObjectInstancier()->getInstance(UserInfoService::class),
             $this->getObjectInstancier()->getInstance(EntityInfoService::class),
         ));
         $this->userPasswordService = $this->getObjectInstancier()->getInstance(UserPasswordService::class);

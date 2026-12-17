@@ -8,12 +8,12 @@ use Pastell\Command\BaseCommand;
 use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Utilisateur\PasswordInvalidationService;
+use Pastell\Service\Utilisateur\UserInfoService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
-use UtilisateurSQL;
 
 #[AsCommand(
     name: 'app:user:invalidate-password',
@@ -32,7 +32,7 @@ final class InvalidatePassword extends BaseCommand
 
     public function __construct(
         private readonly PasswordInvalidationService $passwordInvalidationService,
-        private readonly UtilisateurSQL $utilisateurSQL,
+        private readonly UserInfoService $userInfoService,
         private readonly EntityInfoService $entityInfoService,
     ) {
         parent::__construct();
@@ -84,8 +84,8 @@ final class InvalidatePassword extends BaseCommand
 
     private function invalidateUser(string $login, bool $with_tokens): int
     {
-        $user_info = $this->utilisateurSQL->getInfoByLogin($login);
-        if (!$user_info) {
+        $user_info = $this->userInfoService->getInfoByLogin($login);
+        if ($user_info === null) {
             $this->getIO()->error(sprintf("L'utilisateur %s n'existe pas", $login));
             return Command::FAILURE;
         }

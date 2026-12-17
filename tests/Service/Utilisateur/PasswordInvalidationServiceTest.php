@@ -7,6 +7,7 @@ namespace Pastell\Tests\Service\Utilisateur;
 use ConflictException;
 use Pastell\Service\Utilisateur\PasswordInvalidationService;
 use Pastell\Service\Utilisateur\PasswordInvalidationStatus;
+use Pastell\Service\Utilisateur\SessionStatus;
 use Pastell\Service\Utilisateur\UserCreationService;
 use Pastell\Service\Utilisateur\UserPasswordService;
 use Pastell\Service\Utilisateur\UserTokenService;
@@ -75,13 +76,30 @@ final class PasswordInvalidationServiceTest extends PastellTestCase
     public function testSessionInvalidated(): void
     {
         $connected_at = time() - 10;
-        self::assertFalse($this->passwordInvalidationService->isSessionInvalidated($this->id_u, $connected_at));
+        self::assertSame(
+            SessionStatus::VALID,
+            $this->passwordInvalidationService->getSessionStatus($this->id_u, $connected_at)
+        );
 
         $this->passwordInvalidationService->invalidate($this->id_u);
 
-        self::assertTrue($this->passwordInvalidationService->isSessionInvalidated($this->id_u, $connected_at));
-        self::assertFalse($this->passwordInvalidationService->isSessionInvalidated($this->id_u, time() + 10));
-        self::assertFalse($this->passwordInvalidationService->isSessionInvalidated(1, $connected_at));
+        self::assertSame(
+            SessionStatus::INVALIDATED,
+            $this->passwordInvalidationService->getSessionStatus($this->id_u, $connected_at)
+        );
+        self::assertSame(
+            SessionStatus::VALID,
+            $this->passwordInvalidationService->getSessionStatus($this->id_u, time() + 10)
+        );
+        self::assertSame(SessionStatus::VALID, $this->passwordInvalidationService->getSessionStatus(1, $connected_at));
+    }
+
+    public function testSessionDisabled(): void
+    {
+        $this->getObjectInstancier()->getInstance(UtilisateurSQL::class)->disable($this->id_u);
+
+        self::assertSame(SessionStatus::DISABLED, $this->passwordInvalidationService->getSessionStatus($this->id_u, 0));
+        self::assertSame(SessionStatus::DISABLED, $this->passwordInvalidationService->getSessionStatus(42, 0));
     }
 
     public function testInvalidateByEntity(): void
@@ -154,6 +172,9 @@ final class PasswordInvalidationServiceTest extends PastellTestCase
             $this->passwordInvalidationService->invalidate($this->id_u)
         );
         self::assertFalse($this->userPasswordService->verifyPassword($this->id_u, self::PASSWORD));
-        self::assertTrue($this->passwordInvalidationService->isSessionInvalidated($this->id_u, $connected_at));
+        self::assertSame(
+            SessionStatus::INVALIDATED,
+            $this->passwordInvalidationService->getSessionStatus($this->id_u, $connected_at)
+        );
     }
 }

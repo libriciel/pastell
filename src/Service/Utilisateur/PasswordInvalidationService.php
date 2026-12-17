@@ -22,7 +22,26 @@ final class PasswordInvalidationService
 
     public function invalidate(int $id_u, bool $with_tokens = false): PasswordInvalidationStatus
     {
-        return $this->invalidateUser($id_u, $with_tokens);
+        $user_info = $this->utilisateurSQL->getInfo($id_u);
+        if (!$user_info) {
+            return PasswordInvalidationStatus::NOT_FOUND;
+        }
+        $this->utilisateurSQL->updatePasswordHash($id_u, '');
+        $this->utilisateurSQL->clearPasswordResetToken($id_u);
+        $this->utilisateurSQL->setSessionInvalidatedAt($id_u, gmdate('Y-m-d H:i:s'));
+        $message = "Mot de passe de {$user_info['login']} ({$id_u}) invalidé";
+        if ($with_tokens) {
+            $this->userTokenSQL->deleteAllForUser($id_u);
+            $message .= ' et jetons API supprimés';
+        }
+        $this->journalEntryService->addActionAutomatique(
+            JournalEventType::USER_MODIFICATION,
+            (int)$user_info['id_e'],
+            JournalEntryService::NO_ID_D,
+            'mot de passe invalidé',
+            $message,
+        );
+        return PasswordInvalidationStatus::INVALIDATED;
     }
 
     public function invalidateByEntity(
@@ -50,41 +69,24 @@ final class PasswordInvalidationService
         return $this->invalidateList($this->utilisateurSQL->getAllIds(), $with_tokens);
     }
 
-    public function isSessionInvalidated(int $id_u, int $connected_at): bool
-    {
-        $session_invalidated_at = $this->utilisateurSQL->getSessionInvalidatedAt($id_u);
-        return $session_invalidated_at !== null && $connected_at <= strtotime($session_invalidated_at . ' UTC');
-    }
-
-    private function invalidateUser(int $id_u, bool $with_tokens): PasswordInvalidationStatus
+    public function getSessionStatus(int $id_u, int $connected_at): SessionStatus
     {
         $user_info = $this->utilisateurSQL->getInfo($id_u);
         if (!$user_info) {
-            return PasswordInvalidationStatus::NOT_FOUND;
+            return SessionStatus::DISABLED;
         }
-        $this->utilisateurSQL->updatePasswordHash($id_u, '');
-        $this->utilisateurSQL->clearPasswordResetToken($id_u);
-        $this->utilisateurSQL->setSessionInvalidatedAt($id_u, gmdate('Y-m-d H:i:s'));
-        $message = "Mot de passe de {$user_info['login']} ({$id_u}) invalidé";
-        if ($with_tokens) {
-            $this->userTokenSQL->deleteAllForUser($id_u);
-            $message .= ' et jetons API supprimés';
+        $session_invalidated_at = $user_info['session_invalidated_at'];
+        if ($session_invalidated_at && $connected_at <= strtotime($session_invalidated_at . ' UTC')) {
+            return SessionStatus::INVALIDATED;
         }
-        $this->journalEntryService->addActionAutomatique(
-            JournalEventType::USER_MODIFICATION,
-            (int)$user_info['id_e'],
-            JournalEntryService::NO_ID_D,
-            'mot de passe invalidé',
-            $message,
-        );
-        return PasswordInvalidationStatus::INVALIDATED;
+        return $user_info['is_enabled'] ? SessionStatus::VALID : SessionStatus::DISABLED;
     }
 
     private function invalidateList(array $user_id_list, bool $with_tokens): int
     {
         $invalidated_count = 0;
         foreach ($user_id_list as $id_u) {
-            if ($this->invalidateUser($id_u, $with_tokens) === PasswordInvalidationStatus::INVALIDATED) {
+            if ($this->invalidate($id_u, $with_tokens) === PasswordInvalidationStatus::INVALIDATED) {
                 ++$invalidated_count;
             }
         }
