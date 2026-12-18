@@ -2511,6 +2511,14 @@
                 "Key": "",
                 "Default": "0",
                 "Extra": ""
+            },
+            "session_invalidated_at": {
+                "Field": "session_invalidated_at",
+                "Type": "datetime",
+                "Null": "YES",
+                "Key": "",
+                "Default": null,
+                "Extra": ""
             }
         },
         "Index": {

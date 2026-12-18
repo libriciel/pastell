@@ -361,4 +361,28 @@ SQL;
         $this->query($sql, $login, $email, $mail_verif_password);
         return (int)$this->lastInsertId();
     }
+
+    public function getAllIds(): array
+    {
+        $sql = <<<SQL
+SELECT id_u FROM utilisateur
+SQL;
+        return array_map('intval', $this->queryOneCol($sql));
+    }
+
+    public function clearPasswordResetToken(int $id_u): void
+    {
+        $sql = <<<SQL
+UPDATE utilisateur SET mail_verif_password = '' WHERE id_u = ?
+SQL;
+        $this->query($sql, $id_u);
+    }
+
+    public function setSessionInvalidatedAt(int $id_u, string $date): void
+    {
+        $sql = <<<SQL
+UPDATE utilisateur SET session_invalidated_at = ? WHERE id_u = ?
+SQL;
+        $this->query($sql, $date, $id_u);
+    }
 }

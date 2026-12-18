@@ -14,6 +14,8 @@ use Pastell\Service\LoginPageConfigurationService;
 use Pastell\Service\Menu\HelpUrlService;
 use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\Service\Module\ModuleListService;
+use Pastell\Service\Utilisateur\PasswordInvalidationService;
+use Pastell\Service\Utilisateur\SessionStatus;
 use Pastell\Service\Utilisateur\UserInfoService;
 use Pastell\Service\Utilisateur\UtilisateurEntiteService;
 use Pastell\ViewModel\DeleteConfirmation;
@@ -35,7 +37,17 @@ class PastellControler extends Controler
             }
             $this->redirect('/Connexion/connexion?request_uri=' . urlencode($request_uri));
         }
-        if (!$this->getInstance(UserInfoService::class)->isEnabled((int)$this->getId_u())) {
+        $sessionStatus = $this->getInstance(PasswordInvalidationService::class)->getSessionStatus(
+            (int)$this->getId_u(),
+            $this->getAuthentification()->getConnectedAt(),
+        );
+        if ($sessionStatus === SessionStatus::INVALIDATED) {
+            $this->getAuthentification()->deconnexion();
+            $this->getInstance(CSRFToken::class)->deleteToken();
+            $this->setLastError('Votre session a été invalidée, veuillez vous reconnecter');
+            $this->redirect('/Connexion/connexion?request_uri=' . urlencode($_SERVER['REQUEST_URI']));
+        }
+        if ($sessionStatus === SessionStatus::DISABLED) {
             $request_uri = $_SERVER['REQUEST_URI'];
             $this->setLastError('Votre compte a été désactivé');
             $this->redirect('/Connexion/connexion?request_uri=' . urlencode($request_uri));

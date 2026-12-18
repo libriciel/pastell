@@ -2,6 +2,11 @@
 
 ## [4.1.27] - 2027-01-04
 
+### Ajouts
+
+- Commande `app:user:invalidate-password` pour invalider le mot de passe, les sessions (et optionnellement les jetons
+  API) d'un utilisateur, des utilisateurs d'une entité (et de ses entités filles) ou de tous les utilisateurs #2659
+
 ### Évolutions
 
 - Configuration de la page de connexion : une configuration qui n'est pas un JSON valide est refusée #2653
