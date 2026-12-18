@@ -25,6 +25,9 @@ use Pastell\ViewModel\DeleteConfirmation;
 
 class ConnecteurControler extends PastellControler
 {
+    /**
+     * @deprecated 4.1.27 Use ConnecteurDefinitionService instead
+     */
     protected function getConnecteurDefinitionFile(): ConnecteurDefinitionFiles
     {
         return $this->getInstance(ConnecteurDefinitionFiles::class);

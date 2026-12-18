@@ -95,6 +95,8 @@
 - Méthodes `getAll()`, `externalDataAction()`, `patchExternalData()`, `getFichier()`, `postFile()`,
   `receiveFileAction()`, `actionAction()` et `postChunk()` de `DocumentAPIController` dépréciées au profit de `get()`,
   `post()` et `patch()` #2648
+- Méthode `getConnecteurDefinitionFile()` de `ConnecteurControler` dépréciée au profit du service
+  `ConnecteurDefinitionService` #2666
 
 ### Sécurité
 
@@ -111,6 +113,9 @@
 - Faille de contrôle d'accès sur l'envoi de fichier par morceaux depuis l'interface web : champ non modifiable ou
   dossier qui ne peut plus être modifié
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2662
+- Faille de contrôle d'accès sur la création d'un connecteur global ou d'un connecteur de l'entité racine depuis
+  l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2666
 
 ## [4.1.26] - 2026-12-07
 
