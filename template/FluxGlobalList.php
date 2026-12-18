@@ -1,6 +1,10 @@
 <?php
 
-/** @var Gabarit $this */
+/**
+ * @var Gabarit $this
+ * @var array $global_connecteur_list
+ * @var int $id_e
+ */
 ?>
 <div class="box">
 
@@ -13,14 +17,14 @@
 <?php
 $i = 0;
 
-foreach ($all_connecteur_type as $connecteur_type => $global_connecteur) :
+foreach ($global_connecteur_list as $connecteur_type => $connecteur_info) :
     ?>
     <tr>
         <td><?php echo $connecteur_type;?></td>
         <td>
-            <?php if ($global_connecteur) : ?>
-            <a href='<?php $this->url("Connecteur/edition?id_ce={$all_flux_global[$connecteur_type][0]['id_ce']}") ?>'><?php hecho($all_flux_global[$connecteur_type][0]['libelle']) ?></a>
-                &nbsp;(<?php hecho($all_flux_global[$connecteur_type][0]['id_connecteur']) ?>)
+            <?php if ($connecteur_info) : ?>
+            <a href='<?php $this->url("Connecteur/edition?id_ce={$connecteur_info['id_ce']}") ?>'><?php hecho($connecteur_info['libelle']) ?></a>
+                &nbsp;(<?php hecho($connecteur_info['id_connecteur']) ?>)
             <?php else :?>
             AUCUN
             <?php endif;?>  
