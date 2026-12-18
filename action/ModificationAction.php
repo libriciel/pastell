@@ -1,9 +1,11 @@
 <?php
 
+use Pastell\Service\Document\DocumentFieldEditabilityService;
+
 class ModificationAction extends ActionExecutor
 {
     public const ACTION_ID = 'modification';
-    private const ACTION_MESSAGE = 'Modification du document';
+    public const ACTION_MESSAGE = 'Modification du document';
 
     /**
      * @return bool
@@ -100,44 +102,13 @@ class ModificationAction extends ActionExecutor
     }
 
     /**
-     * @param $id_e
-     * @param $id_d
-     * @return bool|mixed
      * @throws ForbiddenException
+     * @throws NotFoundException
      */
-    private function getEditableContent($id_e, $id_d)
+    private function verifFieldIsEditable($id_e, $id_d, $field_name): void
     {
-        //creation/modification => si editable_content, on prend editable_content,
-        // sinon, pas de editable_content (et tout est permis)
-        //autre action => on prends editable_content,
-        // sinon, rien n'est editable (et on lance une erreur)
-        $type_document = $this->getDocument()->getInfo($id_d)['type'];
-        $last_action = $this->getDocumentActionEntiteSQL()->getLastActionNotModif($id_e, $id_d);
-        $editable_content = $this->getDocumentTypeFactory()
-            ->getFluxDocumentType($type_document)->getAction()->getEditableContent($last_action);
-
-        if ((! in_array($last_action, ["creation","modification"])) && ! $editable_content) {
-            throw new ForbiddenException("Ce document n'est pas modifiable");
-        }
-
-        return $editable_content;
-    }
-
-    /**
-     * @param $id_e
-     * @param $id_d
-     * @param $field_name
-     * @throws ForbiddenException
-     */
-    private function verifFieldIsEditable($id_e, $id_d, $field_name)
-    {
-        $editable_content = $this->getEditableContent($id_e, $id_d);
-        if (! $editable_content) {
-            return;
-        }
-        if (! in_array($field_name, $editable_content)) {
-            throw new ForbiddenException("Le contenu de $field_name n'est pas éditable");
-        }
+        $this->objectInstancier->getInstance(DocumentFieldEditabilityService::class)
+            ->checkFieldIsEditable((int) $id_e, (string) $id_d, (string) $field_name);
     }
 
     public function updateJobQueueAfterExecution(): bool

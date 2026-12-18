@@ -11,8 +11,10 @@ use DocumentCreationService;
 use DocumentModificationService;
 use DonneesFormulaireFactory;
 use ForbiddenException;
+use ModificationAction;
 use Pastell\Service\Connecteur\ConnecteurActionService;
 use Pastell\Service\Connecteur\ConnecteurInfoService;
+use Pastell\Service\Document\DocumentFieldEditabilityService;
 use Pastell\Service\DonneesFormulaire\DonneesFormulaireFileService;
 use PastellTestCase;
 use SendFileToBrowser;
@@ -56,13 +58,15 @@ final class DonneesFormulaireFileServiceTest extends PastellTestCase
 
     private function getDonneesFormulaireFileServiceWith(
         DocumentModificationService $documentModificationService,
+        string $last_message = 'action already running',
     ): DonneesFormulaireFileService {
         $actionExecutorFactory = $this->createMock(ActionExecutorFactory::class);
-        $actionExecutorFactory->method('getLastMessage')->willReturn('action already running');
+        $actionExecutorFactory->method('getLastMessage')->willReturn($last_message);
         return new DonneesFormulaireFileService(
             $this->getObjectInstancier()->getInstance(DonneesFormulaireFactory::class),
             $actionExecutorFactory,
             $documentModificationService,
+            $this->getObjectInstancier()->getInstance(DocumentFieldEditabilityService::class),
             $this->getObjectInstancier()->getInstance(ConnecteurInfoService::class),
             $this->getObjectInstancier()->getInstance(ConnecteurActionService::class),
             $this->getObjectInstancier()->getInstance(TmpFolder::class),
@@ -139,6 +143,67 @@ final class DonneesFormulaireFileServiceTest extends PastellTestCase
         self::assertCount(1, $onChangeActionResultList);
         self::assertFalse($onChangeActionResultList[0]->success);
         self::assertSame('action already running', $onChangeActionResultList[0]->message);
+    }
+
+    public function testOnChangeSuccessMessage(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+        $documentModificationService = $this->createMock(DocumentModificationService::class);
+        $documentModificationService->method('addFile')->willReturn(true);
+
+        $onChangeActionResultList = $this
+            ->getDonneesFormulaireFileServiceWith($documentModificationService, "onchange message\n")
+            ->addFileToDocument(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'fichier', 'a.pdf', self::FIXTURE_PATH);
+
+        self::assertCount(1, $onChangeActionResultList);
+        self::assertTrue($onChangeActionResultList[0]->success);
+        self::assertSame('onchange message', $onChangeActionResultList[0]->message);
+    }
+
+    public function testModificationMessageIgnored(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+        $documentModificationService = $this->createMock(DocumentModificationService::class);
+        $documentModificationService->method('addFile')->willReturn(true);
+
+        $onChangeActionResultList = $this
+            ->getDonneesFormulaireFileServiceWith($documentModificationService, ModificationAction::ACTION_MESSAGE)
+            ->addFileToDocument(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'fichier', 'a.pdf', self::FIXTURE_PATH);
+
+        self::assertSame([], $onChangeActionResultList);
+    }
+
+    public function testOnChangeForbiddenException(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+        $donneesFormulaire = $this->getDonneesFormulaireFactory()->get($id_d);
+        $documentModificationService = $this->createMock(DocumentModificationService::class);
+        $documentModificationService->method('addFile')->willReturnCallback(
+            static function ($id_e, $id_u, $id_d, $field, $num, $file_name, $file_path) use ($donneesFormulaire) {
+                $donneesFormulaire->addFileFromCopy($field, $file_name, $file_path, $num);
+                throw new ForbiddenException('onchange forbidden');
+            }
+        );
+
+        $onChangeActionResultList = $this->getDonneesFormulaireFileServiceWith($documentModificationService)
+            ->addFileToDocument(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'fichier', 'a.pdf', self::FIXTURE_PATH);
+
+        self::assertSame(['a.pdf'], $this->getDonneesFormulaireFactory()->get($id_d)->get('fichier'));
+        self::assertCount(1, $onChangeActionResultList);
+        self::assertFalse($onChangeActionResultList[0]->success);
+        self::assertSame('onchange forbidden', $onChangeActionResultList[0]->message);
+    }
+
+    public function testForbiddenNotStored(): void
+    {
+        $id_d = $this->createDocument('test')['id_d'];
+        $documentModificationService = $this->createMock(DocumentModificationService::class);
+        $documentModificationService->method('addFile')->willThrowException(new ForbiddenException('forbidden'));
+
+        $this->expectException(ForbiddenException::class);
+        $this->expectExceptionMessage('forbidden');
+        $this->getDonneesFormulaireFileServiceWith($documentModificationService)
+            ->addFileToDocument(self::ID_E_COL, self::ID_U_ADMIN, $id_d, 'fichier', 'a.pdf', self::FIXTURE_PATH);
     }
 
     public function testAddFileNormalisedName(): void

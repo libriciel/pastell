@@ -11,9 +11,11 @@ use DonneesFormulaireException;
 use DonneesFormulaireFactory;
 use Exception;
 use ForbiddenException;
+use ModificationAction;
 use NotFoundException;
 use Pastell\Service\Connecteur\ConnecteurActionService;
 use Pastell\Service\Connecteur\ConnecteurInfoService;
+use Pastell\Service\Document\DocumentFieldEditabilityService;
 use SendFileToBrowser;
 use TmpFolder;
 use UnrecoverableException;
@@ -28,6 +30,7 @@ final class DonneesFormulaireFileService
         private readonly DonneesFormulaireFactory $donneesFormulaireFactory,
         private readonly ActionExecutorFactory $actionExecutorFactory,
         private readonly DocumentModificationService $documentModificationService,
+        private readonly DocumentFieldEditabilityService $documentFieldEditabilityService,
         private readonly ConnecteurInfoService $connecteurInfoService,
         private readonly ConnecteurActionService $connecteurActionService,
         private readonly TmpFolder $tmpFolder,
@@ -53,8 +56,9 @@ final class DonneesFormulaireFileService
         ?int $file_num = null,
     ): array {
         $file_num = $this->getFileNum($this->donneesFormulaireFactory->get($id_d), $field, $file_num);
+        // Checked beforehand: an exception raised by the modification action then comes from an onchange action
+        $this->documentFieldEditabilityService->checkFieldIsEditable($id_e, $id_d, $field);
         try {
-            // The modification action checks that the field is editable and runs the onchange actions
             $is_success = (bool) $this->documentModificationService->addFile(
                 $id_e,
                 $id_u,
@@ -64,24 +68,38 @@ final class DonneesFormulaireFileService
                 $file_name,
                 $file_path
             );
-        } catch (ForbiddenException | NotFoundException $exception) {
-            throw $exception;
         } catch (Exception $exception) {
             // A failing onchange action exception is rethrown although the file has been stored
-            return $this->getOnChangeFailure($id_d, $field, $file_num, $file_path, $exception->getMessage());
+            if ($this->isFileStored($id_d, $field, $file_num, $file_path)) {
+                return [new OnChangeActionResult(false, $exception->getMessage())];
+            }
+            if ($exception instanceof ForbiddenException || $exception instanceof NotFoundException) {
+                throw $exception;
+            }
+            throw new UnrecoverableException($exception->getMessage(), 0, $exception);
         }
-        // On success, the last message is the one of the modification action, not of the onchange actions
+        // The modification action concatenates the onchange action messages into its last message
+        $message = trim((string) $this->actionExecutorFactory->getLastMessage());
         if ($is_success) {
-            return [];
+            return $this->getOnChangeSuccess($message);
         }
         // A failing onchange action returns false although the file has been stored
-        return $this->getOnChangeFailure(
-            $id_d,
-            $field,
-            $file_num,
-            $file_path,
-            (string) $this->actionExecutorFactory->getLastMessage()
-        );
+        if (!$this->isFileStored($id_d, $field, $file_num, $file_path)) {
+            throw new UnrecoverableException($message);
+        }
+        return [new OnChangeActionResult(false, $message)];
+    }
+
+    /**
+     * @return OnChangeActionResult[]
+     */
+    private function getOnChangeSuccess(string $message): array
+    {
+        // Without onchange action message, the last message is the one of the modification action
+        if ($message === '' || $message === ModificationAction::ACTION_MESSAGE) {
+            return [];
+        }
+        return [new OnChangeActionResult(true, $message)];
     }
 
     /**
@@ -116,24 +134,6 @@ final class DonneesFormulaireFileService
             );
         }
         return $result_list;
-    }
-
-    /**
-     * @return OnChangeActionResult[]
-     * @throws NotFoundException
-     * @throws UnrecoverableException
-     */
-    private function getOnChangeFailure(
-        string $id_d,
-        string $field,
-        int $file_num,
-        string $file_path,
-        string $message,
-    ): array {
-        if (!$this->isFileStored($id_d, $field, $file_num, $file_path)) {
-            throw new UnrecoverableException($message);
-        }
-        return [new OnChangeActionResult(false, $message)];
     }
 
     /**
