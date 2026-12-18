@@ -671,10 +671,31 @@ class S2low extends TdtConnecteur
                 }
                 $data[$key] = $value;
             }
+            $nb_reponses = 0;
+            $errors = [];
             foreach ($data as $reponse) {
-                $this->getDocumentPrefecture($reponse);
+                try {
+                    $this->getDocumentPrefecture($reponse);
+                    $nb_reponses++;
+                } catch (Throwable $e) {
+                    $error = sprintf(
+                        'Réponse de la préfecture %s : %s',
+                        $reponse['id'] ?? '',
+                        $e->getMessage()
+                    );
+                    $this->getLogger()->error($error);
+                    $errors[] = $error;
+                }
             }
-            return count($data);
+            if ($errors) {
+                throw new S2lowException(sprintf(
+                    "%d réponse(s) de la préfecture récupérée(s), %d en erreur :\n%s",
+                    $nb_reponses,
+                    count($errors),
+                    implode("\n", $errors)
+                ));
+            }
+            return $nb_reponses;
         }
 
         throw new S2lowException("S2low ne retourne pas de Réponse de la préfecture");
@@ -702,11 +723,19 @@ class S2low extends TdtConnecteur
             );
         }
 
+        $unique_id = $reponse['unique_id'] ?? null;
+        if (!is_string($unique_id) || $unique_id === '') {
+            throw new S2lowException("L'identifiant unique de l'acte est absent");
+        }
+        $nature_int = $this->getIntNatureActe(substr($unique_id, -2));
+
         $acteDocumentId = $this->objectInstancier
             ->getInstance(DocumentIndexSQL::class)
-            ->getByFieldValue('acte_unique_id', $reponse['unique_id']);
+            ->getByFieldValue('acte_unique_id', $unique_id);
 
         $id_e = $this->getEntiteForReponsePrefecture($acteDocumentId);
+
+        $reponse_prefecture_content = $this->getReponsePrefecture($reponse['id']);
 
         $documentCreationService = $this->objectInstancier->getInstance(DocumentCreationService::class);
         $new_id_d = $documentCreationService->createDocumentWithoutAuthorizationChecking(
@@ -718,7 +747,6 @@ class S2low extends TdtConnecteur
         $donneesFormulaire = $this->objectInstancier->getInstance(DonneesFormulaireFactory::class)->get($new_id_d);
 
         $type = $this->getLibelleType($reponse['type']);
-        $nature_int = $this->getIntNatureActe(substr($reponse['unique_id'], -2));
 
         $donneesFormulaire->setData('acte_nature', $nature_int);
         $donneesFormulaire->setData('numero_de_lacte', $reponse['number']);
@@ -736,8 +764,7 @@ class S2low extends TdtConnecteur
 
             $linksToDocuments = [];
             if ($acteDocument->get('reponse_prefecture_file')) {
-                $file_content = $acteDocument->getFileContent('reponse_prefecture_file');
-                $linksToDocuments = json_decode($file_content, true);
+                $linksToDocuments = json_decode($acteDocument->getFileContent('reponse_prefecture_file'), true);
             }
             $linksToDocuments[$reponse['type']] = sprintf("/Document/detail?id_d=%s&id_e=%s", $new_id_d, $id_e);
             $acteDocument->addFileFromData(
@@ -748,11 +775,9 @@ class S2low extends TdtConnecteur
             $acteDocument->setData('has_reponse_prefecture', true);
         }
 
-        $file_content = $this->getReponsePrefecture($reponse['id']);
-
         $donneesFormulaire->setData("has_{$type}", true);
         $donneesFormulaire->setData('date', date('Y-m-d H:i:m'));
-        $donneesFormulaire->addFileFromData('reponse_prefecture', "{$type}.tar.gz", $file_content);
+        $donneesFormulaire->addFileFromData('reponse_prefecture', "{$type}.tar.gz", $reponse_prefecture_content);
 
         $file_path = $donneesFormulaire->getFilePath('reponse_prefecture');
 
