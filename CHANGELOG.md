@@ -26,6 +26,7 @@
   onchange d'un connecteur sont aussi exécutées depuis l'API #2662
 - API : l'ajout d'un fichier sur un dossier, et l'envoi d'un fichier par morceaux sur un connecteur, renvoient les
   erreurs des actions onchange dans `onchange_error_list` #2662
+- Logique métier de `RoleControler` déplacée dans `RoleService` #2665
 
 ### Corrections
 

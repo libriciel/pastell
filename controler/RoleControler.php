@@ -4,12 +4,11 @@ use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Utilisateur\RoleService;
-use Pastell\Service\Utilisateur\UtilisateurRoleService;
 use Pastell\Service\Menu\MenuGaucheService;
 
 class RoleControler extends PastellControler
 {
-    public function _beforeAction()
+    public function _beforeAction(): void
     {
         parent::_beforeAction();
         $this->setMenuGaucheSelect(MenuGaucheService::ROLE_INDEX);
@@ -21,7 +20,7 @@ class RoleControler extends PastellControler
      * @throws LastErrorException
      * @throws NotFoundException
      */
-    public function indexAction()
+    public function indexAction(): void
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_ROLE, DroitType::LECTURE);
         $this->setViewParameter('allRole', $this->getInstance(RoleService::class)->getAllRole());
@@ -38,25 +37,17 @@ class RoleControler extends PastellControler
      * @throws LastErrorException
      * @throws NotFoundException
      */
-    public function detailAction()
+    public function detailAction(): void
     {
+        $role = (string)$this->getGetInfo()->get('role');
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_ROLE, DroitType::LECTURE);
-        $this->setViewParameter('role', $this->getGetInfo()->get('role'));
+        $roleService = $this->getInstance(RoleService::class);
+        $this->setViewParameter('role', $role);
         $this->setRootDroitViewParameter(DroitService::DROIT_ROLE, DroitType::EDITION);
-        $this->setViewParameter('role_info', $this->getInstance(RoleService::class)->getInfo((string)$this->getViewParameterByKey('role')));
-
-        /** @var RoleDroit $roleDroit */
-        $roleDroit = $this->getInstance(RoleDroit::class);
-
-        $all_droit = $roleDroit->getAllDroit();
-        $all_droit_sql = $this->getInstance(RoleService::class)->getDroitMap(
-            $all_droit,
-            (string)$this->getViewParameterByKey('role')
-        );
-        $this->setViewParameter('all_droit_utilisateur', $this->getObjectInstancier()->getInstance(DroitService::class)->clearRestrictedDroit($all_droit_sql));
-
-        $this->setViewParameter('page_title', "Gestion du rôle {$this->getViewParameterByKey('role')} et des droits associés");
-        $this->setViewParameter('template_milieu', "RoleDetail");
+        $this->setViewParameter('role_info', $roleService->getInfo($role));
+        $this->setViewParameter('all_droit_utilisateur', $roleService->getUnrestrictedDroitMap($role));
+        $this->setViewParameter('page_title', "Gestion du rôle $role et des droits associés");
+        $this->setViewParameter('template_milieu', 'RoleDetail');
         $this->renderDefault();
     }
 
@@ -89,24 +80,19 @@ class RoleControler extends PastellControler
      * @throws LastMessageException
      * @throws LastErrorException
      */
-    public function doEditionAction()
+    public function doEditionAction(): void
     {
+        $role = (string)$this->getPostInfo()->get('role');
+        $libelle = (string)$this->getPostInfo()->get('libelle');
+        $is_new = (bool)$this->getPostInfo()->get('nouveau');
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_ROLE, DroitType::EDITION);
-        $role = $this->getPostInfo()->get('role');
-        $role = preg_replace("/\s+/", "_", $role);
-        $libelle = $this->getPostInfo()->get('libelle');
 
         if (empty($libelle) || empty($role)) {
-            $this->setLastError("Les deux champs sont obligatoires");
-            $this->redirect("/Role/edition");
+            $this->setLastError('Les deux champs sont obligatoires');
+            $this->redirect('/Role/edition');
         }
 
-        $roleService = $this->getInstance(RoleService::class);
-        if ($this->getPostInfo()->get('nouveau')) {
-            $roleService->createRole((string)$role, (string)$libelle);
-        } else {
-            $roleService->saveRole((string)$role, (string)$libelle);
-        }
+        $role = $this->getInstance(RoleService::class)->editRole($role, $libelle, $is_new);
         $this->redirect("/Role/detail?role=$role");
     }
 
@@ -114,31 +100,26 @@ class RoleControler extends PastellControler
      * @throws LastMessageException
      * @throws LastErrorException
      */
-    public function doDeleteAction()
+    public function doDeleteAction(): void
     {
+        $role = (string)$this->getPostInfo()->get('role');
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_ROLE, DroitType::EDITION);
-        $role = $this->getPostInfo()->get('role');
 
-        if ($this->getInstance(UtilisateurRoleService::class)->anybodyHasRole($role)) {
-            $this->setLastError("Le rôle $role est attribué à des utilisateurs");
+        try {
+            $this->getInstance(RoleService::class)->deleteRole($role);
+        } catch (UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
             $this->redirect("/Role/detail?role=$role");
         }
-
-        if ($this->getInstance(AnnuaireRoleSQL::class)->getNbByRole($role) > 0) {
-            $this->setLastError("Le rôle $role est utilisé dans l'annuaire");
-            $this->redirect("/Role/detail?role=$role");
-        }
-
-        $this->getInstance(RoleService::class)->deleteRole((string)$role);
         $this->setLastMessage("Le rôle $role a été supprimé");
-        $this->redirect("/Role/index");
+        $this->redirect('/Role/index');
     }
 
     /**
      * @throws LastMessageException
      * @throws LastErrorException
      */
-    public function doDetailAction()
+    public function doDetailAction(): void
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_ROLE, DroitType::EDITION);
         $role = $this->getPostInfo()->get('role');
