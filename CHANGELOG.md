@@ -27,6 +27,9 @@
 - API : l'ajout d'un fichier sur un dossier, et l'envoi d'un fichier par morceaux sur un connecteur, renvoient les
   erreurs des actions onchange dans `onchange_error_list` #2662
 - Logique métier de `RoleControler` déplacée dans `RoleService` #2665
+- Logique métier de `UtilisateurRoleAPIController` déplacée dans `RoleDelegationService` : l'interface web et l'API
+  appliquent les mêmes contrôles à l'ajout et au retrait d'un rôle (utilisateur et rôle existants, rôle délégable)
+  #2668
 
 ### Corrections
 
@@ -59,6 +62,10 @@
   refusé, comme dans l'API #2662
 - API : l'ajout d'un fichier sur un champ qui n'est pas un champ fichier est refusé ; un champ absent de la définition
   reste accepté #2662
+- Interface web : l'ajout ou le retrait d'un rôle pour un utilisateur ou un rôle inexistant affiche un message
+  d'erreur au lieu d'être effectué ou d'afficher un message incomplet #2668
+- API : le rôle « aucun droit » peut être retiré d'un utilisateur, comme dans l'interface web #2668
+- Interface web : l'ajout d'un rôle ne propose que les entités sur lesquelles on peut modifier les utilisateurs #2668
 
 ### Dépréciations
 
@@ -97,6 +104,8 @@
 - Méthodes `getAll()`, `externalDataAction()`, `patchExternalData()`, `getFichier()`, `postFile()`,
   `receiveFileAction()`, `actionAction()` et `postChunk()` de `DocumentAPIController` dépréciées au profit de `get()`,
   `post()` et `patch()` #2648
+- Méthodes `addSeveralAction()` et `deleteSeveralAction()` de `UtilisateurRoleAPIController` dépréciées au profit
+  de `compatV1Edition()` #2668
 
 ### Sécurité
 
@@ -113,6 +122,8 @@
 - Faille de contrôle d'accès sur l'envoi de fichier par morceaux depuis l'interface web : champ non modifiable ou
   dossier qui ne peut plus être modifié
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2662
+- Faille de contrôle d'accès sur l'ajout et le retrait des rôles d'un utilisateur depuis l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2668
 
 ## [4.1.26] - 2026-12-07
 

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Pastell\Bootstrap;
 
+use NotFoundException;
 use Pastell\Service\Utilisateur\AdminUserService;
-use UnrecoverableException;
 
 class CreateOrUpdateAdmin implements InstallableBootstrap
 {
@@ -17,7 +17,7 @@ class CreateOrUpdateAdmin implements InstallableBootstrap
     }
 
     /**
-     * @throws UnrecoverableException
+     * @throws NotFoundException
      */
     public function install(): InstallResult
     {

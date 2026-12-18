@@ -27,6 +27,21 @@ final class UserInfoServiceTest extends PastellTestCase
     }
 
     /**
+     * @throws NotFoundException
+     */
+    public function testGetExistingInfo(): void
+    {
+        self::assertSame('admin', $this->getUserInfoService()->getExistingInfo(1)['login']);
+    }
+
+    public function testGetExistingInfoUnknownUser(): void
+    {
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("L'utilisateur n'existe pas : {id_u=42}");
+        $this->getUserInfoService()->getExistingInfo(42);
+    }
+
+    /**
      * @throws Exception
      */
     public function testGetUserFromLogin(): void

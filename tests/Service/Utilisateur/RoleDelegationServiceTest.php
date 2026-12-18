@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Pastell\Tests\Service\Utilisateur;
 
+use ForbiddenException;
+use NotFoundException;
+use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Utilisateur\RoleDelegationService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
 use PastellTestCase;
 use RoleSQL;
-use UnrecoverableException;
 
 class RoleDelegationServiceTest extends PastellTestCase
 {
@@ -90,15 +92,102 @@ class RoleDelegationServiceTest extends PastellTestCase
     {
         $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class)->removeAllRoles(2);
 
-        $this->expectException(UnrecoverableException::class);
-        $this->expectExceptionMessage('Vous ne pouvez pas attribuer un rôle');
+        $this->expectException(ForbiddenException::class);
+        $this->expectExceptionMessage('Vous ne pouvez pas attribuer le rôle admin');
         $this->service->delegateRole(2, self::ADMIN_USER_ID, 'admin', RootEntity::ID_E);
     }
 
     public function testDelegateRoleAlreadyGranted(): void
     {
-        $this->expectException(UnrecoverableException::class);
-        $this->expectExceptionMessage("Ce droit a déjà été attribué à l'utilisateur");
-        $this->service->delegateRole(self::ADMIN_USER_ID, self::ADMIN_USER_ID, 'admin', RootEntity::ID_E);
+        self::assertFalse(
+            $this->service->delegateRole(self::ADMIN_USER_ID, self::ADMIN_USER_ID, 'admin', RootEntity::ID_E)
+        );
+    }
+
+    public function testDelegateRoleUnknownUser(): void
+    {
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("L'utilisateur n'existe pas : {id_u=42}");
+        $this->service->delegateRole(self::ADMIN_USER_ID, 42, 'admin', RootEntity::ID_E);
+    }
+
+    public function testDelegateRoleUnknownRole(): void
+    {
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("Le role spécifié n'existe pas {role=foo}");
+        $this->service->delegateRole(self::ADMIN_USER_ID, 2, 'foo', RootEntity::ID_E);
+    }
+
+    public function testReplaceDelegatedRoles(): void
+    {
+        $this->service->replaceDelegatedRoles(self::ADMIN_USER_ID, 2, self::ID_E_COL, ['autre', 'utilisateur']);
+
+        self::assertEqualsCanonicalizing(
+            ['autre', 'utilisateur'],
+            array_column(
+                $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class)->getRole(2),
+                'role'
+            )
+        );
+    }
+
+    public function testReplaceRolesWithoutDroit(): void
+    {
+        $utilisateurRoleService = $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class);
+        $utilisateurRoleService->removeAllRoles(2);
+
+        try {
+            $this->service->replaceDelegatedRoles(2, self::ADMIN_USER_ID, RootEntity::ID_E, ['utilisateur', 'admin']);
+            self::fail('ForbiddenException expected');
+        } catch (ForbiddenException) {
+            self::assertFalse($utilisateurRoleService->hasRole(self::ADMIN_USER_ID, 'utilisateur', RootEntity::ID_E));
+        }
+    }
+
+    public function testRevokeRole(): void
+    {
+        $this->service->revokeRole(2, 'admin', self::ID_E_COL);
+
+        self::assertSame(
+            [DroitService::AUCUN_DROIT],
+            array_column(
+                $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class)->getRole(2),
+                'role'
+            )
+        );
+    }
+
+    public function testRevokeAucunDroit(): void
+    {
+        $utilisateurRoleService = $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class);
+        $utilisateurRoleService->addRole(2, DroitService::AUCUN_DROIT, RootEntity::ID_E);
+
+        $this->service->revokeRole(2, DroitService::AUCUN_DROIT, RootEntity::ID_E);
+
+        self::assertFalse($utilisateurRoleService->hasRole(2, DroitService::AUCUN_DROIT, RootEntity::ID_E));
+    }
+
+    public function testRevokeRoleUnknownRole(): void
+    {
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("Le role spécifié n'existe pas {role=foo}");
+        $this->service->revokeRole(2, 'foo', self::ID_E_COL);
+    }
+
+    public function testRevokeAllRoles(): void
+    {
+        $utilisateurRoleService = $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class);
+        $utilisateurRoleService->addRole(2, 'autre', self::ID_E_COL);
+
+        $this->service->revokeAllRolesForEntite(2, self::ID_E_COL);
+
+        self::assertSame([DroitService::AUCUN_DROIT], array_column($utilisateurRoleService->getRole(2), 'role'));
+    }
+
+    public function testGetRolesUnknownUser(): void
+    {
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("L'utilisateur n'existe pas : {id_u=42}");
+        $this->service->getUserRoles(42);
     }
 }

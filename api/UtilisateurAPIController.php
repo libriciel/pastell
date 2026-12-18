@@ -24,18 +24,6 @@ class UtilisateurAPIController extends BaseAPIController
     }
 
     /**
-     * @throws NotFoundException
-     */
-    private function verifExists(int $id_u): array
-    {
-        $user_info = $this->userInfoService->getInfo($id_u);
-        if (!$user_info) {
-            throw new NotFoundException("L'utilisateur n'existe pas : {id_u=$id_u}");
-        }
-        return $user_info;
-    }
-
-    /**
      * @return array
      * @throws ForbiddenException
      * @throws NotFoundException
@@ -89,7 +77,7 @@ class UtilisateurAPIController extends BaseAPIController
      */
     private function getDetailInfoForAPI(int $id_u): array
     {
-        $infoUtilisateur = $this->verifExists($id_u);
+        $infoUtilisateur = $this->userInfoService->getExistingInfo($id_u);
         $this->checkDroitFor($infoUtilisateur['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::LECTURE);
 
         $result = [];
@@ -122,7 +110,7 @@ class UtilisateurAPIController extends BaseAPIController
         $id_u = $this->getFromQueryArgs(0);
 
         if ($id_u !== false) {
-            $user_info = $this->verifExists((int)$id_u);
+            $user_info = $this->userInfoService->getExistingInfo((int)$id_u);
             $this->checkDroitFor($user_info['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
             $action = $this->getFromQueryArgs(1);
             if ($action === 'activate') {
@@ -313,7 +301,7 @@ class UtilisateurAPIController extends BaseAPIController
     {
         if ($id_u !== null) {
             $tokenId = $this->getFromQueryArgs(2);
-            $infoUtilisateur = $this->verifExists($id_u);
+            $infoUtilisateur = $this->userInfoService->getExistingInfo($id_u);
             $this->checkDroitFor($infoUtilisateur['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
             if (!$infoUtilisateur['is_api']) {
                 throw new ForbiddenException('Les jetons ne peuvent être supprimés que pour des utilisateurs de type API');
@@ -338,7 +326,7 @@ class UtilisateurAPIController extends BaseAPIController
     private function renewUserToken(?int $id_u = null): array
     {
         if ($id_u !== null) {
-            $infoUtilisateur = $this->verifExists($id_u);
+            $infoUtilisateur = $this->userInfoService->getExistingInfo($id_u);
             $this->checkDroitFor($infoUtilisateur['id_e'], DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
             $tokenId = $this->getFromQueryArgs(2);
         } else {

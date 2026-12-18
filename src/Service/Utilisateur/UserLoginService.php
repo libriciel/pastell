@@ -68,7 +68,7 @@ final class UserLoginService
      */
     public function login(int $id_u, string $remote_address): void
     {
-        $user_info = $this->getUserInfo($id_u);
+        $user_info = $this->userInfoService->getExistingInfo($id_u);
         $this->openSession(
             $user_info,
             \sprintf("%s s'est connecté depuis l'adresse %s", $this->getFullName($user_info), $remote_address)
@@ -80,7 +80,7 @@ final class UserLoginService
      */
     public function loginWithExternalSystem(int $id_u, string $external_system, string $remote_address): void
     {
-        $user_info = $this->getUserInfo($id_u);
+        $user_info = $this->userInfoService->getExistingInfo($id_u);
         $this->openSession(
             $user_info,
             \sprintf(
@@ -97,7 +97,7 @@ final class UserLoginService
      */
     public function loginWithCertificate(int $id_u, string $remote_address): void
     {
-        $user_info = $this->getUserInfo($id_u);
+        $user_info = $this->userInfoService->getExistingInfo($id_u);
         $this->openSession(
             $user_info,
             \sprintf(
@@ -132,15 +132,6 @@ final class UserLoginService
             $this->loginAttemptLimit->consumeLoginAttempt($login);
             throw new UnauthorizedException('Identifiant ou mot de passe incorrect.');
         }
-    }
-
-    /**
-     * @throws NotFoundException
-     */
-    private function getUserInfo(int $id_u): array
-    {
-        return $this->userInfoService->getInfo($id_u)
-            ?? throw new NotFoundException("L'utilisateur $id_u n'existe pas");
     }
 
     private function getFullName(array $user_info): string

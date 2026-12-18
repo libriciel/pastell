@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pastell\Tests\Service\Utilisateur;
 
 use ConflictException;
+use NotFoundException;
 use NotificationDigestSQL;
 use Pastell\Service\Utilisateur\UserUpdateService;
 use PastellTestCase;
@@ -72,7 +73,7 @@ class UserUpdateServiceTest extends PastellTestCase
     }
 
     /**
-     * @throws UnrecoverableException
+     * @throws NotFoundException
      */
     public function testUpdateEmail(): void
     {
@@ -86,7 +87,8 @@ class UserUpdateServiceTest extends PastellTestCase
 
     public function testUpdateEmailUnknownUser(): void
     {
-        $this->expectException(UnrecoverableException::class);
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("L'utilisateur n'existe pas : {id_u=999}");
         $this->getObjectInstancier()->getInstance(UserUpdateService::class)
             ->updateEmail(999, 'johndoe@example.invalid');
     }

@@ -27,8 +27,7 @@ final class PasswordResetMailService
      */
     public function sendResetMail(int $id_u): void
     {
-        $user_info = $this->userInfoService->getInfo($id_u)
-            ?? throw new NotFoundException("L'utilisateur $id_u n'existe pas");
+        $user_info = $this->userInfoService->getExistingInfo($id_u);
         $token = $this->passwordResetService->generateResetToken($id_u);
 
         $link = \sprintf('%s/Connexion/changementMdp?mail_verif=%s', $this->site_base, $token);
