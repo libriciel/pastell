@@ -1,11 +1,14 @@
 <?php
 
+use Flow\FileLockException;
+use Flow\FileOpenException;
 use Flow\Request;
 use Pastell\Service\DonneesFormulaire\DonneesFormulaireAccessService;
 use Pastell\Service\DonneesFormulaire\DonneesFormulaireChunkUploadService;
 use Pastell\Service\DonneesFormulaire\DonneesFormulaireFileService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Viewer\ViewerFactory;
+use Symfony\Component\HttpFoundation\Response;
 
 class DonneesFormulaireControler extends PastellControler
 {
@@ -67,6 +70,12 @@ class DonneesFormulaireControler extends PastellControler
     }
 
     /**
+     * @throws NotFoundException
+     * @throws DonneesFormulaireException
+     * @throws FileLockException
+     * @throws FileOpenException
+     * @throws LogicException
+     * @throws JsonException
      * @throws Exception
      */
     public function chunkUploadAction()
@@ -78,11 +87,24 @@ class DonneesFormulaireControler extends PastellControler
         $field = (string) $postOrGetInfo->get('field');
         $request = new Request();
         $is_chunk_test = $this->getServerInfo('REQUEST_METHOD') === 'GET';
+        $id_u = (int) $this->getId_u();
 
         $this->checkDroit($id_e, $id_d, $id_ce, DroitType::EDITION);
 
-        $donneesFormulaireChunkUploadResult = $this->getInstance(DonneesFormulaireChunkUploadService::class)
-            ->uploadChunk($id_e, (int) $this->getId_u(), $id_d, $id_ce, $field, $request, $is_chunk_test);
+        $donneesFormulaireChunkUploadService = $this->getInstance(DonneesFormulaireChunkUploadService::class);
+        try {
+            if ($id_d !== '') {
+                $donneesFormulaireChunkUploadResult = $donneesFormulaireChunkUploadService
+                    ->uploadDocumentChunk($id_e, $id_u, $id_d, $field, $request, $is_chunk_test);
+            } else {
+                $donneesFormulaireChunkUploadResult = $donneesFormulaireChunkUploadService
+                    ->uploadConnecteurChunk($id_u, $id_ce, $field, $request, $is_chunk_test);
+            }
+        } catch (UnrecoverableException $e) {
+            $this->sendChunkUploadError($e->getMessage(), Response::HTTP_BAD_REQUEST);
+        } catch (ForbiddenException $e) {
+            $this->sendChunkUploadError($e->getMessage(), Response::HTTP_FORBIDDEN);
+        }
         foreach ($donneesFormulaireChunkUploadResult->on_change_action_result_list as $onChangeActionResult) {
             if (!$onChangeActionResult->success) {
                 $this->setLastError($onChangeActionResult->message);
@@ -93,6 +115,15 @@ class DonneesFormulaireControler extends PastellControler
 
         http_response_code($donneesFormulaireChunkUploadResult->chunkUploadStatus->getHttpStatusCode());
         echo json_encode(['csrf_token' => $this->getInstance(CSRFToken::class)->getCSRFToken()]);
+        exit_wrapper();
+    }
+
+    // Plain text: Flow displays the response body
+    private function sendChunkUploadError(string $message, int $http_status_code): never
+    {
+        http_response_code($http_status_code);
+        header_wrapper('Content-Type: text/plain; charset=UTF-8');
+        echo $message;
         exit_wrapper();
     }
 

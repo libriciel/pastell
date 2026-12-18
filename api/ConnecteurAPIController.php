@@ -1,11 +1,12 @@
 <?php
 
+use Flow\FileLockException;
+use Flow\FileOpenException;
 use Pastell\File\Chunk\ChunkRequest;
-use Pastell\File\Chunk\ChunkUploader;
-use Pastell\File\Chunk\ChunkUploadStatus;
 use Pastell\Service\Connecteur\ConnecteurCreationService;
 use Pastell\Service\Connecteur\ConnecteurDeletionService;
 use Pastell\Service\Connecteur\ConnecteurModificationService;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireChunkUploadService;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\RootEntity;
@@ -23,7 +24,7 @@ class ConnecteurAPIController extends BaseAPIController
         private readonly ConnecteurCreationService $connecteurCreationService,
         private readonly ConnecteurDeletionService $connecteurDeletionService,
         private readonly ConnecteurModificationService $connecteurModificationService,
-        private readonly ChunkUploader $chunkUploader,
+        private readonly DonneesFormulaireChunkUploadService $donneesFormulaireChunkUploadService,
     ) {
     }
 
@@ -500,6 +501,13 @@ class ConnecteurAPIController extends BaseAPIController
     }
 
     /**
+     * @throws ForbiddenException
+     * @throws BadRequestException
+     * @throws DonneesFormulaireException
+     * @throws FileLockException
+     * @throws FileOpenException
+     * @throws LogicException
+     * @throws JsonException
      * @throws Exception
      */
     public function postChunk(string $id_e, string $id_ce): array
@@ -523,35 +531,18 @@ class ConnecteurAPIController extends BaseAPIController
         }
         $chunkRequest->setFileNumber($file_number);
 
-        $chunkUploadResult = $this->chunkUploader->receiveChunk(
-            $chunkRequest->getRequest(),
-            false,
-            $id_e,
-            $id_ce,
-            $field_name
-        );
-        if ($chunkUploadResult->chunkUploadStatus === ChunkUploadStatus::CHUNK_INVALID) {
-            throw new BadRequestException('Morceau de fichier invalide');
-        }
-        if (!$chunkUploadResult->isFileComplete()) {
-            header_wrapper('HTTP/1.1 200 Ok');
-            return ['result' => 'success', 'message' => 'Chunk uploaded'];
-        }
-        $upload_filepath = $chunkUploadResult->getFilePath();
-
         try {
-            $this->connecteurModificationService->addFileFromData(
+            $donneesFormulaireChunkUploadResult = $this->donneesFormulaireChunkUploadService->uploadConnecteurChunk(
+                (int) $this->getUtilisateurId(),
                 (int) $id_ce,
-                $field_name,
-                $file_name,
-                file_get_contents($upload_filepath),
-                $file_number,
-                $this->getUtilisateurId(),
+                (string) $field_name,
+                $chunkRequest->getRequest(),
+                false,
+                $file_number
             );
-        } finally {
-            unlink($upload_filepath);
+        } catch (UnrecoverableException $e) {
+            throw new BadRequestException($e->getMessage());
         }
-        header_wrapper('HTTP/1.1 201 Created');
-        return ['result' => 'success', 'message' => 'File uploaded'];
+        return $this->getChunkUploadResponse($donneesFormulaireChunkUploadResult);
     }
 }

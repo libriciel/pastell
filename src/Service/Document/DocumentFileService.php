@@ -4,19 +4,16 @@ declare(strict_types=1);
 
 namespace Pastell\Service\Document;
 
-use ActionExecutorFactory;
-use DocumentModificationService;
+use Action;
 use DocumentSQL;
+use DonneesFormulaireException;
 use DonneesFormulaireFactory;
 use Exception;
-use Flow\FileLockException;
-use Flow\FileOpenException;
-use Flow\RequestInterface;
+use ForbiddenException;
 use JournalEventType;
-use LogicException;
 use NotFoundException;
-use Pastell\File\Chunk\ChunkUploader;
-use Pastell\File\Chunk\ChunkUploadStatus;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireFileService;
+use Pastell\Service\DonneesFormulaire\OnChangeActionResult;
 use Pastell\Service\Journal\JournalEntryService;
 use TmpFolder;
 use UnrecoverableException;
@@ -32,10 +29,9 @@ final class DocumentFileService
         private readonly DonneesFormulaireFactory $donneesFormulaireFactory,
         private readonly UtilisateurSQL $utilisateurSQL,
         private readonly JournalEntryService $journalEntryService,
-        private readonly DocumentModificationService $documentModificationService,
+        private readonly DonneesFormulaireFileService $donneesFormulaireFileService,
+        private readonly DocumentActionService $documentActionService,
         private readonly TmpFolder $tmpFolder,
-        private readonly ChunkUploader $chunkUploader,
-        private readonly ActionExecutorFactory $actionExecutorFactory,
     ) {
     }
 
@@ -101,6 +97,11 @@ final class DocumentFileService
     }
 
     /**
+     * @return OnChangeActionResult[]
+     * @throws UnrecoverableException
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws DonneesFormulaireException
      * @throws Exception
      */
     public function addFileFromContent(
@@ -111,82 +112,17 @@ final class DocumentFileService
         int $num,
         string $file_name,
         string $file_content,
-    ): void {
+    ): array {
+        $this->documentActionService->checkActionPossible($id_e, $id_u, $id_d, Action::MODIFICATION);
         $tmp_folder = $this->tmpFolder->create();
         try {
             $file_path = $tmp_folder . '/tmp_file';
             file_put_contents($file_path, $file_content);
-            $this->addFile($id_e, $id_u, $id_d, $field_name, $num, $file_name, $file_path);
+            return $this->donneesFormulaireFileService
+                ->addFileToDocument($id_e, $id_u, $id_d, $field_name, $file_name, $file_path, $num);
         } finally {
             $this->tmpFolder->delete($tmp_folder);
         }
-    }
-
-    /**
-     * @throws FileLockException
-     * @throws FileOpenException
-     * @throws LogicException
-     * @throws UnrecoverableException
-     * @throws Exception
-     */
-    public function addFileFromChunk(
-        int $id_e,
-        int $id_u,
-        string $id_d,
-        string $field_name,
-        int $num,
-        string $file_name,
-        RequestInterface $request,
-    ): ChunkUploadStatus {
-        $chunkUploadResult = $this->chunkUploader->receiveChunk($request, false, $id_e, $id_d, $field_name);
-        if (!$chunkUploadResult->isFileComplete()) {
-            return $chunkUploadResult->chunkUploadStatus;
-        }
-        $upload_file_path = $chunkUploadResult->getFilePath();
-        try {
-            $this->addFile($id_e, $id_u, $id_d, $field_name, $num, $file_name, $upload_file_path);
-        } finally {
-            unlink($upload_file_path);
-        }
-        return ChunkUploadStatus::FILE_COMPLETE;
-    }
-
-    /**
-     * @throws NotFoundException
-     * @throws UnrecoverableException
-     * @throws Exception
-     */
-    private function addFile(
-        int $id_e,
-        int $id_u,
-        string $id_d,
-        string $field_name,
-        int $num,
-        string $file_name,
-        string $file_path,
-    ): void {
-        $is_added = $this->documentModificationService
-            ->addFile($id_e, $id_u, $id_d, $field_name, $num, $file_name, $file_path);
-        // A failing onchange action returns false although the file has been stored
-        if (!$is_added && !$this->isFileStored($id_d, $field_name, $num, $file_path)) {
-            throw new UnrecoverableException((string) $this->actionExecutorFactory->getLastMessage());
-        }
-    }
-
-    /**
-     * @throws NotFoundException
-     * @throws UnrecoverableException
-     */
-    private function isFileStored(
-        string $id_d,
-        string $field_name,
-        int $num,
-        string $file_path,
-    ): bool {
-        // The stored name is not compared: the modification action normalises it
-        $stored_file_path = $this->donneesFormulaireFactory->get($id_d)->getFilePath($field_name, $num);
-        return file_exists($stored_file_path)
-            && sha1_file($stored_file_path) === sha1_file($file_path);
     }
 
     private function truncateFileName(string $file_name): string

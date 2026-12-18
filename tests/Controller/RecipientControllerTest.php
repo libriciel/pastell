@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Pastell\Tests\Controller;
 
+use DocumentActionEntiteSQL;
 use DocumentEmailSQL;
 use DocumentEmailReponseSQL;
 use DonneesFormulaireFactory;
 use Mailsec\Kernel;
 use MailSecTestHelper;
+use PastellTestCase;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -267,6 +269,11 @@ final class RecipientControllerTest extends WebTestCase
         );
         self::assertSame('foo.txt', $donneesFormulaire->getFileName('document_attache'));
         self::assertSame('bar', $donneesFormulaire->getFileContent('document_attache'));
+        self::assertSame(
+            'creation',
+            $this->mailsec->getObjectInstancier()->getInstance(DocumentActionEntiteSQL::class)
+                ->getLastAction(PastellTestCase::ID_E_COL, $id_d_reponse)
+        );
     }
 
     public function testChunkUploadValidatedResponse(): void

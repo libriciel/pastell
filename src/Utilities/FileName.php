@@ -6,6 +6,13 @@ namespace Pastell\Utilities;
 
 final class FileName
 {
+    // The client may send a path, including a Windows one
+    public static function getBaseName(string $path): string
+    {
+        $path_parts = \explode('/', \str_replace('\\', '/', $path));
+        return \end($path_parts);
+    }
+
     public static function isPlainName(string $name): bool
     {
         return $name !== ''

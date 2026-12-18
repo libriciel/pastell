@@ -1,5 +1,7 @@
 <?php
 
+use Flow\Config;
+use Pastell\File\Chunk\ChunkRequest;
 use Pastell\Service\Connecteur\ConnecteurActionService;
 use Pastell\Service\Utilisateur\UserCreationService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
@@ -760,5 +762,62 @@ class ConnecteurAPIControllerTest extends PastellTestCase
         } finally {
             unset($_FILES['file']);
         }
+    }
+
+    public function testPostChunk(): void
+    {
+        $this->createChunk();
+        try {
+            $response = $this->getInternalAPI()->post(
+                '/entite/1/connecteur/12/chunk/champs5/0',
+                ['file_name' => 'toto.txt']
+            );
+        } finally {
+            unset($_FILES['file']);
+        }
+
+        $this->expectOutputRegex('/HTTP\/1.1 201 Created/');
+        self::assertSame('File uploaded', $response['message']);
+        self::assertSame([], $response['onchange_error_list']);
+        self::assertSame('1', $this->getConnecteurFactory()->getConnecteurConfig(12)->getFileContent('champs5'));
+        $connecteur_action = $this->getObjectInstancier()->getInstance(ConnecteurActionService::class)
+            ->getByIdCe(12)[0];
+        self::assertSame(self::ID_E_COL, (int) $connecteur_action['id_e']);
+        self::assertSame(self::ID_U_ADMIN, (int) $connecteur_action['id_u']);
+    }
+
+    public function testPostChunkNotFile(): void
+    {
+        $this->createChunk();
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage("Le champ `champs1` n'est pas un champ fichier");
+        try {
+            $this->getInternalAPI()->post('/entite/1/connecteur/12/chunk/champs1/0', ['file_name' => 'toto.txt']);
+        } finally {
+            unset($_FILES['file']);
+        }
+    }
+
+    private function createChunk(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_REQUEST['file_name'] = 'toto.txt';
+        $_REQUEST['chunk_number'] = 1;
+        $_REQUEST['total_chunks'] = 1;
+        $_REQUEST['total_size'] = 1;
+        $tmp_file_path = (new TmpFile())->copyToTmpDir(__DIR__ . '/fixtures/chunk1', 'chunk1');
+        $_FILES['file'] = [
+            'name' => 'chunk1',
+            'type' => 'text/plain',
+            'error' => UPLOAD_ERR_OK,
+            'size' => 1,
+            'tmp_name' => $tmp_file_path,
+        ];
+        // The chunk is not an uploaded file: it is put in the chunk directory as Flow would do
+        $chunk_name = call_user_func((new Config())->getHashNameCallback(), (new ChunkRequest())->getRequest());
+        copy(
+            $tmp_file_path,
+            $this->getObjectInstancier()->getInstance('upload_chunk_directory') . '/' . $chunk_name . '_1'
+        );
     }
 }

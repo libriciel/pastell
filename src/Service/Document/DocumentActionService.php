@@ -13,6 +13,7 @@ use DocumentTypeFactory;
 use DonneesFormulaireFactory;
 use Exception;
 use FatalError;
+use ForbiddenException;
 use JobManager;
 use NotFoundException;
 use TdtRetourTeletransmettre;
@@ -87,6 +88,19 @@ final class DocumentActionService
         $not_possible_reason = $this->getActionNotPossibleReason($id_e, $id_u, $id_d, $action);
         if ($not_possible_reason !== null) {
             throw new UnrecoverableException("L'action « $action »  n'est pas permise : $not_possible_reason");
+        }
+    }
+
+    /**
+     * @throws ForbiddenException
+     * @throws Exception
+     */
+    public function checkModificationPossible(int $id_e, int $id_u, string $id_d): void
+    {
+        try {
+            $this->checkActionPossible($id_e, $id_u, $id_d, Action::MODIFICATION);
+        } catch (UnrecoverableException $e) {
+            throw new ForbiddenException($e->getMessage(), 0, $e);
         }
     }
 

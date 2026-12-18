@@ -1,8 +1,8 @@
 <?php
 
+use Flow\FileLockException;
 use Flow\FileOpenException;
 use Pastell\File\Chunk\ChunkRequest;
-use Pastell\File\Chunk\ChunkUploadStatus;
 use Pastell\Service\Document\DocumentActionService;
 use Pastell\Service\Document\DocumentDeletionService;
 use Pastell\Service\Document\DocumentDetailService;
@@ -12,6 +12,7 @@ use Pastell\Service\Document\DocumentInfoService;
 use Pastell\Service\Document\DocumentRoleService;
 use Pastell\Service\Document\DocumentSearchCriteria;
 use Pastell\Service\Document\DocumentSearchService;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireChunkUploadService;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\EntityInfoService;
@@ -32,6 +33,7 @@ class DocumentAPIController extends BaseAPIController
         private readonly DocumentCount $documentCount,
         private readonly ActionExecutorFactory $actionExecutorFactory,
         private readonly EntityInfoService $entityInfoService,
+        private readonly DonneesFormulaireChunkUploadService $donneesFormulaireChunkUploadService,
     ) {
     }
 
@@ -501,7 +503,7 @@ class DocumentAPIController extends BaseAPIController
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
 
-        $this->checkModificationPossible($id_e, $id_d);
+        $this->documentActionService->checkModificationPossible($id_e, $this->getUserId(), $id_d);
 
         $this->actionExecutorFactory->goChoice(
             $id_e,
@@ -568,6 +570,8 @@ class DocumentAPIController extends BaseAPIController
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws BadRequestException
+     * @throws UnrecoverableException
+     * @throws DonneesFormulaireException
      * @throws JsonException
      * @throws Exception
      */
@@ -581,12 +585,9 @@ class DocumentAPIController extends BaseAPIController
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
 
-        $this->documentActionService
-            ->checkActionPossible($id_e, $this->getUserId(), $id_d, Action::MODIFICATION);
-
         $file_name = (string) $this->getFileNameFromRequest();
 
-        $this->documentFileService->addFileFromContent(
+        $on_change_action_result_list = $this->documentFileService->addFileFromContent(
             $id_e,
             $this->getUserId(),
             $id_d,
@@ -595,15 +596,19 @@ class DocumentAPIController extends BaseAPIController
             $file_name,
             $file_content
         );
-        return $this->getModificationResult($id_e, $id_d);
+        return $this->getModificationResult($id_e, $id_d)
+            + [self::ONCHANGE_ERROR_LIST_KEY => $this->getOnChangeErrorList($on_change_action_result_list)];
     }
 
     /**
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws BadRequestException
+     * @throws DonneesFormulaireException
+     * @throws FileLockException
      * @throws FileOpenException
      * @throws JsonException
+     * @throws LogicException
      * @throws Exception
      */
     private function uploadChunk(int $id_e, string $id_d): array
@@ -613,7 +618,6 @@ class DocumentAPIController extends BaseAPIController
 
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
-        $this->checkModificationPossible($id_e, $id_d);
 
         $file_name = $this->getFileNameFromRequest();
         if (!isset($field_name, $file_name)) {
@@ -628,24 +632,20 @@ class DocumentAPIController extends BaseAPIController
         }
         $chunkRequest->setFileNumber($num);
 
-        $chunkUploadStatus = $this->documentFileService->addFileFromChunk(
-            $id_e,
-            $this->getUserId(),
-            $id_d,
-            (string) $field_name,
-            $num,
-            (string) $file_name,
-            $chunkRequest->getRequest()
-        );
-        if ($chunkUploadStatus === ChunkUploadStatus::CHUNK_INVALID) {
-            throw new BadRequestException('Morceau de fichier invalide');
+        try {
+            $donneesFormulaireChunkUploadResult = $this->donneesFormulaireChunkUploadService->uploadDocumentChunk(
+                $id_e,
+                $this->getUserId(),
+                $id_d,
+                (string) $field_name,
+                $chunkRequest->getRequest(),
+                false,
+                $num
+            );
+        } catch (UnrecoverableException $e) {
+            throw new BadRequestException($e->getMessage());
         }
-        if ($chunkUploadStatus === ChunkUploadStatus::FILE_COMPLETE) {
-            header_wrapper('HTTP/1.1 201 Created');
-            return ['result' => 'success', 'message' => 'File uploaded'];
-        }
-        header_wrapper('HTTP/1.1 200 Ok');
-        return ['result' => 'success', 'message' => 'Chunk uploaded'];
+        return $this->getChunkUploadResponse($donneesFormulaireChunkUploadResult);
     }
 
     /**
@@ -675,20 +675,6 @@ class DocumentAPIController extends BaseAPIController
             $action_params
         );
         return ['result' => true, 'message' => $message];
-    }
-
-    /**
-     * @throws ForbiddenException
-     * @throws Exception
-     */
-    private function checkModificationPossible(int $id_e, string $id_d): void
-    {
-        try {
-            $this->documentActionService
-                ->checkActionPossible($id_e, $this->getUserId(), $id_d, Action::MODIFICATION);
-        } catch (UnrecoverableException $e) {
-            throw new ForbiddenException($e->getMessage(), 0, $e);
-        }
     }
 
     /**

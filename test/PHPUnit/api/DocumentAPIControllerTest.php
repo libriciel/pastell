@@ -223,6 +223,33 @@ class DocumentAPIControllerTest extends PastellTestCase
         $id_d = $this->createTestDocument();
         $info = $this->sendFile($id_d);
         $this->assertEquals("toto.txt", $info['content']['data']['fichier'][0]);
+        self::assertSame([], $info['onchange_error_list']);
+    }
+
+    public function testSendFileUnknownField(): void
+    {
+        $id_d = $this->createTestDocument();
+
+        $info = $this->getInternalAPI()->post(
+            "entite/1/document/$id_d/file/inexistant",
+            ['file_name' => 'toto.txt', 'file_content' => 'xxxx']
+        );
+
+        self::assertSame(['toto.txt'], $info['content']['data']['inexistant']);
+    }
+
+    public function testSendFileOnChangeError(): void
+    {
+        $id_d = $this->createDocument('actes-automatique')['id_d'];
+
+        $info = $this->getInternalAPI()->post(
+            "entite/1/document/$id_d/file/arrete",
+            ['file_name' => 'toto.txt', 'file_content' => 'xxxx']
+        );
+
+        self::assertSame('toto.txt', $info['content']['data']['arrete'][0]);
+        self::assertCount(1, $info['onchange_error_list']);
+        self::assertStringStartsWith('Le document toto.txt est au format text/plain', $info['onchange_error_list'][0]);
     }
 
     public function testReceiveFile()
@@ -810,9 +837,26 @@ class DocumentAPIControllerTest extends PastellTestCase
 
         $_SERVER['REQUEST_METHOD'] = 'POST';
         $_REQUEST['file_name'] = 'toto.txt';
+        $_REQUEST['chunk_number'] = 1;
+        $_REQUEST['total_chunks'] = 1;
+        $_REQUEST['total_size'] = 1;
+        $_FILES['file'] = [
+            'name' => 'chunk1',
+            'type' => 'text/plain',
+            'error' => UPLOAD_ERR_OK,
+            'size' => 1,
+            'tmp_name' => (new TmpFile())->copyToTmpDir(__DIR__ . '/fixtures/chunk1', 'chunk1'),
+        ];
         $this->expectException(ForbiddenException::class);
         $this->expectExceptionMessage("L'action « modification »  n'est pas permise");
-        $this->getInternalAPI()->post("entite/1/document/$documentId/chunk/arrete/0");
+        try {
+            $this->getInternalAPI()->post(
+                "entite/1/document/$documentId/chunk/arrete/0",
+                ['file_name' => 'toto.txt']
+            );
+        } finally {
+            unset($_FILES['file']);
+        }
     }
 
     public function testPostInvalidChunk(): void
