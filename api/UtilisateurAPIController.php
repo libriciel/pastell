@@ -194,6 +194,7 @@ class UtilisateurAPIController extends BaseAPIController
         }
 
         $is_api = (bool)$infoUtilisateurExistant['is_api'];
+        $id_u = (int)$infoUtilisateurExistant['id_u'];
 
         // Modification de l'utilisateur chargé avec les infos passées par l'API
         foreach ($data as $key => $newValeur) {
@@ -202,7 +203,6 @@ class UtilisateurAPIController extends BaseAPIController
             }
         }
 
-        $id_u = (int)$infoUtilisateurExistant['id_u'];
         $login = $infoUtilisateurExistant['login'];
         $nom = $infoUtilisateurExistant['nom'];
         $prenom = $infoUtilisateurExistant['prenom'];
