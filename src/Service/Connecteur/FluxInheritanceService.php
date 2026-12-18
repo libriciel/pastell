@@ -42,6 +42,11 @@ final class FluxInheritanceService
         return $association_list;
     }
 
+    public function hasInheritanceAllFlux(int $id_e): bool
+    {
+        return $this->fluxEntiteHeritageSQL->hasInheritance($id_e, FluxEntiteHeritageSQL::ALL_FLUX);
+    }
+
     public function getConnecteurId(
         int $id_e,
         string $flux,

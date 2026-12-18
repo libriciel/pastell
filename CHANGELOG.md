@@ -27,6 +27,7 @@
 - API : l'ajout d'un fichier sur un dossier, et l'envoi d'un fichier par morceaux sur un connecteur, renvoient les
   erreurs des actions onchange dans `onchange_error_list` #2662
 - Logique métier de `RoleControler` déplacée dans `RoleService` #2665
+- Logique métier de `FluxControler` déplacée dans des services #2669
 
 ### Corrections
 
@@ -73,6 +74,8 @@
   - `getFluxEntiteSQL()` au profit de `FluxConnecteurListService` et `ConnecteurInfoService`
 - Méthode `getSQLQuery()` de `PastellControler` dépréciée au profit de `getInstance()` sur la classe SQL voulue #2653
 - Méthode `getExtensionSQL()` de `PastellControler` dépréciée au profit de `Extensions` #2653
+- Méthode `getDirectAssociationList()` de `FluxConnecteurListService` dépréciée au profit de
+  `getGlobalConnecteurList()` #2669
 - Méthode `getLoginPageConfiguration()` de `PastellControler` dépréciée au profit du service
   `LoginPageConfigurationService` #2653
 - Classe `AdminControler` et ses méthodes `createAdmin()`, `fixDroit()` et `createOrUpdateAdmin()` dépréciées au

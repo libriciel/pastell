@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Pastell\Tests\Service\Connecteur;
 
 use DocumentType;
+use FluxEntiteSQL;
 use Pastell\Service\Connecteur\FluxConnecteurListService;
 use Pastell\Service\Connecteur\FluxInheritanceService;
+use Pastell\Service\Entite\RootEntity;
 use PastellTestCase;
 
 final class FluxConnecteurListServiceTest extends PastellTestCase
@@ -100,5 +102,23 @@ final class FluxConnecteurListServiceTest extends PastellTestCase
         self::assertNull($this->getFluxConnecteurListService()->getAssociatedConnecteur(self::ID_E_COL, 'test', 'unknown', 0));
         $association_list = $this->getFluxConnecteurListService()->getDirectAssociationList(self::ID_E_COL);
         self::assertSame($id_ce, (int)$association_list['test']['test'][0]['id_ce']);
+    }
+
+    public function testGetGlobalConnecteurList(): void
+    {
+        $connecteur_list = $this->getFluxConnecteurListService()->getGlobalConnecteurList();
+        self::assertSame('horodateur-interne', $connecteur_list['horodateur']['id_connecteur']);
+        self::assertContains(null, $connecteur_list);
+    }
+
+    public function testAssociatedConnecteurRootDenomination(): void
+    {
+        $connecteur_info = $this->getFluxConnecteurListService()->getAssociatedConnecteur(
+            RootEntity::ID_E,
+            FluxEntiteSQL::FLUX_GLOBAL_NAME,
+            'horodateur',
+            0
+        );
+        self::assertSame(RootEntity::DENOMINATION, $connecteur_info['denomination']);
     }
 }
