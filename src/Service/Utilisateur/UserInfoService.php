@@ -52,6 +52,15 @@ final class UserInfoService
         return $this->utilisateurSQL->getInfo($id_u) ?: null;
     }
 
+    /**
+     * @throws NotFoundException
+     */
+    public function getExistingInfo(int $id_u): array
+    {
+        return $this->getInfo($id_u)
+            ?? throw new NotFoundException("L'utilisateur n'existe pas : {id_u=$id_u}");
+    }
+
     public function getInfoByLogin(string $login): ?array
     {
         return $this->utilisateurSQL->getInfoByLogin($login) ?: null;

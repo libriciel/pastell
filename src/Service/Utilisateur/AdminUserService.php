@@ -6,6 +6,7 @@ namespace Pastell\Service\Utilisateur;
 
 use ConflictException;
 use Exception;
+use NotFoundException;
 use Pastell\Service\Entite\EntityHierarchyService;
 use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\TokenGenerator;
@@ -65,7 +66,7 @@ final class AdminUserService
     }
 
     /**
-     * @throws UnrecoverableException
+     * @throws NotFoundException
      */
     public function createOrUpdate(string $login, string $email): void
     {

@@ -371,6 +371,165 @@ class UtilisateurControlerTest extends ControlerTestCase
         }
     }
 
+    public function testDeleteRoleUnknownRole(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => 'foo',
+            'id_e' => 1,
+        ]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage("Le role spécifié n'existe pas {role=foo}");
+        $this->getUtilisateurControler()->supprimeRoleAction();
+    }
+
+    public function testDeleteRoleEmpty(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => '',
+            'id_e' => 1,
+        ]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('Veuillez sélectionner un rôle');
+        $this->getUtilisateurControler()->supprimeRoleAction();
+    }
+
+    public function testAddRole(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => 'autre',
+            'id_e' => 1,
+        ]);
+        try {
+            $this->getUtilisateurControler()->ajoutRoleAction();
+        } catch (LastMessageException $e) {
+            self::assertStringContainsString("a été attribué à l'utilisateur", $e->getMessage());
+        }
+        self::assertTrue(
+            $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class)->hasRole(2, 'autre', 1)
+        );
+    }
+
+    public function testAddRoleEmpty(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => '',
+            'id_e' => 1,
+        ]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('Veuillez sélectionner un rôle');
+        $this->getUtilisateurControler()->ajoutRoleAction();
+    }
+
+    public function testAddRoleAlreadyGranted(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => 'admin',
+            'id_e' => 1,
+        ]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage("Ce droit a déjà été attribué à l'utilisateur");
+        $this->getUtilisateurControler()->ajoutRoleAction();
+    }
+
+    public function testAddRoleUnknownUser(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 42,
+            'role' => 'admin',
+            'id_e' => 1,
+        ]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage("L'utilisateur n'existe pas : {id_u=42}");
+        $this->getUtilisateurControler()->ajoutRoleAction();
+    }
+
+    public function testAddRoleWithoutDroit(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => 'admin',
+            'id_e' => 1,
+        ]);
+        $controller = $this->getUtilisateurControler();
+        $this->authenticateNewUserWithPermission([
+            DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::EDITION),
+        ]);
+
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('(1:utilisateur:edition)');
+        $controller->ajoutRoleAction();
+    }
+
+    public function testAddRoleNotDelegable(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => 'admin',
+            'id_e' => 1,
+        ]);
+        $controller = $this->getUtilisateurControler();
+        $this->authenticateNewUserWithPermission([
+            DroitService::getDroitFor(DroitService::DROIT_UTILISATEUR, DroitType::EDITION),
+        ]);
+
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('Vous ne pouvez pas attribuer le rôle admin');
+        $controller->ajoutRoleAction();
+    }
+
+    public function testDetailRoleEntityTree(): void
+    {
+        $controller = $this->getUtilisateurControler();
+        $id_u = $this->authenticateNewUserWithPermission([
+            DroitService::getDroitFor(DroitService::DROIT_UTILISATEUR, DroitType::LECTURE),
+            DroitService::getDroitFor(DroitService::DROIT_UTILISATEUR, DroitType::EDITION),
+        ]);
+
+        $this->displayDetail($controller, $id_u);
+
+        self::assertSame([1, 2], $this->getTreeEntityIds($controller->getViewParameterByKey('tree')));
+    }
+
+    public function testDetailRoleTreeWithoutDroit(): void
+    {
+        $controller = $this->getUtilisateurControler();
+        $id_u = $this->authenticateNewUserWithPermission([
+            DroitService::getDroitFor(DroitService::DROIT_UTILISATEUR, DroitType::LECTURE),
+            DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::EDITION),
+        ]);
+
+        $this->displayDetail($controller, $id_u);
+
+        self::assertSame([], $this->getTreeEntityIds($controller->getViewParameterByKey('tree')));
+        self::assertSame([1, 2], array_column($controller->getViewParameterByKey('arbre'), 'id_e'));
+    }
+
+    private function displayDetail(UtilisateurControler $controller, int $id_u): void
+    {
+        $controller->setGetInfo(new Recuperateur(['id_u' => $id_u]));
+        \ob_start();
+        $controller->detailAction();
+        \ob_get_clean();
+    }
+
+    private function getTreeEntityIds(string $tree): array
+    {
+        $entity_id_list = [];
+        $node_list = \json_decode($tree, true, flags: \JSON_THROW_ON_ERROR);
+        while ($node_list) {
+            $node = array_shift($node_list);
+            $entity_id_list[] = (int)$node['value'];
+            array_push($node_list, ...($node['children'] ?? []));
+        }
+        sort($entity_id_list);
+        return $entity_id_list;
+    }
+
     /**
      * @throws UnrecoverableException
      * @throws NotFoundException

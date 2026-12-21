@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pastell\Service\Utilisateur;
 
 use ConflictException;
+use NotFoundException;
 use NotificationDigestSQL;
 use Pastell\Utilities\Certificate;
 use Pastell\Validator\UserValidator;
@@ -25,6 +26,7 @@ final class UserUpdateService
         private readonly NotificationDigestSQL $notificationDigestSQL,
         private readonly UserPasswordService $userPasswordService,
         private readonly UserCertificateService $userCertificateService,
+        private readonly UserInfoService $userInfoService,
     ) {
     }
 
@@ -80,14 +82,11 @@ final class UserUpdateService
     }
 
     /**
-     * @throws UnrecoverableException
+     * @throws NotFoundException
      */
     public function updateEmail(int $id_u, string $email): void
     {
-        $user_info = $this->utilisateurSQL->getInfo($id_u);
-        if (!$user_info) {
-            throw new UnrecoverableException("L'utilisateur $id_u n'existe pas");
-        }
+        $user_info = $this->userInfoService->getExistingInfo($id_u);
         $this->utilisateurSQL->setEmail($id_u, $email);
         $this->notificationDigestSQL->updateEmail($user_info['email'], $email);
     }

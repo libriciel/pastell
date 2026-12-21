@@ -348,9 +348,14 @@ class UtilisateurControler extends PastellControler
             );
         $this->setViewParameter('arbre', $arbre);
 
+        $role_entity_tree = $this->getInstance(UtilisateurEntiteService::class)
+            ->getArbreFilleWithRacine(
+                $this->getId_u(),
+                DroitService::getDroitFor(DroitService::DROIT_UTILISATEUR, DroitType::EDITION)
+            );
         $this->setViewParameter(
             'tree',
-            \json_encode(ArrayHelper::buildTreeselectOptions($arbre), \JSON_THROW_ON_ERROR)
+            \json_encode(ArrayHelper::buildTreeselectOptions($role_entity_tree), \JSON_THROW_ON_ERROR)
         );
 
         $this->setDroitViewParameter((int) $user_info['id_e'], DroitService::DROIT_JOURNAL, DroitType::LECTURE);
@@ -504,14 +509,35 @@ class UtilisateurControler extends PastellControler
         $role = (string)$recuperateur->get('role');
         $id_e = $recuperateur->getInt('id_e');
 
-        $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION);
+        $this->checkDroitFor($id_e, DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
+
+        if ($role === '') {
+            $this->setLastError('Veuillez sélectionner un rôle');
+            $this->redirect("/Utilisateur/detail?id_u=$id_u");
+        }
 
         try {
-            $this->getInstance(RoleDelegationService::class)
+            $is_delegated = $this->getInstance(RoleDelegationService::class)
                 ->delegateRole((int)$this->getId_u(), $id_u, $role, $id_e);
-        } catch (UnrecoverableException $e) {
+        } catch (NotFoundException | ForbiddenException $e) {
             $this->setLastError($e->getMessage());
+            $this->redirect("/Utilisateur/detail?id_u=$id_u");
         }
+        if (!$is_delegated) {
+            $this->setLastError("Ce droit a déjà été attribué à l'utilisateur");
+            $this->redirect("/Utilisateur/detail?id_u=$id_u");
+        }
+        $role_info = $this->getInstance(RoleService::class)->getInfo($role);
+        $user_info = $this->getInstance(UserInfoService::class)->getInfo($id_u);
+
+        $this->setLastMessage(
+            sprintf(
+                "Le rôle <i>%s</i> a été attribué à l'utilisateur <i>%s %s</i>",
+                $role_info['libelle'] ?? $role,
+                $user_info['prenom'],
+                $user_info['nom']
+            )
+        );
         $this->redirect("/Utilisateur/detail?id_u=$id_u");
     }
 
@@ -522,20 +548,32 @@ class UtilisateurControler extends PastellControler
     public function supprimeRoleAction(): never
     {
         $recuperateur = $this->getPostInfo();
-        $id_u = $recuperateur->get('id_u');
-        $role = $recuperateur->get('role');
+        $id_u = $recuperateur->getInt('id_u');
+        $role = (string)$recuperateur->get('role');
         $id_e = $recuperateur->getInt('id_e', 0);
-        $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::EDITION);
-        $this->getInstance(UtilisateurRoleService::class)->removeRole((int) $id_u, $role, (int) $id_e);
+
+        $this->checkDroitFor($id_e, DroitService::DROIT_UTILISATEUR, DroitType::EDITION);
+
+        if ($role === '') {
+            $this->setLastError('Veuillez sélectionner un rôle');
+            $this->redirect("/Utilisateur/detail?id_u=$id_u");
+        }
+
+        try {
+            $this->getInstance(RoleDelegationService::class)->revokeRole($id_u, $role, $id_e);
+        } catch (NotFoundException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect("/Utilisateur/detail?id_u=$id_u");
+        }
         $role_info = $this->getInstance(RoleService::class)->getInfo($role);
-        $utilisateur_info = $this->getInstance(UserInfoService::class)->getInfo((int)$id_u);
+        $user_info = $this->getInstance(UserInfoService::class)->getInfo($id_u);
 
         $this->setLastMessage(
             sprintf(
                 "Le rôle <i>%s</i> a été retiré de l'utilisateur <i>%s %s</i>",
                 $role_info['libelle'] ?? $role,
-                $utilisateur_info['prenom'],
-                $utilisateur_info['nom']
+                $user_info['prenom'],
+                $user_info['nom']
             )
         );
         $this->redirect("/Utilisateur/detail?id_u=$id_u");

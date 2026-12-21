@@ -1,5 +1,6 @@
 <?php
 
+use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
 
 class UtilisateurRoleAPIControllerTest extends PastellTestCase
@@ -45,6 +46,20 @@ class UtilisateurRoleAPIControllerTest extends PastellTestCase
         $this->getInternalAPI()->post('/utilisateur/1/role', ['id_e' => 0,'role' => 'foo']);
     }
 
+    public function testAddAlreadyGranted(): void
+    {
+        $result = $this->getInternalAPI()->post('/utilisateur/1/role', ['id_e' => 0, 'role' => 'admin']);
+        self::assertSame(['result' => 'ok'], $result);
+        self::assertCount(1, $this->getInternalAPI()->get('/utilisateur/1/role'));
+    }
+
+    public function testListBadUtilisateur(): void
+    {
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("L'utilisateur n'existe pas : {id_u=42}");
+        $this->getInternalAPI()->get('/utilisateur/42/role');
+    }
+
     public function testAddSeveral()
     {
         $this->expectOutputRegex("#ok#");
@@ -75,6 +90,44 @@ class UtilisateurRoleAPIControllerTest extends PastellTestCase
         static::assertSame('aucun droit', $list[0]['role']);
     }
 
+    public function testDeleteAllRoles(): void
+    {
+        $this->getInternalAPI()->post('/utilisateur/2/role', ['id_e' => 1, 'role' => 'autre']);
+        $this->getInternalAPI()->delete('/utilisateur/2/role?id_e=1&role=ALL_ROLES');
+        $list = $this->getInternalAPI()->get('/utilisateur/2/role');
+        self::assertSame(['aucun droit'], array_column($list, 'role'));
+    }
+
+    public function testDeleteAucunDroit(): void
+    {
+        $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class)
+            ->addRole(2, DroitService::AUCUN_DROIT, 2);
+
+        $this->getInternalAPI()->delete(
+            '/utilisateur/2/role?id_e=2&role=' . rawurlencode(DroitService::AUCUN_DROIT)
+        );
+
+        self::assertSame(['admin' => '1'], $this->getEntityByRole(2));
+    }
+
+    public function testDeleteLastAucunDroit(): void
+    {
+        $this->getInternalAPI()->delete('/utilisateur/2/role?id_e=1&role=admin');
+
+        $this->getInternalAPI()->delete(
+            '/utilisateur/2/role?id_e=1&role=' . rawurlencode(DroitService::AUCUN_DROIT)
+        );
+
+        self::assertSame([DroitService::AUCUN_DROIT => '1'], $this->getEntityByRole(2));
+    }
+
+    public function testDeleteBadUtilisateur(): void
+    {
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("L'utilisateur n'existe pas : {id_u=42}");
+        $this->getInternalAPI()->delete('/utilisateur/42/role?id_e=1&role=admin');
+    }
+
     public function testDeleteSeveral(): void
     {
         $this->expectOutputRegex('#ok#');
@@ -95,5 +148,14 @@ class UtilisateurRoleAPIControllerTest extends PastellTestCase
         $this->getV1('delete-several-roles-utilisateur.php?id_u=2&id_e=1&role=admin');
         $list = $this->getInternalAPI()->get('/utilisateur/2/role');
         static::assertSame('aucun droit', $list[0]['role']);
+    }
+
+    private function getEntityByRole(int $id_u): array
+    {
+        $entity_by_role = [];
+        foreach ($this->getInternalAPI()->get("/utilisateur/$id_u/role") as $role_info) {
+            $entity_by_role[$role_info['role']] = $role_info['id_e'];
+        }
+        return $entity_by_role;
     }
 }
