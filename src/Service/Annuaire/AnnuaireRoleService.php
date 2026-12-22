@@ -6,6 +6,7 @@ namespace Pastell\Service\Annuaire;
 
 use AnnuaireRoleSQL;
 use NotFoundException;
+use Pastell\Service\Entite\EntityHierarchyService;
 use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\RootEntity;
 
@@ -14,7 +15,36 @@ final class AnnuaireRoleService
     public function __construct(
         private readonly AnnuaireRoleSQL $annuaireRoleSQL,
         private readonly EntityInfoService $entityInfoService,
+        private readonly EntityHierarchyService $entityHierarchyService,
     ) {
+    }
+
+    public function listRolesWithUsers(int $id_e): array
+    {
+        return $this->withUsers($this->annuaireRoleSQL->getAll($id_e));
+    }
+
+    public function listInheritedRolesWithUsers(int $id_e): array
+    {
+        return $this->withUsers($this->listInheritedRoles($id_e));
+    }
+
+    public function searchRoleLabels(int $id_e, string $search): array
+    {
+        $label_list = [];
+        foreach ($this->annuaireRoleSQL->getList($id_e, $search) as $role_info) {
+            $label_list[] = 'role: "' . $role_info['nom'] . '"';
+        }
+        return $label_list;
+    }
+
+    public function searchInheritedRoleLabels(int $id_e, string $search): array
+    {
+        $label_list = [];
+        foreach ($this->listInheritedRoles($id_e, $search) as $role_info) {
+            $label_list[] = $this->getInheritedRoleLabel($role_info);
+        }
+        return $label_list;
     }
 
     public function getRoleName(int $id_e, string $role): string
@@ -77,5 +107,21 @@ final class AnnuaireRoleService
             }
         }
         return null;
+    }
+
+    private function listInheritedRoles(int $id_e, string $search = ''): array
+    {
+        return $this->annuaireRoleSQL->getGroupeHerite(
+            $this->entityHierarchyService->getAncestorIds($id_e),
+            $search
+        );
+    }
+
+    private function withUsers(array $role_list): array
+    {
+        foreach ($role_list as $i => $role_info) {
+            $role_list[$i]['utilisateur'] = $this->annuaireRoleSQL->getUtilisateur($role_info['id_r']);
+        }
+        return $role_list;
     }
 }

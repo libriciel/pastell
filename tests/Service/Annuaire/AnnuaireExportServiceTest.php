@@ -55,6 +55,20 @@ class AnnuaireExportServiceTest extends PastellTestCase
         static::assertSame("eric@sigmalis.com,\"Eric Pommateau\",Elu\n", $this->getService()->export(1));
     }
 
+    public function testGroupesByContact(): void
+    {
+        $id_a_alice = $this->getAnnuaireSQL()->add(1, 'Alice', 'alice@example.invalid');
+        $this->getAnnuaireSQL()->add(1, 'Bob', 'bob@example.invalid');
+        $id_a_chloe = $this->getAnnuaireSQL()->add(1, 'Chloe', 'chloe@example.invalid');
+        $this->getAnnuaireGroupsSQL()->addToGroupe(1, $id_a_alice);
+        $this->getAnnuaireGroupsSQL()->addToGroupe(2, $id_a_chloe);
+
+        self::assertSame(
+            "alice@example.invalid,Alice,\"Mon groupe\"\nbob@example.invalid,Bob\nchloe@example.invalid,Chloe,Elu\n",
+            $this->getService()->export(1)
+        );
+    }
+
     public function test2Groupe(): void
     {
         $id_a = $this->getAnnuaireSQL()->add(1, 'Eric Pommateau', 'eric@sigmalis.com');

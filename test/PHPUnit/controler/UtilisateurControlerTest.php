@@ -881,4 +881,23 @@ class UtilisateurControlerTest extends ControlerTestCase
             $this->getObjectInstancier()->getInstance(DocumentSQL::class)->getAllIdByType('changement-email')
         );
     }
+
+    /**
+     * @throws ConflictException
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     */
+    public function testModifEmailEscapesInput(): void
+    {
+        unset($_SESSION[LastMessage::DEFAULT_SESSION_KEY]);
+        $_SESSION[LastError::DEFAULT_SESSION_KEY] = 'Erreur';
+        $_SESSION['last_post'] = ['email' => "'><script>alert(1)</script>"];
+        $utilisateurControler = $this->getUtilisateurControler();
+        $this->authenticateNewUserWithPermission(['entite:lecture']);
+
+        $this->expectOutputRegex("/value='&#039;&gt;&lt;script&gt;/");
+        $utilisateurControler->modifEmailAction();
+    }
 }

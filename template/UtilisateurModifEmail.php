@@ -25,7 +25,7 @@
                 <th>Nouvel email :</th>
                 <td>
                     <input type='text' name='email'
-                           value='<?php echo $this->getLastError()->getLastInput('email'); ?>'/>
+                           value='<?php hecho($this->getLastError()->getLastInput('email')); ?>'/>
                 </td>
             </tr>
 

@@ -23,10 +23,14 @@ final class AnnuaireGroupeServiceTest extends PastellTestCase
         return $this->getObjectInstancier()->getInstance(AnnuaireGroupeService::class);
     }
 
+    private function getAnnuaireSQL(): AnnuaireSQL
+    {
+        return $this->getObjectInstancier()->getInstance(AnnuaireSQL::class);
+    }
+
     private function createContact(): int
     {
-        return (int)$this->getObjectInstancier()->getInstance(AnnuaireSQL::class)
-            ->add(self::ID_E, 'Alice', 'alice@example.org');
+        return (int)$this->getAnnuaireSQL()->add(self::ID_E, 'Alice', 'alice@example.org');
     }
 
     public function testFindGroupeNotFound(): void
@@ -159,6 +163,7 @@ final class AnnuaireGroupeServiceTest extends PastellTestCase
     /**
      * @throws BadRequestException
      * @throws ConflictException
+     * @throws NotFoundException
      */
     public function testDeleteGroupe(): void
     {
@@ -221,5 +226,247 @@ final class AnnuaireGroupeServiceTest extends PastellTestCase
             $id_g,
             $this->getService()->findInheritedGroupId([0, self::ID_E], 'groupe global: "Groupe"')
         );
+    }
+
+    /**
+     * @throws BadRequestException
+     * @throws ConflictException
+     */
+    public function testFindGroupeOtherEntity(): void
+    {
+        $info = $this->getService()->createGroupe(self::ID_E, 'Groupe');
+
+        $this->expectException(NotFoundException::class);
+        $this->getService()->findGroupeFromEntity(self::ID_E_EMPTY, (int)$info['id_g']);
+    }
+
+    /**
+     * @throws BadRequestException
+     * @throws ConflictException
+     */
+    public function testDeleteGroupeOtherEntity(): void
+    {
+        $info = $this->getService()->createGroupe(self::ID_E, 'Groupe');
+        $id_g = (int)$info['id_g'];
+        $id_a = $this->createContact();
+        $this->getAnnuaireGroupeSQL()->addToGroupe($id_g, $id_a);
+
+        try {
+            $this->getService()->deleteGroupe(self::ID_E_EMPTY, $id_g);
+            self::fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            /** Nothing to do */
+        }
+
+        self::assertSame(1, $this->getService()->countGroupeContacts($id_g));
+    }
+
+    /**
+     * @throws BadRequestException
+     * @throws ConflictException
+     * @throws NotFoundException
+     */
+    public function testToggleShare(): void
+    {
+        $info = $this->getService()->createGroupe(self::ID_E, 'Groupe');
+        $id_g = (int)$info['id_g'];
+
+        self::assertTrue($this->getService()->toggleShare(self::ID_E, $id_g));
+        self::assertFalse($this->getService()->toggleShare(self::ID_E, $id_g));
+    }
+
+    /**
+     * @throws BadRequestException
+     * @throws ConflictException
+     */
+    public function testToggleShareOtherEntity(): void
+    {
+        $info = $this->getService()->createGroupe(self::ID_E, 'Groupe');
+        $id_g = (int)$info['id_g'];
+
+        try {
+            $this->getService()->toggleShare(self::ID_E_EMPTY, $id_g);
+            self::fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            /** Nothing to do */
+        }
+
+        self::assertSame(0, (int)$this->getService()->findGroupe($id_g)['partage']);
+    }
+
+    /**
+     * @throws BadRequestException
+     * @throws ConflictException
+     * @throws NotFoundException
+     */
+    public function testEditContactWithGroupes(): void
+    {
+        $id_g = (int)$this->getService()->createGroupe(self::ID_E, 'Groupe')['id_g'];
+        $id_a = $this->createContact();
+
+        $this->getService()->editContactWithGroupes(self::ID_E, $id_a, 'Bob', 'bob@example.invalid', [$id_g]);
+
+        $contact_info = $this->getAnnuaireSQL()->getInfo($id_a);
+        self::assertSame('Bob', $contact_info['description']);
+        self::assertSame('bob@example.invalid', $contact_info['email']);
+        self::assertSame(1, $this->getAnnuaireGroupeSQL()->isInGroupe($id_g, $id_a));
+    }
+
+    /**
+     * @throws BadRequestException
+     * @throws ConflictException
+     */
+    public function testEditContactInvalidGroupe(): void
+    {
+        $id_g_other = (int)$this->getService()->createGroupe(self::ID_E_EMPTY, 'Autre')['id_g'];
+        $id_a = $this->createContact();
+        $contact_info = $this->getAnnuaireSQL()->getInfo($id_a);
+
+        try {
+            $this->getService()
+                ->editContactWithGroupes(self::ID_E, $id_a, 'Bob', 'bob@example.invalid', [$id_g_other]);
+            self::fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            /** Nothing to do */
+        }
+
+        self::assertSame($contact_info, $this->getAnnuaireSQL()->getInfo($id_a));
+    }
+
+    /**
+     * @throws ConflictException
+     * @throws NotFoundException
+     */
+    public function testEditContactInvalidEmail(): void
+    {
+        $id_g = $this->getAnnuaireGroupeSQL()->add(self::ID_E, 'Groupe');
+        $id_a = $this->createContact();
+        $this->getAnnuaireGroupeSQL()->addToGroupe($id_g, $id_a);
+
+        try {
+            $this->getService()->editContactWithGroupes(self::ID_E, $id_a, 'Bob', 'not-an-email', []);
+            self::fail('BadRequestException expected');
+        } catch (BadRequestException) {
+            /** Nothing to do */
+        }
+
+        self::assertSame(1, $this->getAnnuaireGroupeSQL()->isInGroupe($id_g, $id_a));
+    }
+
+    public function testListInheritedGroupes(): void
+    {
+        $id_g = $this->getAnnuaireGroupeSQL()->add(self::ID_E, 'Groupe');
+        $this->getAnnuaireGroupeSQL()->tooglePartage($id_g);
+
+        $groupe_list = $this->getService()->listInheritedGroupes(self::ID_E_EMPTY);
+
+        self::assertCount(1, $groupe_list);
+        self::assertSame('Groupe', $groupe_list[0]['nom']);
+    }
+
+    /**
+     * @throws BadRequestException
+     * @throws ConflictException
+     */
+    public function testSearchGroupeLabels(): void
+    {
+        $this->getService()->createGroupe(self::ID_E, 'Groupe');
+        $this->getService()->createGroupe(self::ID_E, 'Autre');
+
+        self::assertSame(['groupe: "Groupe"'], $this->getService()->searchGroupeLabels(self::ID_E, 'Gr'));
+    }
+
+    /**
+     * @throws BadRequestException
+     * @throws ConflictException
+     * @throws NotFoundException
+     */
+    public function testListGroupeContacts(): void
+    {
+        $id_g = (int)$this->getService()->createGroupe(self::ID_E, 'Groupe')['id_g'];
+        $this->getService()->addContactToGroupe($id_g, $this->createContact());
+
+        self::assertSame('Alice', $this->getService()->listGroupeContacts($id_g)[0]['description']);
+        self::assertSame(1, $this->getService()->countGroupeContacts($id_g));
+    }
+
+    public function testListFirstContacts(): void
+    {
+        $id_g = $this->getAnnuaireGroupeSQL()->add(self::ID_E, 'Groupe');
+        $nb_contacts = AnnuaireGroupeSQL::NB_MAX + 5;
+        for ($i = 0; $i < $nb_contacts; $i++) {
+            $id_a = $this->getAnnuaireSQL()->add(self::ID_E, "Contact $i", "contact-$i@example.invalid");
+            $this->getAnnuaireGroupeSQL()->addToGroupe($id_g, $id_a);
+        }
+
+        $contacts_by_groupe = $this->getService()->listFirstContactsByGroupe([$id_g], 3);
+
+        self::assertCount(AnnuaireGroupeSQL::NB_MAX + 3, $contacts_by_groupe[$id_g]);
+        self::assertSame($nb_contacts, (int)$contacts_by_groupe[$id_g][0]['nb_contacts']);
+        self::assertSame([], $this->getService()->listFirstContactsByGroupe([], 3));
+    }
+
+    private function getAnnuaireGroupeSQL(): AnnuaireGroupeSQL
+    {
+        return $this->getObjectInstancier()->getInstance(AnnuaireGroupeSQL::class);
+    }
+
+    /**
+     * @throws NotFoundException
+     */
+    public function testDeleteGroupeList(): void
+    {
+        $id_g = $this->getAnnuaireGroupeSQL()->add(self::ID_E, 'Groupe');
+        $id_g_other = $this->getAnnuaireGroupeSQL()->add(self::ID_E_EMPTY, 'Autre');
+
+        $nb_deleted = $this->getService()->deleteGroupeList(self::ID_E, [$id_g_other, $id_g]);
+
+        self::assertSame(1, $nb_deleted);
+        self::assertFalse($this->getAnnuaireGroupeSQL()->getInfoById($id_g));
+        self::assertNotFalse($this->getAnnuaireGroupeSQL()->getInfoById($id_g_other));
+    }
+
+    public function testDeleteUnknownGroupeList(): void
+    {
+        $this->expectException(NotFoundException::class);
+        $this->getService()->deleteGroupeList(self::ID_E, [9998, 9999]);
+    }
+
+    /**
+     * @throws NotFoundException
+     */
+    public function testRemoveContactList(): void
+    {
+        $id_g = $this->getAnnuaireGroupeSQL()->add(self::ID_E, 'Groupe');
+        $id_a = $this->createContact();
+        $this->getAnnuaireGroupeSQL()->addToGroupe($id_g, $id_a);
+
+        $nb_removed = $this->getService()->removeContactListFromGroupe(self::ID_E, $id_g, [9999, $id_a]);
+
+        self::assertSame(1, $nb_removed);
+        self::assertSame(0, $this->getAnnuaireGroupeSQL()->isInGroupe($id_g, $id_a));
+    }
+
+    public function testRemoveUnknownContactList(): void
+    {
+        $id_g = $this->getAnnuaireGroupeSQL()->add(self::ID_E, 'Groupe');
+
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("Les contacts sélectionnés ne sont pas dans le groupe id_g=$id_g");
+        $this->getService()->removeContactListFromGroupe(self::ID_E, $id_g, [9998, 9999]);
+    }
+
+    public function testRemoveContactListOtherEntity(): void
+    {
+        $id_g = $this->getAnnuaireGroupeSQL()->add(self::ID_E, 'Groupe');
+        $id_a = $this->createContact();
+        $this->getAnnuaireGroupeSQL()->addToGroupe($id_g, $id_a);
+
+        try {
+            $this->getService()->removeContactListFromGroupe(self::ID_E_EMPTY, $id_g, [$id_a]);
+            self::fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            self::assertSame(1, $this->getAnnuaireGroupeSQL()->isInGroupe($id_g, $id_a));
+        }
     }
 }
