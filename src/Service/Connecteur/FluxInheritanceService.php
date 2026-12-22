@@ -11,6 +11,8 @@ use Pastell\Service\Entite\RootEntity;
 
 final class FluxInheritanceService
 {
+    public const ALL_FLUX = FluxEntiteHeritageSQL::ALL_FLUX;
+
     public function __construct(
         private readonly FluxEntiteHeritageSQL $fluxEntiteHeritageSQL,
         private readonly FluxEntiteSQL $fluxEntiteSQL,
@@ -20,7 +22,7 @@ final class FluxInheritanceService
 
     public function getAllWithSameType(int $id_e): array
     {
-        if ($this->fluxEntiteHeritageSQL->hasInheritanceAllFlux($id_e)) {
+        if ($this->hasInheritanceAllFlux($id_e)) {
             return $this->getAllWithSameType((int)$this->entiteSQL->getEntiteMere($id_e));
         }
 
@@ -44,7 +46,7 @@ final class FluxInheritanceService
 
     public function hasInheritanceAllFlux(int $id_e): bool
     {
-        return $this->fluxEntiteHeritageSQL->hasInheritance($id_e, FluxEntiteHeritageSQL::ALL_FLUX);
+        return $this->fluxEntiteHeritageSQL->hasInheritance($id_e, self::ALL_FLUX);
     }
 
     public function getConnecteurId(
@@ -73,7 +75,7 @@ final class FluxInheritanceService
 
     public function setInheritanceAllFlux(int $id_e): void
     {
-        $this->setInheritance($id_e, FluxEntiteHeritageSQL::ALL_FLUX);
+        $this->setInheritance($id_e, self::ALL_FLUX);
     }
 
     public function toggleInheritance(int $id_e, string $flux): void
@@ -91,7 +93,7 @@ final class FluxInheritanceService
         while (
             $parent_id_e !== RootEntity::ID_E
             && (
-                $this->fluxEntiteHeritageSQL->hasInheritanceAllFlux($id_e)
+                $this->hasInheritanceAllFlux($id_e)
                 || $this->fluxEntiteHeritageSQL->hasInheritance($id_e, $flux)
             )
         ) {

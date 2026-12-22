@@ -25,14 +25,6 @@ final class FluxConnecteurListService
     ) {
     }
 
-    /**
-     * @deprecated 4.1.27 Use getGlobalConnecteurList() instead
-     */
-    public function getDirectAssociationList(int $id_e): array
-    {
-        return $this->fluxEntiteSQL->getAllWithSameType($id_e);
-    }
-
     public function getGlobalConnecteurList(): array
     {
         $global_association_list = $this->fluxEntiteSQL

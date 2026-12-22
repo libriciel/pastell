@@ -260,7 +260,7 @@ class FluxControler extends PastellControler
         $this->checkDroitFor($id_e, DroitService::DROIT_CONNECTEUR, DroitType::EDITION);
         $this->getInstance(FluxInheritanceService::class)->toggleInheritance($id_e, $flux);
         $this->setLastMessage("L'héritage a été modifié");
-        if ($flux === FluxEntiteHeritageSQL::ALL_FLUX) {
+        if ($flux === FluxInheritanceService::ALL_FLUX) {
             $this->redirect("/Flux/index?id_e=$id_e");
         }
         $this->redirect("/Flux/detail?id_e=$id_e&flux=$flux");

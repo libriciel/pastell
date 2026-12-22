@@ -101,8 +101,6 @@ final class FluxConnecteurListServiceTest extends PastellTestCase
         );
         self::assertSame($id_ce, (int)$connecteur_info['id_ce']);
         self::assertNull($this->getFluxConnecteurListService()->getAssociatedConnecteur(self::ID_E_COL, 'test', 'unknown', 0));
-        $association_list = $this->getFluxConnecteurListService()->getDirectAssociationList(self::ID_E_COL);
-        self::assertSame($id_ce, (int)$association_list['test']['test'][0]['id_ce']);
     }
 
     public function testGetGlobalConnecteurList(): void
