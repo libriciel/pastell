@@ -8,38 +8,45 @@ use ParagonIE\Halite\Alerts\InvalidSalt;
 use ParagonIE\Halite\Alerts\InvalidType;
 use Pastell\Service\Connecteur\ConnecteurActionService;
 use Pastell\Service\Connecteur\ConnecteurCreationService;
+use Pastell\Service\Connecteur\ConnecteurDefinitionService;
+use Pastell\Service\Connecteur\ConnecteurDeletionService;
+use Pastell\Service\Connecteur\ConnecteurExportService;
+use Pastell\Service\Connecteur\ConnecteurFileService;
+use Pastell\Service\Connecteur\ConnecteurImportService;
 use Pastell\Service\Connecteur\ConnecteurInfoService;
 use Pastell\Service\Connecteur\ConnecteurModificationService;
 use Pastell\Service\Connecteur\Frequence\ConnecteurFrequenceService;
-use Pastell\Service\Crypto;
 use Pastell\Service\Daemon\JobConsultationService;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\EntityInfoService;
-use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\ViewModel\DeleteConfirmation;
-use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
 
 class ConnecteurControler extends PastellControler
 {
+    /**
+     * @deprecated 4.1.27 Use ConnecteurDefinitionService instead
+     */
     protected function getConnecteurDefinitionFile(): ConnecteurDefinitionFiles
     {
         return $this->getInstance(ConnecteurDefinitionFiles::class);
     }
+
     private function getConnecteurActionService(): ConnecteurActionService
     {
-        return $this->getObjectInstancier()->getInstance(ConnecteurActionService::class);
-    }
-    private function getConnecteurCreationService(): ConnecteurCreationService
-    {
-        return $this->getObjectInstancier()->getInstance(ConnecteurCreationService::class);
-    }
-    private function getConnecteurModificationService(): ConnecteurModificationService
-    {
-        return $this->getObjectInstancier()->getInstance(ConnecteurModificationService::class);
+        return $this->getInstance(ConnecteurActionService::class);
     }
 
+    private function getConnecteurModificationService(): ConnecteurModificationService
+    {
+        return $this->getInstance(ConnecteurModificationService::class);
+    }
+
+    private function getConnecteurDefinitionService(): ConnecteurDefinitionService
+    {
+        return $this->getInstance(ConnecteurDefinitionService::class);
+    }
 
     /**
      * @throws NotFoundException
@@ -107,6 +114,17 @@ class ConnecteurControler extends PastellControler
     }
 
     /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     */
+    private function checkConnecteurDroit(int $id_ce, DroitType $droit_type): int
+    {
+        $id_e = $this->getConnecteurIdE($id_ce);
+        $this->checkDroitFor($id_e, DroitService::DROIT_CONNECTEUR, $droit_type);
+        return $id_e;
+    }
+
+    /**
      * @deprecated Utiliser checkDroitFor(getConnecteurIdE($id_ce), ...) directement
      * @throws LastErrorException
      * @throws LastMessageException
@@ -126,29 +144,23 @@ class ConnecteurControler extends PastellControler
     public function recupFileAction(): void
     {
         $id_ce = $this->getGetInfo()->getInt('id_ce');
-        $field = $this->getGetInfo()->get('field');
+        $field = (string)$this->getGetInfo()->get('field');
         $num = $this->getGetInfo()->getInt('num');
 
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
+        $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
 
-        $donneesFormulaire = $this->getDonneesFormulaireFactory()->getConnecteurEntiteFormulaire($id_ce);
-        $filePath = $donneesFormulaire->getFilePath($field, $num);
-        if (!$filePath) {
-            $this->setLastError("Ce fichier n'existe pas");
+        $connecteurFileService = $this->getInstance(ConnecteurFileService::class);
+        try {
+            $file_path = $connecteurFileService->getFilePath($id_ce, $field, $num);
+        } catch (UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
             $this->redirect("/Connecteur/edition?id_ce=$id_ce");
         }
-        $fileName = $donneesFormulaire->getFileName($field, $num);
 
-        header('Content-type: ' . mime_content_type($filePath));
-        header("Content-disposition: attachment; filename=\"$fileName\"");
-        header('Expires: 0');
-        header('Cache-Control: must-revalidate, post-check=0,pre-check=0');
-        header('Pragma: public');
-        readfile($filePath);
+        $this->getInstance(SendFileToBrowser::class)->send(
+            $file_path,
+            $connecteurFileService->getFileName($id_ce, $field, $num)
+        );
     }
 
     /**
@@ -159,23 +171,18 @@ class ConnecteurControler extends PastellControler
     public function deleteFileAction(): void
     {
         $csrf_token = $this->getPostInfo()->get('csrf_token');
-        $this->getObjectInstancier()->getInstance(CSRFToken::class)->verifParamToken($csrf_token);
-
         $id_ce = $this->getGetInfo()->getInt('id_ce');
-        $field = $this->getGetInfo()->get('field');
+        $field = (string)$this->getGetInfo()->get('field');
         $num = $this->getGetInfo()->getInt('num');
 
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
+        $this->getInstance(CSRFToken::class)->verifParamToken($csrf_token);
+        $id_e = $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
 
         $this->getConnecteurModificationService()->removeFile(
             $id_ce,
             $field,
             $num,
-            $this->getConnecteurIdE($id_ce),
+            $id_e,
             $this->getId_u(),
             "Le fichier $field a été supprimé"
         );
@@ -192,22 +199,18 @@ class ConnecteurControler extends PastellControler
     public function deleteAction(): void
     {
         $id_ce = $this->getGetInfo()->getInt('id_ce');
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
 
-        $connector_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
+        $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
+        $connector_info = $this->getConnectorEntityDetails($id_ce);
 
         $this->renderDeleteConfirmation(
             "Suppression du connecteur {$connector_info['libelle']}",
             new DeleteConfirmation(
                 'Connecteur/doDelete',
-                "Connecteur/edition?id_ce={$connector_info['id_ce']}",
+                "Connecteur/edition?id_ce=$id_ce",
                 [$connector_info],
                 ['Type' => 'type', 'Identifiant' => 'id_connecteur', 'Libellé' => 'libelle'],
-                ['id_ce' => $connector_info['id_ce']],
+                ['id_ce' => $id_ce],
             )
         );
     }
@@ -218,18 +221,21 @@ class ConnecteurControler extends PastellControler
      */
     public function doDeleteAction(): void
     {
-        $recuperateur = $this->getPostInfo();
-        $id_ce = $recuperateur->getInt('id_ce');
+        $id_ce = $this->getPostInfo()->getInt('id_ce');
+
+        $id_e = $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
+        $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
+        $connecteur_info = $this->getConnectorEntityDetails($id_ce);
 
         try {
-            $connecteur_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
-            $this->apiDelete("/entite/{$connecteur_info['id_e']}/connecteur/$id_ce");
-            $this->setLastMessage("Le connecteur « {$connecteur_info['libelle']} » a été supprimé.");
-            $this->redirect("/Entite/connecteur?global={$connecteur_info['global']}&id_e={$connecteur_info['id_e']}");
-        } catch (Exception $ex) {
-            $this->setLastError($ex->getMessage());
+            $this->getInstance(ConnecteurDeletionService::class)->deleteConnecteur($id_ce);
+        } catch (Exception $e) {
+            $this->setLastError($e->getMessage());
             $this->redirect("/Connecteur/edition?id_ce=$id_ce");
         }
+
+        $this->setLastMessage("Le connecteur « {$connecteur_info['libelle']} » a été supprimé.");
+        $this->redirect("/Entite/connecteur?global={$connecteur_info['global']}&id_e={$connecteur_info['id_e']}");
     }
 
     /**
@@ -237,48 +243,33 @@ class ConnecteurControler extends PastellControler
      * @throws LastMessageException
      * @throws Exception
      */
-    private function setConnecteurInfo(): void
+    private function setConnecteurInfo(int $id_ce): void
     {
-        $id_ce = $this->getGetInfo()->getInt('id_ce');
-        $connecteur_entite_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
-        $id_e = $connecteur_entite_info['id_e'];
-        $global = $connecteur_entite_info['global'];
-        $entite_info = $this->getInstance(EntityInfoService::class)->getInfo((int)$id_e) ?: [];
-
-        $this->setViewParameter(
-            'has_definition',
-            (bool) $this->getConnecteurDefinitionFile()->getInfo($connecteur_entite_info['id_connecteur'], $global)
+        $connecteur_entite_info = $this->getConnectorEntityDetails($id_ce);
+        $id_e = (int)$connecteur_entite_info['id_e'];
+        $connecteurDefinitionService = $this->getConnecteurDefinitionService();
+        $has_definition = $connecteurDefinitionService->exists(
+            $connecteur_entite_info['id_connecteur'],
+            (bool)$connecteur_entite_info['global']
         );
 
-        if ($this->getViewParameterByKey('has_definition')) {
+        if ($has_definition) {
             $donneesFormulaire = $this->getDonneesFormulaireFactory()->getConnecteurEntiteFormulaire($id_ce);
-            $this->setViewParameter('donneesFormulaire', $donneesFormulaire);
-            if ($global) {
-                $this->setViewParameter('action', $this->getDocumentTypeFactory()
-                    ->getGlobalDocumentType($connecteur_entite_info['id_connecteur'])
-                    ->getAction());
-            } else {
-                $this->setViewParameter('action', $this->getDocumentTypeFactory()
-                    ->getEntiteDocumentType($connecteur_entite_info['id_connecteur'])
-                    ->getAction());
-            }
+            $action = $connecteurDefinitionService->getDocumentType($connecteur_entite_info)->getAction();
         } else {
-            $this->setViewParameter(
-                'donneesFormulaire',
-                $this->getDonneesFormulaireFactory()->getNonPersistingDonneesFormulaire()
-            );
-            $this->setViewParameter('action', []);
+            $donneesFormulaire = $this->getDonneesFormulaireFactory()->getNonPersistingDonneesFormulaire();
+            $action = [];
         }
 
-        $this->setViewParameter('inject', ['id_e' => $id_e,'id_ce' => $id_ce,'id_d' => '','action' => '']);
-
+        $this->setViewParameter('has_definition', $has_definition);
+        $this->setViewParameter('donneesFormulaire', $donneesFormulaire);
+        $this->setViewParameter('action', $action);
+        $this->setViewParameter('inject', ['id_e' => $id_e, 'id_ce' => $id_ce, 'id_d' => '', 'action' => '']);
         $this->setViewParameter('my_role', '');
-
-        if (! $id_e) {
-            $entite_info['denomination'] = RootEntity::DENOMINATION;
-        }
-
-        $this->setViewParameter('entite_info', $entite_info);
+        $this->setViewParameter(
+            'entite_denomination',
+            $this->getInstance(EntityInfoService::class)->getDenomination($id_e)
+        );
         $this->setViewParameter('connecteur_entite_info', $connecteur_entite_info);
         $this->setViewParameter('id_ce', $id_ce);
         $this->setViewParameter('id_e', $id_e);
@@ -289,45 +280,47 @@ class ConnecteurControler extends PastellControler
      * @throws LastMessageException
      * @throws NotFoundException
      * @throws UnrecoverableException
+     * @throws Exception
      */
     public function editionModifAction(): void
     {
         $id_ce = $this->getGetInfo()->getInt('id_ce');
-        $this->setConnecteurInfo();
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
+
+        $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
+
+        $this->setConnecteurInfo($id_ce);
+        $this->setViewParameter('action_url', 'Connecteur/doEditionModif');
+        $this->setViewParameter('recuperation_fichier_url', "Connecteur/recupFile?id_ce=$id_ce");
+        $this->setViewParameter('suppression_fichier_url', "Connecteur/deleteFile?id_ce=$id_ce");
+        $this->setViewParameter('page', 0);
+        $this->setViewParameter('externalDataURL', 'Connecteur/externalData');
+
         $this->setViewParameter(
             'page_title',
             sprintf(
                 'Configuration du connecteur « %s » pour « %s »',
                 $this->getViewParameterByKey('connecteur_entite_info')['libelle'],
-                $this->getViewParameterByKey('entite_info')['denomination']
+                $this->getViewParameterByKey('entite_denomination')
             )
         );
-        $this->setViewParameter('action_url', 'Connecteur/doEditionModif');
-        $this->setViewParameter('recuperation_fichier_url', "Connecteur/recupFile?id_ce=$id_ce");
-        $this->setViewParameter('suppression_fichier_url', "Connecteur/deleteFile?id_ce=$id_ce");
-        $this->setViewParameter('page', 0);
-        $this->setViewParameter('externalDataURL', 'Connecteur/externalData') ;
         $this->setViewParameter('template_milieu', 'ConnecteurEditionModif');
         $this->renderDefault();
     }
 
     /**
+     * @throws LastErrorException
+     * @throws LastMessageException
      * @throws Exception
      */
     public function doEditionModifAction(): void
     {
         $recuperateur = $this->getPostInfo();
         $id_ce = $recuperateur->getInt('id_ce');
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
+        $external_data_button = $recuperateur->get('external_data_button');
+        $add_file = $recuperateur->get('ajouter') === 'ajouter';
+        $field_submitted = $recuperateur->get('fieldSubmittedId');
+
+        $id_e = $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
 
         $connecteurModificationService = $this->getConnecteurModificationService();
         $result = $connecteurModificationService->editConnecteurFormulaire(
@@ -335,7 +328,7 @@ class ConnecteurControler extends PastellControler
             $recuperateur,
             new FileUploader(),
             false,
-            $this->getConnecteurIdE($id_ce),
+            $id_e,
             $this->getId_u(),
             'Modification du connecteur'
         );
@@ -343,24 +336,21 @@ class ConnecteurControler extends PastellControler
             $this->setLastError($connecteurModificationService->getLastMessage());
         }
 
-        if ($recuperateur->get('external_data_button')) {
-            $this->redirect(urldecode($recuperateur->get('external_data_button')));
+        if ($external_data_button) {
+            $this->redirect(urldecode($external_data_button));
         }
-        /* On a appuyé sur un bouton "Ajouter un fichier" */
-        if ($recuperateur->get('ajouter') == 'ajouter') {
-            $fieldSubmitted = $recuperateur->get('fieldSubmittedId');
-            $this->getConnecteurActionService()->add(
-                $this->getConnecteurIdE($id_ce),
-                $this->getId_u(),
-                $id_ce,
-                '',
-                ConnecteurActionService::ACTION_MODIFFIE,
-                "Le fichier $fieldSubmitted a été modifié"
-            );
-            $this->redirect("/Connecteur/editionModif?id_ce=$id_ce");
-        } else {
+        if (! $add_file) {
             $this->redirect("/Connecteur/edition?id_ce=$id_ce");
         }
+        $this->getConnecteurActionService()->add(
+            $id_e,
+            $this->getId_u(),
+            $id_ce,
+            '',
+            ConnecteurActionService::ACTION_MODIFFIE,
+            "Le fichier $field_submitted a été modifié"
+        );
+        $this->redirect("/Connecteur/editionModif?id_ce=$id_ce");
     }
 
     /**
@@ -372,29 +362,25 @@ class ConnecteurControler extends PastellControler
     public function editionAction(): void
     {
         $id_ce = $this->getGetInfo()->getInt('id_ce');
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::LECTURE
-        );
-        $this->setConnecteurInfo();
-        $this->setViewParameter(
-            'page_title',
-            "Configuration des connecteurs pour « {$this->getViewParameter()['entite_info']['denomination']} »"
-        );
+
+        $this->checkConnecteurDroit($id_ce, DroitType::LECTURE);
+
+        $this->setConnecteurInfo($id_ce);
+        $connecteur_entite_info = $this->getViewParameterByKey('connecteur_entite_info');
+        $connecteurFrequenceService = $this->getInstance(ConnecteurFrequenceService::class);
+        $connecteurFrequenceData = $connecteurFrequenceService->getForConnecteur($connecteur_entite_info);
+        $connecteurFrequenceDataByFlux = $connecteurFrequenceService->getForConnecteurByFlux($connecteur_entite_info);
+        $action_possible = $this->getViewParameterByKey('has_definition')
+            ? $this->getActionPossible()->getActionPossibleOnConnecteur($id_ce, $this->getId_u())
+            : [];
+
         $this->setViewParameter('recuperation_fichier_url', "Connecteur/recupFile?id_ce=$id_ce");
-        $this->setViewParameter('template_milieu', 'ConnecteurEdition');
         $this->setViewParameter(
             'fieldDataList',
-            $this->getViewParameterByKey('donneesFormulaire')
-                ->getFieldDataListAllOnglet($this->getViewParameterByKey('my_role'))
+            $this->getViewParameterByKey('donneesFormulaire')->getFieldDataListAllOnglet('')
         );
         $this->setViewParameter('job_list', $this->getInstance(JobConsultationService::class)->getJobsForConnecteur($id_ce));
         $this->setViewParameter('return_url', urlencode("Connecteur/edition?id_ce=$id_ce"));
-        $connecteurFrequenceService = $this->getInstance(ConnecteurFrequenceService::class);
-        $connecteur_entite_info = $this->getViewParameterByKey('connecteur_entite_info');
-        $connecteurFrequenceData = $connecteurFrequenceService->getForConnecteur($connecteur_entite_info);
-        $connecteurFrequenceDataByFlux = $connecteurFrequenceService->getForConnecteurByFlux($connecteur_entite_info);
         $this->setViewParameter('connecteurFrequenceData', $connecteurFrequenceData);
         $this->setViewParameter(
             'connecteur_frequence_expression',
@@ -403,17 +389,17 @@ class ConnecteurControler extends PastellControler
         $this->setViewParameter('connecteurFrequenceDataByFlux', $connecteurFrequenceDataByFlux);
         $this->setViewParameter(
             'connecteur_frequence_expression_by_flux',
-            \array_map($connecteurFrequenceService->getExpressionLabel(...), $connecteurFrequenceDataByFlux)
+            array_map($connecteurFrequenceService->getExpressionLabel(...), $connecteurFrequenceDataByFlux)
         );
         $this->setViewParameter('connecteur_hash', $this->getConnecteurActionService()->getLastHash($id_ce));
         $this->setViewParameter('usage_flux_list', $this->getInstance(ConnecteurInfoService::class)->getFluxUsage($id_ce));
-        if ($this->getViewParameterByKey('has_definition')) {
-            $this->setViewParameter('action_possible', $this->getActionPossible()
-                ->getActionPossibleOnConnecteur($id_ce, $this->getId_u()));
-        } else {
-            $this->setViewParameter('action_possible', []);
-        }
+        $this->setViewParameter('action_possible', $action_possible);
 
+        $this->setViewParameter(
+            'page_title',
+            "Configuration des connecteurs pour « {$this->getViewParameterByKey('entite_denomination')} »"
+        );
+        $this->setViewParameter('template_milieu', 'ConnecteurEdition');
         $this->renderDefault();
     }
 
@@ -426,31 +412,26 @@ class ConnecteurControler extends PastellControler
     public function etatAction(): void
     {
         $id_ce = $this->getGetInfo()->getInt('id_ce');
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
-        $connecteur_entite_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
-        $id_e = $connecteur_entite_info['id_e'];
-        $entite_info = $this->getInstance(EntityInfoService::class)->getInfo((int)$id_e) ?: [];
-        if (!$id_e) {
-            $entite_info['denomination'] = RootEntity::DENOMINATION;
-        }
-        $this->setViewParameter('page_title', "États du connecteur « {$connecteur_entite_info['libelle']} » 
-            pour « {$entite_info['denomination']} »");
-        $offset = $this->getPostOrGetInfo()->get('offset', 0);
-        $this->setViewParameter('offset', $offset);
-        $this->setViewParameter('limit', 20);
-        $connecteurActionService = $this->getConnecteurActionService();
-        $this->setViewParameter('count', $connecteurActionService->countByIdCe($id_ce));
-        $this->setViewParameter(
-            'connecteurAction',
-            $connecteurActionService->getByIdCe($id_ce, $offset, $this->getViewParameterByKey('limit'))
-        );
+        $offset = $this->getPostOrGetInfo()->getInt('offset', 0);
+        $limit = 20;
 
-        $this->setViewParameter('template_milieu', 'ConnecteurEtat');
+        $id_e = $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
+
+        $connecteur_entite_info = $this->getConnectorEntityDetails($id_ce);
+        $entite_denomination = $this->getInstance(EntityInfoService::class)->getDenomination($id_e);
+        $connecteurActionService = $this->getConnecteurActionService();
+
         $this->setViewParameter('id_ce', $id_ce);
+        $this->setViewParameter('offset', $offset);
+        $this->setViewParameter('limit', $limit);
+        $this->setViewParameter('count', $connecteurActionService->countByIdCe($id_ce));
+        $this->setViewParameter('connecteurAction', $connecteurActionService->getByIdCe($id_ce, $offset, $limit));
+
+        $this->setViewParameter(
+            'page_title',
+            "États du connecteur « {$connecteur_entite_info['libelle']} » pour « $entite_denomination »"
+        );
+        $this->setViewParameter('template_milieu', 'ConnecteurEtat');
         $this->renderDefault();
     }
 
@@ -468,7 +449,11 @@ class ConnecteurControler extends PastellControler
 
         $this->setViewParameter('id_e', $id_e);
         $this->setViewParameter('global', $global);
-        $this->setViewParameter('all_connecteur_dispo', $this->getConnecteurDefinitionFile()->getAll($global));
+        $this->setViewParameter(
+            'all_connecteur_dispo',
+            $this->getConnecteurDefinitionService()->getAll((bool)$global)
+        );
+
         $this->setViewParameter('page_title', "Ajout d'un connecteur");
         $this->setViewParameter('template_milieu', 'ConnecteurNew');
         $this->renderDefault();
@@ -483,20 +468,15 @@ class ConnecteurControler extends PastellControler
         $recuperateur = $this->getPostInfo();
         $id_e = $recuperateur->getInt('id_e');
         $global = $recuperateur->getInt('global', 0);
-        $id_connecteur = $recuperateur->get('id_connecteur');
-        $libelle = $recuperateur->get('libelle');
+        $id_connecteur = (string)$recuperateur->get('id_connecteur');
+        $libelle = (string)$recuperateur->get('libelle');
+
+        $this->checkDroitFor($id_e, DroitService::DROIT_CONNECTEUR, DroitType::EDITION);
 
         try {
-            if ($id_e) {
-                $this->checkDroitFor($id_e, DroitService::DROIT_CONNECTEUR, DroitType::EDITION);
-            }
-            $connecteur_info = $this->getConnecteurDefinitionFile()->getInfo($id_connecteur, $global);
-            if (!$connecteur_info) {
-                throw new RuntimeException("Aucun connecteur du type « $id_connecteur »");
-            }
-            $this->getConnecteurCreationService()->createConnecteur(
+            $this->getInstance(ConnecteurCreationService::class)->createConnecteur(
                 $id_connecteur,
-                $connecteur_info['type'],
+                $this->getConnecteurDefinitionService()->getType($id_connecteur, (bool)$global),
                 $global,
                 $id_e,
                 $this->getId_u(),
@@ -504,13 +484,13 @@ class ConnecteurControler extends PastellControler
                 [],
                 "Le connecteur $id_connecteur « $libelle » a été créé"
             );
-
-            $this->setLastMessage('Connecteur ajouté avec succès');
-            $this->redirect("/Entite/connecteur?global=$global&id_e=$id_e");
-        } catch (Exception $ex) {
-            $this->setLastError($ex->getMessage());
+        } catch (Exception $e) {
+            $this->setLastError($e->getMessage());
             $this->redirect("/Connecteur/new?global=$global&id_e=$id_e");
         }
+
+        $this->setLastMessage('Connecteur ajouté avec succès');
+        $this->redirect("/Entite/connecteur?global=$global&id_e=$id_e");
     }
 
     /**
@@ -522,14 +502,13 @@ class ConnecteurControler extends PastellControler
     public function editionLibelleAction(): void
     {
         $id_ce = $this->getGetInfo()->getInt('id_ce');
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
 
-        $this->setViewParameter('connecteur_entite_info', $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce));
-        $this->setViewParameter('page_title', "Modification du connecteur  « {$this->getViewParameterByKey('connecteur_entite_info')['libelle']} »");
+        $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
+
+        $connecteur_entite_info = $this->getConnectorEntityDetails($id_ce);
+
+        $this->setViewParameter('connecteur_entite_info', $connecteur_entite_info);
+        $this->setViewParameter('page_title', "Modification du connecteur  « {$connecteur_entite_info['libelle']} »");
         $this->setViewParameter('template_milieu', 'ConnecteurEditionLibelle');
         $this->renderDefault();
     }
@@ -542,19 +521,30 @@ class ConnecteurControler extends PastellControler
     {
         $recuperateur = $this->getPostInfo();
         $id_ce = $recuperateur->getInt('id_ce');
-        $libelle = $recuperateur->get('libelle');
+        $libelle = (string)$recuperateur->get('libelle');
 
-        try {
-            $connecteur_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
-            if (! $connecteur_info) {
-                throw new \RuntimeException("Ce connecteur n'existe pas.");
-            }
-            $this->apiPatch("/entite/{$connecteur_info['id_e']}/connecteur/$id_ce");
-        } catch (Exception $ex) {
-            $this->getLastError()->setLastError($ex->getMessage());
+        $id_e = $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
+        $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
+
+        if ($libelle === '') {
+            $this->setLastError('Le libellé est obligatoire.');
             $this->redirect("/Connecteur/editionLibelle?id_ce=$id_ce");
         }
-        $this->getLastMessage()->setLastMessage("Le connecteur « $libelle » a été modifié.");
+
+        try {
+            $this->getConnecteurModificationService()->editConnecteurLibelle(
+                $id_ce,
+                $libelle,
+                id_e: $id_e,
+                id_u: $this->getId_u(),
+                message: "Le libellé a été modifié en « $libelle »"
+            );
+        } catch (Exception $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect("/Connecteur/editionLibelle?id_ce=$id_ce");
+        }
+
+        $this->setLastMessage("Le connecteur « $libelle » a été modifié.");
         $this->redirect("/Connecteur/edition?id_ce=$id_ce");
     }
 
@@ -562,26 +552,19 @@ class ConnecteurControler extends PastellControler
      * @throws LastErrorException
      * @throws LastMessageException
      * @throws NotFoundException
+     * @throws Exception
      */
     public function exportAction(): void
     {
         $id_ce = $this->getGetInfo()->getInt('id_ce');
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
 
-        $generator = new UriSafeTokenGenerator();
-        $password = $generator->generateToken();
-        $this->getObjectInstancier()->getInstance(MemoryCache::class)->store(
-            "export_connector_password_$id_ce",
-            $password,
-            60
-        );
+        $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
+
+        $password = $this->getInstance(ConnecteurExportService::class)->generatePassword($id_ce);
 
         $this->setViewParameter('id_ce', $id_ce);
         $this->setViewParameter('password', $password);
+
         $this->setViewParameter('page_title', 'Connecteur - Export');
         $this->setViewParameter('template_milieu', 'ConnecteurExport');
         $this->renderDefault();
@@ -596,39 +579,27 @@ class ConnecteurControler extends PastellControler
      * @throws InvalidMessage
      * @throws InvalidSalt
      * @throws InvalidType
+     * @throws Exception
      */
     public function doExportAction(): void
     {
         $id_ce = $this->getPostInfo()->getInt('id_ce');
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
-        $password = $this->getObjectInstancier()
-            ->getInstance(MemoryCache::class)
-            ->fetch("export_connector_password_$id_ce");
-        if (empty($password)) {
-            $this->setLastError('Export impossible : Expiration du mot de passe généré');
-            $this->redirect("/Connecteur/edition?id_ce=$id_ce");
-        }
 
+        $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
+
+        $connecteurExportService = $this->getInstance(ConnecteurExportService::class);
         try {
-            $connecteurConfig = $this->getConnecteurFactory()->getConnecteurConfig($id_ce);
-        } catch (Exception $e) {
-            $this->setLastError('Export impossible : Impossible de trouver la définition de ce connecteur');
+            $encrypted_export = $connecteurExportService->getEncryptedExport($id_ce);
+        } catch (UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
             $this->redirect("/Connecteur/edition?id_ce=$id_ce");
         }
 
-        $encryptedConnector = $this->getInstance(Crypto::class)
-            ->encrypt($connecteurConfig->jsonExport(), $password);
-
-        $connecteur_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
-
-        $filename = str_replace(' ', '_', $connecteur_info['libelle']) . '.json';
-
-        $this->getObjectInstancier()->getInstance(SendFileToBrowser::class)
-            ->sendData($encryptedConnector, $filename, 'application/json');
+        $this->getInstance(SendFileToBrowser::class)->sendData(
+            $encrypted_export,
+            $connecteurExportService->getExportFileName($id_ce),
+            'application/json'
+        );
     }
 
     /**
@@ -641,17 +612,15 @@ class ConnecteurControler extends PastellControler
     {
         $id_ce = $this->getGetInfo()->getInt('id_ce');
 
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
+        $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
 
-        $connecteur_entite_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
+        $connecteur_entite_info = $this->getConnectorEntityDetails($id_ce);
+
         $this->setViewParameter('connecteur_entite_info', $connecteur_entite_info);
-
-        $this->setViewParameter('page_title', "Importer des données pour le connecteur 
-            « {$connecteur_entite_info['libelle']} »");
+        $this->setViewParameter(
+            'page_title',
+            "Importer des données pour le connecteur « {$connecteur_entite_info['libelle']} »"
+        );
         $this->setViewParameter('template_milieu', 'ConnecteurImport');
         $this->renderDefault();
     }
@@ -659,48 +628,23 @@ class ConnecteurControler extends PastellControler
     /**
      * @throws LastErrorException
      * @throws LastMessageException
-     * @throws Exception
      */
     public function doImportAction(): void
     {
         $id_ce = $this->getPostInfo()->getInt('id_ce');
-        $password = $this->getPostInfo()->get('password');
+        $password = (string)$this->getPostInfo()->get('password');
+        $file_content = (string)(new FileUploader())->getFileContent('pser');
 
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
-        $fileUploader = new FileUploader();
-        $file_content = $fileUploader->getFileContent('pser');
+        $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
 
-        $connecteurConfig = $this->getConnecteurFactory()->getConnecteurConfig($id_ce);
         try {
-            $connecteurConfig->jsonImport($file_content);
-        } catch (DonneesFormulaireException $exception) {
-            try {
-                $message = $this->getInstance(Crypto::class)->decrypt($file_content, $password);
-                $connecteurConfig->jsonImport($message);
-            } catch (Exception $e) {
-                $this->setLastError($e->getMessage());
-                $this->redirect("/Connecteur/import?id_ce=$id_ce");
-            }
+            $this->getInstance(ConnecteurImportService::class)->import($id_ce, $file_content, $password, $this->getId_u());
         } catch (Exception $e) {
             $this->setLastError($e->getMessage());
             $this->redirect("/Connecteur/import?id_ce=$id_ce");
         }
 
-        $message = 'Les données du connecteur ont été importées';
-        $this->getConnecteurActionService()->add(
-            $this->getConnecteurIdE($id_ce),
-            $this->getId_u(),
-            $id_ce,
-            '',
-            ConnecteurActionService::ACTION_MODIFFIE,
-            $message
-        );
-        $this->setLastMessage($message);
-
+        $this->setLastMessage(ConnecteurImportService::IMPORT_MESSAGE);
         $this->redirect("/Connecteur/edition?id_ce=$id_ce");
     }
 
@@ -711,74 +655,52 @@ class ConnecteurControler extends PastellControler
      */
     public function actionAction(): void
     {
-
         $recuperateur = $this->getPostInfo();
-
-        $action = $recuperateur->get('action');
+        $action = (string)$recuperateur->get('action');
         $id_ce = $recuperateur->getInt('id_ce', 0);
 
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::ACTION
-        );
+        $this->checkConnecteurDroit($id_ce, DroitType::ACTION);
 
         $actionPossible = $this->getActionPossible();
-
         if (! $actionPossible->isActionPossibleOnConnecteur($id_ce, $this->getId_u(), $action)) {
             $this->setLastError("L'action « $action »  n'est pas permise : " . $actionPossible->getLastBadRule());
             $this->redirect("/Connecteur/edition?id_ce=$id_ce");
         }
 
-        $result = $this->getActionExecutorFactory()->executeOnConnecteur($id_ce, $this->getId_u(), $action);
-
-        $message = $this->getActionExecutorFactory()->getLastMessage();
-
-        if (! $result) {
-            $this->setLastError($message);
+        $actionExecutorFactory = $this->getActionExecutorFactory();
+        $result = $actionExecutorFactory->executeOnConnecteur($id_ce, $this->getId_u(), $action);
+        if ($result) {
+            $this->setLastMessage($actionExecutorFactory->getLastMessage());
         } else {
-            $this->setLastMessage($message);
+            $this->setLastError($actionExecutorFactory->getLastMessage());
         }
-
         $this->redirect("/Connecteur/edition?id_ce=$id_ce");
     }
 
     /**
      * @throws LastErrorException
      * @throws LastMessageException
+     * @throws Exception
      */
     public function externalDataAction(): void
     {
         $recuperateur = $this->getGetInfo();
         $id_ce = $recuperateur->getInt('id_ce');
-        $field = $recuperateur->get('field');
+        $field = (string)$recuperateur->get('field');
 
-        $connecteur_info = $this->getInstance(ConnecteurInfoService::class)->getInfo($id_ce);
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
+        $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
 
-        $documentType = ($connecteur_info['global']) ?
-            $this->getDocumentTypeFactory()->getGlobalDocumentType($connecteur_info['id_connecteur'])
-            : $this->getDocumentTypeFactory()->getEntiteDocumentType($connecteur_info['id_connecteur']);
-
-        $formulaire = $documentType->getFormulaire();
-        $formField = $formulaire->getField($field);
-        if (!$formField) {
-            $this->setLastError("Le champ $field n'existe pas");
+        try {
+            $action_name = $this->getConnecteurDefinitionService()
+                ->getChoiceActionName($this->getConnectorEntityDetails($id_ce), $field);
+        } catch (UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
             $this->redirect("/Connecteur/editionModif?id_ce=$id_ce");
         }
-        $action_name = $formField->getProperties('choice-action');
-        $result = $this->getActionExecutorFactory()->displayChoiceOnConnecteur(
-            $id_ce,
-            $this->getId_u(),
-            $action_name,
-            $field
-        );
-        if (!$result) {
-            $this->setLastError($this->getActionExecutorFactory()->getLastMessage());
+
+        $actionExecutorFactory = $this->getActionExecutorFactory();
+        if (! $actionExecutorFactory->displayChoiceOnConnecteur($id_ce, $this->getId_u(), $action_name, $field)) {
+            $this->setLastError($actionExecutorFactory->getLastMessage());
             $this->redirect("/Connecteur/editionModif?id_ce=$id_ce");
         }
     }
@@ -790,11 +712,7 @@ class ConnecteurControler extends PastellControler
      */
     private function addExternalData(int $id_ce, string $field, bool $from_api = false): bool
     {
-        $this->checkDroitFor(
-            $this->getConnecteurIdE($id_ce),
-            DroitService::DROIT_CONNECTEUR,
-            DroitType::EDITION
-        );
+        $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
 
         return $this->getConnecteurModificationService()->addExternalData(
             $id_ce,
@@ -806,25 +724,31 @@ class ConnecteurControler extends PastellControler
     }
 
     /**
-     * @throws Exception
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws UnrecoverableException
      */
     public function doExternalDataAction(): void
     {
         $recuperateur = $this->getPostOrGetInfo();
         $id_ce = $recuperateur->getInt('id_ce');
-        $field = $recuperateur->get('field');
+        $field = (string)$recuperateur->get('field');
 
-        $result = $this->addExternalData($id_ce, $field);
-        if (! $result) {
+        if (! $this->addExternalData($id_ce, $field)) {
             $this->setLastError($this->getConnecteurModificationService()->getLastMessage());
         }
     }
 
+    /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws UnrecoverableException
+     */
     public function doExternalDataApiAction(): void
     {
         $recuperateur = $this->getPostOrGetInfo();
         $id_ce = $recuperateur->getInt('id_ce');
-        $field = $recuperateur->get('field');
+        $field = (string)$recuperateur->get('field');
 
         $this->addExternalData($id_ce, $field, true);
     }
