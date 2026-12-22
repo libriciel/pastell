@@ -1,5 +1,6 @@
 <?php
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Pastell\Service\Entite\EntityCreationService;
 use Pastell\Service\Entite\EntityType;
 use Pastell\Service\Entite\EntityUpdateService;
@@ -296,5 +297,27 @@ class EntiteControlerTest extends ControlerTestCase
         $this->expectException(LastErrorException::class);
         $this->expectExceptionMessage('Export impossible : Expiration du mot de passe généré');
         $this->entiteControler->doExportConfigAction();
+    }
+
+    /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws NotFoundException
+     */
+    #[DataProvider('entityFieldProvider')]
+    public function testEditionEscapesInput(string $field): void
+    {
+        unset($_SESSION[LastMessage::DEFAULT_SESSION_KEY]);
+        $_SESSION[LastError::DEFAULT_SESSION_KEY] = 'Erreur';
+        $_SESSION['last_post'] = [$field => "'><script>alert(1)</script>"];
+        $this->entiteControler->_beforeAction();
+
+        $this->expectOutputRegex("/value='&#039;&gt;&lt;script&gt;/");
+        $this->entiteControler->editionAction();
+    }
+
+    public static function entityFieldProvider(): array
+    {
+        return [['denomination'], ['siren'], ['entite_mere']];
     }
 }

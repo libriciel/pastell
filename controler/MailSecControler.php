@@ -5,9 +5,9 @@ use Pastell\Service\Annuaire\AnnuaireExportService;
 use Pastell\Service\Annuaire\AnnuaireGroupeService;
 use Pastell\Service\Annuaire\AnnuaireImportService;
 use Pastell\Service\Annuaire\AnnuaireRoleService;
+use Pastell\Service\Annuaire\AnnuaireSuggestionService;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
-use Pastell\Service\Entite\EntityHierarchyService;
 use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Menu\MenuGaucheService;
@@ -18,35 +18,33 @@ class MailSecControler extends PastellControler
 {
     public const NB_MAIL_AFFICHE = 100;
 
+    private const NB_CONTACTS_PREVIEW = 3;
+
     public function _beforeAction()
     {
         parent::_beforeAction();
         $id_e = $this->getPostOrGetInfo()->getInt('id_e');
         $this->setViewParameter('id_e', $id_e);
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
-        $this->setNavigationInfo($id_e, "MailSec/annuaire?");
+        $this->setNavigationInfo($id_e, 'MailSec/annuaire?');
         $this->setMenuGaucheSelect(MenuGaucheService::MAILSEC_ANNUAIRE);
         $this->setEntiteMenuGauche($id_e);
         $this->setDroitViewParameter($id_e, DroitService::DROIT_CONNECTEUR, DroitType::LECTURE);
     }
 
-
-    /**
-     * @return AnnuaireSQL
-     */
-    private function getAnnuaireSQL()
+    private function getAnnuaireContactService(): AnnuaireContactService
     {
-        return $this->getInstance(AnnuaireSQL::class);
+        return $this->getInstance(AnnuaireContactService::class);
     }
 
-    private function getAnnuaireRoleSQL(): AnnuaireRoleSQL
+    private function getAnnuaireGroupeService(): AnnuaireGroupeService
     {
-        return $this->getInstance(AnnuaireRoleSQL::class);
+        return $this->getInstance(AnnuaireGroupeService::class);
     }
 
-    private function getEntityHierarchyService(): EntityHierarchyService
+    private function getAnnuaireRoleService(): AnnuaireRoleService
     {
-        return $this->getInstance(EntityHierarchyService::class);
+        return $this->getInstance(AnnuaireRoleService::class);
     }
 
     /**
@@ -56,55 +54,30 @@ class MailSecControler extends PastellControler
      */
     public function annuaireAction()
     {
-        $recuperateur = new Recuperateur($_GET);
+        $recuperateur = $this->getGetInfo();
         $id_e = $recuperateur->getInt('id_e');
-        $this->setViewParameter('id_g', $recuperateur->getInt('id_g'));
-        $search = $recuperateur->get('search', '');
-        $this->setViewParameter('search', get_hecho($search));
-        $this->setViewParameter('offset', $recuperateur->getInt('offset'));
-        $this->setViewParameter('limit', self::NB_MAIL_AFFICHE);
+        $id_g = $recuperateur->getInt('id_g');
+        $offset = $recuperateur->getInt('offset');
+        $search = $this->getStringParameter($recuperateur, 'search');
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::LECTURE);
 
+        $annuaireContactService = $this->getAnnuaireContactService();
         $this->setDroitViewParameter($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
-
-
-        $listUtilisateur = $this->getAnnuaireSQL()->getUtilisateurList(
-            $id_e,
-            $this->getViewParameterByKey('offset'),
-            $this->getViewParameterByKey('limit'),
-            $search,
-            $this->getViewParameterByKey('id_g')
-        );
-
-        $this->setViewParameter('nb_email', $this->getAnnuaireSQL()->getNbUtilisateur($id_e, $search, $this->getViewParameterByKey('id_g')));
-
-        $annuaireGroupe = $this->getInstance(AnnuaireGroupeSQL::class);
-
-        foreach ($listUtilisateur as $i => $utilisateur) {
-            $listUtilisateur[$i]['groupe'] = $annuaireGroupe->getGroupeFromUtilisateur($utilisateur['id_a']);
-        }
-
-        $this->setViewParameter('listUtilisateur', $listUtilisateur);
-
-        $this->setViewParameter('groupe_list', $annuaireGroupe->getGroupe($id_e));
-
-
         $this->setInfoEntite($id_e);
         $this->setViewParameter('id_e', $id_e);
-        $this->setViewParameter('page', "Carnet d'adresses");
-        $this->setViewParameter('page_title', $this->getViewParameterByKey('infoEntite')['denomination'] . " - Carnet d'adresses");
-        $this->setViewParameter('template_milieu', "MailSecAnnuaire");
-        $this->renderDefault();
-    }
+        $this->setViewParameter('id_g', $id_g);
+        $this->setViewParameter('search', get_hecho($search));
+        $this->setViewParameter('offset', $offset);
+        $this->setViewParameter('limit', self::NB_MAIL_AFFICHE);
+        $this->setViewParameter(
+            'listUtilisateur',
+            $annuaireContactService->listContacts($id_e, $offset, self::NB_MAIL_AFFICHE, $search, $id_g)
+        );
+        $this->setViewParameter('nb_email', $annuaireContactService->countContacts($id_e, $search, $id_g));
+        $this->setViewParameter('groupe_list', $this->getAnnuaireGroupeService()->listGroupes($id_e));
 
-    private function setInfoEntite($id_e)
-    {
-        if ($id_e) {
-            $this->setViewParameter('infoEntite', $this->getInstance(EntityInfoService::class)->getInfo((int)$id_e));
-        } else {
-            $this->setViewParameter('infoEntite', ["denomination" => "Annuaire global"]);
-        }
+        $this->renderAddressBook('MailSecAnnuaire');
     }
 
     /**
@@ -114,74 +87,22 @@ class MailSecControler extends PastellControler
      */
     public function groupeListAction()
     {
-        $recuperateur = new Recuperateur($_GET);
-        $id_e = (int)$recuperateur->getInt('id_e');
+        $id_e = $this->getGetInfo()->getInt('id_e');
+
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::LECTURE);
+
+        $annuaireGroupeService = $this->getAnnuaireGroupeService();
         $this->setDroitViewParameter($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
-        $annuaireGroupe = $this->getInstance(AnnuaireGroupeSQL::class);
-
-        $listGroupe = $annuaireGroupe->getGroupe($id_e);
-        foreach ($listGroupe as $key => $groupe) {
-            $listGroupe[$key]['contactsInfo'] = $this->getContactsInfo($annuaireGroupe, $groupe);
-        }
-        $this->setViewParameter('listGroupe', $listGroupe);
-
-        $infoEntite = $this->getInstance(EntityInfoService::class)->getInfo($id_e);
-        if ($id_e === RootEntity::ID_E) {
-            $infoEntite = ['denomination' => 'Annuaire global'];
-        }
-
-        $all_ancetre = $this->getEntityHierarchyService()->getAncestorIds((int)$id_e);
-        $groupe_herited = $annuaireGroupe->getGroupeHerite($all_ancetre);
-        foreach ($groupe_herited as $key => $groupe) {
-            $groupe_herited[$key]['contactsInfo'] = $this->getContactsInfo($annuaireGroupe, $groupe);
-        }
-        $this->setViewParameter('groupe_herited', $groupe_herited);
-        $this->setViewParameter('annuaireGroupe', $annuaireGroupe);
-        $this->setViewParameter('infoEntite', $infoEntite);
+        $this->setInfoEntite($id_e);
         $this->setViewParameter('id_e', $id_e);
-        $this->setViewParameter('page', "Carnet d'adresses");
-        $this->setViewParameter('page_title', $infoEntite['denomination'] . " - Carnet d'adresses");
-        $this->setViewParameter('template_milieu', 'MailSecGroupeList');
-        $this->renderDefault();
-    }
+        $this->setViewParameter('listGroupe', $this->withContactsInfo($annuaireGroupeService->listGroupes($id_e)));
+        $this->setViewParameter(
+            'groupe_herited',
+            $this->withContactsInfo($annuaireGroupeService->listInheritedGroupes($id_e))
+        );
+        $this->setViewParameter('nb_contacts_preview', self::NB_CONTACTS_PREVIEW);
 
-    private function getContactsInfo(AnnuaireGroupeSQL $annuaireGroupe, array $groupe): array
-    {
-        $contactsInfo = [];
-
-        $nbContacts = $annuaireGroupe->getNbUtilisateur($groupe['id_g']);
-        $contactsInfo['nb_contacts'] = $nbContacts;
-
-        $contacts = $annuaireGroupe->getUtilisateur($groupe['id_g'], 0, 3);
-        $contactsString = $this->convertContactsToString($contacts);
-        $contactsInfo['contacts'] = $contactsString;
-
-        if ($nbContacts > 3) {
-            $moreContacts = $annuaireGroupe->getUtilisateur($groupe['id_g'], 3);
-            $moreContactsString = $this->convertContactsToString($moreContacts);
-            $contactsInfo['more_contacts'] = $moreContactsString;
-        }
-
-        return $contactsInfo;
-    }
-
-    private function convertContactsToString(array $contacts): string
-    {
-        $r = [];
-        foreach ($contacts as $u) {
-            $r[] = get_hecho('"' . $u['description'] . '"' . ' <' . $u['email'] . '>');
-        }
-        return implode(',<br/>', $r);
-    }
-
-    private function withUtilisateur(array $groupes, AnnuaireRoleSQL $annuaireRoleSQL): array
-    {
-        foreach ($groupes as &$groupe) {
-            $groupe['utilisateur'] = $annuaireRoleSQL->getUtilisateur($groupe['id_r']);
-        }
-        unset($groupe);
-        return $groupes;
+        $this->renderAddressBook('MailSecGroupeList');
     }
 
     /**
@@ -191,33 +112,31 @@ class MailSecControler extends PastellControler
      */
     public function groupeAction()
     {
-        $recuperateur = new Recuperateur($_GET);
+        $recuperateur = $this->getGetInfo();
         $id_e = $recuperateur->getInt('id_e');
         $id_g = $recuperateur->getInt('id_g');
         $offset = $recuperateur->getInt('offset');
+
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::LECTURE);
-        $this->setDroitViewParameter($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
 
-        $annuaireGroupe = $this->getInstance(AnnuaireGroupeSQL::class);
-        $this->setViewParameter('infoGroupe', $annuaireGroupe->getInfo($id_e, $id_g));
-        $this->setViewParameter('listUtilisateur', $annuaireGroupe->getUtilisateur($id_g, $offset));
-        $this->setViewParameter('nbUtilisateur', $annuaireGroupe->getNbUtilisateur($id_g));
-
-        if ($id_e) {
-            $this->setViewParameter('infoEntite', $this->getInstance(EntityInfoService::class)->getInfo($id_e));
-        } else {
-            $this->setViewParameter('infoEntite', ["denomination" => "Annuaire global"]);
+        $annuaireGroupeService = $this->getAnnuaireGroupeService();
+        try {
+            $groupe_info = $annuaireGroupeService->findGroupeFromEntity($id_e, $id_g);
+        } catch (NotFoundException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect("MailSec/groupeList?id_e=$id_e");
         }
 
+        $this->setDroitViewParameter($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
+        $this->setInfoEntite($id_e);
+        $this->setViewParameter('infoGroupe', $groupe_info);
+        $this->setViewParameter('listUtilisateur', $annuaireGroupeService->listGroupeContacts($id_g, $offset));
+        $this->setViewParameter('nbUtilisateur', $annuaireGroupeService->countGroupeContacts($id_g));
         $this->setViewParameter('id_e', $id_e);
         $this->setViewParameter('id_g', $id_g);
         $this->setViewParameter('offset', $offset);
 
-        $this->setViewParameter('page', "Carnet d'adresses");
-        $this->setViewParameter('page_title', $this->getViewParameterByKey('infoEntite')['denomination'] . " - Carnet d'adresses");
-
-        $this->setViewParameter('template_milieu', "MailSecGroupe");
-        $this->renderDefault();
+        $this->renderAddressBook('MailSecGroupe');
     }
 
     /**
@@ -227,36 +146,26 @@ class MailSecControler extends PastellControler
      */
     public function groupeRoleListAction()
     {
-        $recuperateur = new Recuperateur($_GET);
-        $id_e = $recuperateur->getInt('id_e');
+        $id_e = $this->getGetInfo()->getInt('id_e');
+
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::LECTURE);
+
+        $annuaireRoleService = $this->getAnnuaireRoleService();
         $this->setDroitViewParameter($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
-
-        $this->setViewParameter('arbre', $this->getInstance(UtilisateurEntiteService::class)->getArbreFille(
-            $this->getId_u(),
-            DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::EDITION)
-        ));
-
-        $annuaireRoleSQL = $this->getAnnuaireRoleSQL();
-        $this->setViewParameter('listGroupe', $this->withUtilisateur($annuaireRoleSQL->getAll($id_e), $annuaireRoleSQL));
-
-        if ($id_e) {
-            $this->setViewParameter('infoEntite', $this->getInstance(EntityInfoService::class)->getInfo($id_e));
-        } else {
-            $this->setViewParameter('infoEntite', ["denomination" => "Annuaire global"]);
-        }
-
-        $all_ancetre = $this->getEntityHierarchyService()->getAncestorIds((int)$id_e);
+        $this->setInfoEntite($id_e);
         $this->setViewParameter(
-            'groupe_herited',
-            $this->withUtilisateur($annuaireRoleSQL->getGroupeHerite($all_ancetre), $annuaireRoleSQL)
+            'arbre',
+            $this->getInstance(UtilisateurEntiteService::class)->getArbreFille(
+                $this->getId_u(),
+                DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::EDITION)
+            )
         );
+        $this->setViewParameter('listGroupe', $annuaireRoleService->listRolesWithUsers($id_e));
+        $this->setViewParameter('groupe_herited', $annuaireRoleService->listInheritedRolesWithUsers($id_e));
         $this->setViewParameter('id_e', $id_e);
         $this->setViewParameter('allRole', $this->getInstance(RoleService::class)->getAllRole());
-        $this->setViewParameter('page', "Carnet d'adresses");
-        $this->setViewParameter('page_title', $this->getViewParameterByKey('infoEntite')['denomination'] . " - Carnet d'adresses");
-        $this->setViewParameter('template_milieu', "MailSecGroupeRoleList");
-        $this->renderDefault();
+
+        $this->renderAddressBook('MailSecGroupeRoleList');
     }
 
     /**
@@ -266,15 +175,14 @@ class MailSecControler extends PastellControler
      */
     public function importAction()
     {
-        $recuperateur = $this->getGetInfo();
-        $id_e = $recuperateur->getInt('id_e');
-        $this->setViewParameter('id_e', $id_e);
+        $id_e = $this->getGetInfo()->getInt('id_e');
+
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
 
-        $this->setInfoEntite($this->getViewParameterByKey('id_e'));
-
+        $this->setViewParameter('id_e', $id_e);
+        $this->setInfoEntite($id_e);
         $this->setViewParameter('page_title', "Importer un carnet d'adresse");
-        $this->setViewParameter('template_milieu', "MailSecImporter");
+        $this->setViewParameter('template_milieu', 'MailSecImporter');
         $this->renderDefault();
     }
 
@@ -284,29 +192,27 @@ class MailSecControler extends PastellControler
      */
     public function doImportAction(): void
     {
-        $recuperateur = $this->getPostInfo();
+        $id_e = $this->getPostInfo()->getInt('id_e');
 
-        $id_e = $recuperateur->getInt('id_e', 0);
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
 
         $fileUploader = new FileUploader();
         $file_path = $fileUploader->getFilePath('csv');
-        if (! $file_path) {
-            $this->getLastError()->setLastError('Impossible de lire le fichier');
-            $this->redirect('/MailSec/import?id_e=' . $id_e);
+        if (!$file_path) {
+            $this->setLastError('Impossible de lire le fichier');
+            $this->redirect("MailSec/import?id_e=$id_e");
         }
-
         $finfo = new finfo();
-
-        if (! in_array($finfo->file($file_path, FILEINFO_MIME_TYPE), [ 'text/plain','text/csv'])) {
+        $mime_type = $finfo->file($file_path, FILEINFO_MIME_TYPE);
+        if (!in_array($mime_type, ['text/plain', 'text/csv'], true)) {
             $this->setLastError('Le fichier doit être en CSV');
-            $this->redirect("/MailSec/import?id_e=$id_e");
+            $this->redirect("MailSec/import?id_e=$id_e");
         }
 
         $nb_import = $this->getInstance(AnnuaireImportService::class)->import($id_e, $file_path);
 
-        $this->getLastMessage()->setLastMessage("$nb_import emails ont été importés");
-        $this->redirect('/MailSec/annuaire?id_e=' . $id_e);
+        $this->setLastMessage("$nb_import emails ont été importés");
+        $this->redirect("MailSec/annuaire?id_e=$id_e");
     }
 
     /**
@@ -315,105 +221,99 @@ class MailSecControler extends PastellControler
      */
     public function exportAction()
     {
-        $recuperateur = new Recuperateur($_GET);
-        $id_e = $recuperateur->getInt('id_e');
+        $id_e = $this->getGetInfo()->getInt('id_e');
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::LECTURE);
 
-        $csvContent = $this->getInstance(AnnuaireExportService::class)->export($id_e);
+        $csv_content = $this->getInstance(AnnuaireExportService::class)->export($id_e);
+
         $csvOutput = new CSVoutput();
         $csvOutput->displayHTTPHeader("pastell-annuaire-$id_e.csv");
-        echo $csvContent;
+        echo $csv_content;
     }
 
     /**
      * @throws LastMessageException
      * @throws LastErrorException
      * @throws NotFoundException
-     * @throws UnrecoverableException
      */
     public function detailAction()
     {
-        $recuperateur = new Recuperateur($_GET);
+        $recuperateur = $this->getGetInfo();
         $id_a = $recuperateur->getInt('id_a');
-        $this->setViewParameter('info', $this->getAnnuaireSQL()->getInfo($id_a));
+        $id_e = $recuperateur->getInt('id_e');
 
-        $annuaireGroupe = $this->getInstance(AnnuaireGroupeSQL::class);
-
-        $this->setViewParameter('groupe_list', $annuaireGroupe->getGroupeFromUtilisateur($id_a));
-
-        $id_e = $this->getViewParameterByKey('info')['id_e'];
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::LECTURE);
-        $this->setInfoEntite($this->getViewParameterByKey('info')['id_e']);
+        $contact_info = $this->findContactOrRedirect($id_e, $id_a);
+
         $this->setDroitViewParameter($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
+        $this->setInfoEntite($id_e);
+        $this->setViewParameter('info', $contact_info);
+        $this->setViewParameter('groupe_list', $this->getAnnuaireGroupeService()->listContactGroupes($id_a));
 
-
-        $this->setViewParameter('page_title', $this->getViewParameterByKey('infoEntite')['denomination'] .
-            " - Détail de l'adresse « {$this->getViewParameterByKey('info')['email']} »");
-        $this->setViewParameter('template_milieu', "MailSecDetail");
+        $this->setViewParameter(
+            'page_title',
+            $this->getViewParameterByKey('infoEntite')['denomination']
+            . " - Détail de l'adresse « {$contact_info['email']} »"
+        );
+        $this->setViewParameter('template_milieu', 'MailSecDetail');
         $this->renderDefault();
     }
 
     /**
      * @throws LastMessageException
      * @throws LastErrorException
-     * @throws UnrecoverableException
      * @throws NotFoundException
      */
     public function editAction()
     {
-        $recuperateur = new Recuperateur($_GET);
+        $recuperateur = $this->getGetInfo();
         $id_a = $recuperateur->getInt('id_a');
-        $this->setViewParameter('info', $this->getAnnuaireSQL()->getInfo($id_a));
-        $id_e = $this->getViewParameterByKey('info')['id_e'];
+        $id_e = $recuperateur->getInt('id_e');
+
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
-        $this->setInfoEntite($this->getViewParameterByKey('info')['id_e']);
+        $contact_info = $this->findContactOrRedirect($id_e, $id_a);
 
-        $id_e = (int)$this->getViewParameterByKey('info')['id_e'];
-        $annuaireGroupe = $this->getInstance(AnnuaireGroupeSQL::class);
+        $this->setInfoEntite($id_e);
+        $this->setViewParameter('info', $contact_info);
+        $this->setViewParameter(
+            'groupe_list',
+            $this->getAnnuaireGroupeService()->listGroupesWithContactMembership($id_e, $id_a)
+        );
 
-        $this->setViewParameter('groupe_list', $annuaireGroupe->getGroupeWithHasUtilisateur($id_e, $id_a));
-
-        $this->setViewParameter('page_title', $this->getViewParameterByKey('infoEntite')['denomination'] .
-            " - Édition de l'adresse « {$this->getViewParameterByKey('info')['email']} »");
-        $this->setViewParameter('template_milieu', "MailSecEdit");
+        $this->setViewParameter(
+            'page_title',
+            $this->getViewParameterByKey('infoEntite')['denomination']
+            . " - Édition de l'adresse « {$contact_info['email']} »"
+        );
+        $this->setViewParameter('template_milieu', 'MailSecEdit');
         $this->renderDefault();
     }
 
     /**
-     * @throws NotFoundException
      * @throws LastMessageException
      * @throws LastErrorException
      */
     public function doEditAction(): void
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
         $id_a = $recuperateur->getInt('id_a');
-        $description = $recuperateur->get('description', '');
-        $email = $recuperateur->get('email');
-        $id_g_list = $recuperateur->get('id_g');
+        $id_e = $recuperateur->getInt('id_e');
+        $description = $this->getStringParameter($recuperateur, 'description');
+        $email = $this->getStringParameter($recuperateur, 'email');
+        $id_g_list = $this->getIdListParameter($recuperateur, 'id_g');
 
-        $info = $this->getAnnuaireSQL()->getInfo($id_a);
-        $this->checkDroitFor($info['id_e'], DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
+        $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
 
         try {
-            $this->getInstance(AnnuaireContactService::class)->edit($id_a, $description, $email);
-        } catch (BadRequestException | ConflictException $e) {
-            $this->getLastError()->setLastError($e->getMessage());
-            $this->redirect("MailSec/edit?id_a=$id_a");
+            $this->getAnnuaireGroupeService()->editContactWithGroupes($id_e, $id_a, $description, $email, $id_g_list);
+        } catch (BadRequestException | ConflictException | NotFoundException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect("MailSec/edit?id_a=$id_a&id_e=$id_e");
         }
 
-        $annuaireGroupe = $this->getInstance(AnnuaireGroupeSQL::class);
-        $annuaireGroupe->deleteAllGroupFromContact($id_a);
-
-        if ($id_g_list) {
-            foreach ($id_g_list as $id_g) {
-                $annuaireGroupe->addToGroupe($id_g, $id_a);
-            }
-        }
-
-        $this->getLastMessage()->setLastMessage('Le contact a été modifié');
-        $this->redirect("MailSec/detail?id_a=$id_a&id_e=" . $info['id_e']);
+        $this->setLastMessage('Le contact a été modifié');
+        $this->redirect("MailSec/detail?id_a=$id_a&id_e=$id_e");
     }
 
     /**
@@ -422,25 +322,25 @@ class MailSecControler extends PastellControler
      */
     public function deleteAction()
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
         $id_e = $recuperateur->getInt('id_e');
-        $id_a_list = $recuperateur->getInt('id_a');
+        $id_a_list = $this->getIdListParameter($recuperateur, 'id_a');
 
-        if (! $id_a_list) {
-            $this->getLastError()->setLastError("Vous devez sélectionner au moins un email à supprimer");
-            $this->redirect("MailSec/annuaire?id_e=$id_e");
-        }
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION);
 
-        if (! is_array($id_a_list)) {
-            $id_a_list = [$id_a_list];
+        if (!$id_a_list) {
+            $this->setLastError('Vous devez sélectionner au moins un email à supprimer');
+            $this->redirect("MailSec/annuaire?id_e=$id_e");
         }
 
-        $annuaireContactService = $this->getInstance(AnnuaireContactService::class);
-        foreach ($id_a_list as $id_a) {
-            $annuaireContactService->delete($id_e, (int)$id_a);
+        try {
+            $this->getAnnuaireContactService()->deleteList($id_e, $id_a_list);
+        } catch (NotFoundException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect("MailSec/annuaire?id_e=$id_e");
         }
-        $this->getLastMessage()->setLastMessage('Email(s) supprimé(s) de la liste de contacts');
+
+        $this->setLastMessage('Email(s) supprimé(s) de la liste de contacts');
         $this->redirect("MailSec/annuaire?id_e=$id_e");
     }
 
@@ -450,22 +350,22 @@ class MailSecControler extends PastellControler
      */
     public function addContactAction(): void
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
         $id_e = $recuperateur->getInt('id_e');
-        $description = $recuperateur->get('description');
-        $email = $recuperateur->get('email');
+        $description = $this->getStringParameter($recuperateur, 'description');
+        $email = $this->getStringParameter($recuperateur, 'email');
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION, "MailSec/annuaire?id_e=$id_e");
 
         try {
-            $this->getInstance(AnnuaireContactService::class)->create($id_e, $description, $email);
+            $this->getAnnuaireContactService()->create($id_e, $description, $email);
         } catch (BadRequestException | ConflictException $e) {
             $this->setLastError($e->getMessage());
             $this->redirect("MailSec/annuaire?id_e=$id_e");
         }
 
-        $mail = htmlentities("\"$description\"<$email>", ENT_QUOTES);
-        $this->setLastMessage("$mail a été ajouté à la liste de contacts");
+        $contact_label = htmlentities("\"$description\"<$email>", ENT_QUOTES);
+        $this->setLastMessage("$contact_label a été ajouté à la liste de contacts");
         $this->redirect("MailSec/annuaire?id_e=$id_e");
     }
 
@@ -475,34 +375,22 @@ class MailSecControler extends PastellControler
      */
     public function addContactToGroupeAction(): void
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
         $id_e = $recuperateur->getInt('id_e');
-        $name = $recuperateur->get('name');
         $id_g = $recuperateur->getInt('id_g');
+        $contact_label = $this->getStringParameter($recuperateur, 'name');
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION, "MailSec/annuaire?id_e=$id_e");
 
-        $id_a = false;
-        $email = "";
-        if (preg_match("/<([^>]*)>/u", $name, $matches)) {
-            $email = $matches[1];
-            $id_a = $this->getAnnuaireSQL()->getFromEmail($id_e, $email);
-        }
-
-        if (! $id_a) {
-            $this->setLastError("L'email $email est inconnu");
-            $this->redirect("MailSec/groupe?id_e=$id_e&id_g=$id_g");
-        }
-
         try {
-            $this->getInstance(AnnuaireGroupeService::class)->addContactToGroupe($id_g, (int)$id_a);
+            $id_a = $this->getAnnuaireContactService()->findContactIdFromLabel($id_e, $contact_label);
+            $this->getAnnuaireGroupeService()->addContactToGroupe($id_g, $id_a);
         } catch (NotFoundException | ConflictException $e) {
             $this->setLastError($e->getMessage());
             $this->redirect("MailSec/groupe?id_e=$id_e&id_g=$id_g");
         }
 
-        $mail = htmlentities($name, ENT_QUOTES);
-        $this->setLastMessage("$mail a été ajouté à ce groupe");
+        $this->setLastMessage(htmlentities($contact_label, ENT_QUOTES) . ' a été ajouté à ce groupe');
         $this->redirect("MailSec/groupe?id_e=$id_e&id_g=$id_g");
     }
 
@@ -512,14 +400,14 @@ class MailSecControler extends PastellControler
      */
     public function addGroupeAction(): void
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
         $id_e = $recuperateur->getInt('id_e');
-        $nom = $recuperateur->get('nom');
+        $nom = $this->getStringParameter($recuperateur, 'nom');
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION, "MailSec/annuaire?id_e=$id_e");
 
         try {
-            $this->getInstance(AnnuaireGroupeService::class)->createGroupe($id_e, $nom);
+            $this->getAnnuaireGroupeService()->createGroupe($id_e, $nom);
         } catch (BadRequestException | ConflictException $e) {
             $this->setLastError($e->getMessage());
             $this->redirect("MailSec/groupeList?id_e=$id_e");
@@ -535,21 +423,20 @@ class MailSecControler extends PastellControler
      */
     public function addGroupeRoleAction()
     {
-
         $recuperateur = $this->getPostInfo();
-        $id_e = (int)$recuperateur->getInt('id_e');
+        $id_e = $recuperateur->getInt('id_e');
         $id_e_owner = $recuperateur->getInt('id_e_owner');
-        $role = $recuperateur->get('role');
+        $role = $this->getStringParameter($recuperateur, 'role');
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION, "MailSec/annuaire?id_e=$id_e");
         $this->checkDroitFor($id_e_owner, DroitService::DROIT_ANNUAIRE, DroitType::EDITION, "MailSec/annuaire?id_e=$id_e");
 
-        if (!is_string($role) || $role === '') {
+        if ($role === '') {
             $this->setLastError('Le rôle est obligatoire');
             $this->redirect("MailSec/groupeRoleList?id_e=$id_e_owner");
         }
 
-        $nom = $this->getInstance(AnnuaireRoleService::class)->createRole($id_e_owner, $id_e, $role);
+        $nom = $this->getAnnuaireRoleService()->createRole($id_e_owner, $id_e, $role);
 
         $this->setLastMessage("Le groupe « $nom » a été créé");
         $this->redirect("MailSec/groupeRoleList?id_e=$id_e_owner");
@@ -561,27 +448,26 @@ class MailSecControler extends PastellControler
      */
     public function delContactFromGroupeAction()
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
         $id_e = $recuperateur->getInt('id_e');
         $id_g = $recuperateur->getInt('id_g');
-        $id_a_list = $recuperateur->get('id_a', []);
+        $id_a_list = $this->getIdListParameter($recuperateur, 'id_a');
+
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION, "MailSec/annuaire?id_e=$id_e");
 
-        if (! is_array($id_a_list)) {
-            $id_a_list = [$id_a_list];
+        if (!$id_a_list) {
+            $this->setLastError('Vous devez sélectionner au moins un contact à retirer');
+            $this->redirect("MailSec/groupe?id_e=$id_e&id_g=$id_g");
         }
 
-        $annuaireGroupeService = $this->getInstance(AnnuaireGroupeService::class);
-        foreach ($id_a_list as $id_a) {
-            try {
-                $annuaireGroupeService->removeContactFromGroupe($id_g, (int)$id_a);
-            } catch (NotFoundException $e) {
-                $this->setLastError($e->getMessage());
-                $this->redirect("MailSec/groupe?id_e=$id_e&id_g=$id_g");
-            }
+        try {
+            $this->getAnnuaireGroupeService()->removeContactListFromGroupe($id_e, $id_g, $id_a_list);
+        } catch (NotFoundException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect("MailSec/groupe?id_e=$id_e&id_g=$id_g");
         }
 
-        $this->setLastMessage("Email retiré du groupe");
+        $this->setLastMessage('Email retiré du groupe');
         $this->redirect("MailSec/groupe?id_e=$id_e&id_g=$id_g");
     }
 
@@ -591,24 +477,26 @@ class MailSecControler extends PastellControler
      */
     public function delGroupeAction()
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
         $id_e = $recuperateur->getInt('id_e');
-        $id_g_list = $recuperateur->get('id_g', []);
+        $id_g_list = $this->getIdListParameter($recuperateur, 'id_g');
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION, "MailSec/annuaire?id_e=$id_e");
 
-        $annuaireGroupeService = $this->getInstance(AnnuaireGroupeService::class);
-        foreach ($id_g_list as $id_g) {
-            $annuaireGroupeService->deleteGroupe($id_e, (int)$id_g);
+        if (!$id_g_list) {
+            $this->redirect("MailSec/groupeList?id_e=$id_e");
         }
 
-        if ($id_g_list) {
-            $this->setLastMessage('Les groupes sélectionnés ont été supprimés');
+        try {
+            $this->getAnnuaireGroupeService()->deleteGroupeList($id_e, $id_g_list);
+        } catch (NotFoundException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect("MailSec/groupeList?id_e=$id_e");
         }
 
+        $this->setLastMessage('Les groupes sélectionnés ont été supprimés');
         $this->redirect("MailSec/groupeList?id_e=$id_e");
     }
-
 
     /**
      * @throws LastMessageException
@@ -618,88 +506,53 @@ class MailSecControler extends PastellControler
     {
         $recuperateur = $this->getPostOrGetInfo();
         $id_e = $recuperateur->getInt('id_e');
-        $q = $recuperateur->get('term');
-        $mailOnly = $recuperateur->get('mail-only');
+        $search = $this->getStringParameter($recuperateur, 'term');
+        $mail_only = $recuperateur->get('mail-only') !== 'false';
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::LECTURE);
 
-        if (!is_string($q)) {
-            $q = '';
-        }
-
-        $annuaireGroupe = $this->getInstance(AnnuaireGroupeSQL::class);
-        $annuaireGroupeService = $this->getInstance(AnnuaireGroupeService::class);
-        $annuaireRoleService = $this->getInstance(AnnuaireRoleService::class);
-
-        $result = [];
-
-        $all_ancetre = $this->getEntityHierarchyService()->getAncestorIds((int)$id_e);
-
-        $groupe_herited = $annuaireGroupe->getGroupeHerite($all_ancetre, $q);
-        $role_herited = $this->getAnnuaireRoleSQL()->getGroupeHerite($all_ancetre, $q);
-
-        if ($mailOnly == "false") {
-            foreach ($annuaireGroupe->getListGroupe($id_e, $q) as $item) {
-                $result[] = "groupe: \"" . $item['nom'] . "\"\n";
-            }
-            foreach ($this->getAnnuaireRoleSQL()->getList($id_e, $q) as $item) {
-                $result[] = "role: \"" . $item['nom'] . "\"\n";
-            }
-            foreach ($groupe_herited as $item) {
-                $result[] = $annuaireGroupeService->getInheritedGroupLabel($item) . "\n";
-            }
-            foreach ($role_herited as $item) {
-                $result[] = $annuaireRoleService->getInheritedRoleLabel($item) . "\n";
-            }
-        }
-
-
-        foreach ($this->getAnnuaireSQL()->getListeMail($id_e, $q) as $item) {
-            $result[] = '"' . $item['description'] . '"' . " <" . $item['email'] . ">";
-        }
-
-        foreach ($result as $i => $line) {
-            $result[$i] = $line;
-        }
-
-        echo json_encode($result);
+        $suggestion_list = $this->getInstance(AnnuaireSuggestionService::class)
+            ->getSuggestions($id_e, $search, $mail_only);
+        echo json_encode($suggestion_list);
     }
 
     /**
      * @throws LastMessageException
      * @throws LastErrorException
+     * @throws NotFoundException
      */
     public function operationGroupeRoleAction()
     {
         $recuperateur = $this->getPostInfo();
-        $all_id_r = $recuperateur->get('id_r', []);
         $id_e = $recuperateur->getInt('id_e');
+        $id_r_list = $recuperateur->get('id_r', []);
         $submit = $recuperateur->get('submit');
 
-        if (!is_array($all_id_r)) {
-            $all_id_r = [];
+        if (!is_array($id_r_list)) {
+            $id_r_list = [];
         }
 
-        $annuaireRoleService = $this->getInstance(AnnuaireRoleService::class);
-        foreach ($all_id_r as $id_r_input) {
-            $id_r = (int)$id_r_input;
+        $annuaireRoleService = $this->getAnnuaireRoleService();
+        foreach ($id_r_list as $id_r_value) {
+            $id_r = (int)$id_r_value;
             try {
                 $role_info = $annuaireRoleService->findRole($id_r);
             } catch (NotFoundException) {
                 continue;
             }
+            if (!$this->hasDroitFor((int)$role_info['id_e_owner'], DroitService::DROIT_ANNUAIRE, DroitType::EDITION)) {
+                continue;
+            }
 
-            if ($this->hasDroitFor($role_info['id_e_owner'], DroitService::DROIT_ANNUAIRE, DroitType::EDITION)) {
-                if ($submit == "Supprimer") {
-                    $annuaireRoleService->deleteRole($id_r);
-                    $this->setLastMessage("Les groupes sélectionnés ont été supprimés");
-                } elseif ($submit == "Partager") {
-                    $annuaireRoleService->shareRole($id_r);
-                    $this->setLastMessage("Les groupes sélectionnés sont accessibles aux entités filles");
-                } else {
-                    $annuaireRoleService->unshareRole($id_r);
-                    $this->setLastMessage("Les groupes sélectionnés ne sont plus accessibles aux entités filles");
-                }
+            if ($submit === 'Supprimer') {
+                $annuaireRoleService->deleteRole($id_r);
+                $this->setLastMessage('Les groupes sélectionnés ont été supprimés');
+            } elseif ($submit === 'Partager') {
+                $annuaireRoleService->shareRole($id_r);
+                $this->setLastMessage('Les groupes sélectionnés sont accessibles aux entités filles');
+            } else {
+                $annuaireRoleService->unshareRole($id_r);
+                $this->setLastMessage('Les groupes sélectionnés ne sont plus accessibles aux entités filles');
             }
         }
         $this->redirect("MailSec/groupeRoleList?id_e=$id_e");
@@ -711,21 +564,124 @@ class MailSecControler extends PastellControler
      */
     public function partageGroupeAction()
     {
-        $recuperateur = new Recuperateur($_POST);
+        $recuperateur = $this->getPostInfo();
         $id_e = $recuperateur->getInt('id_e');
-        $id_g = $recuperateur->get('id_g');
+        $id_g = $recuperateur->getInt('id_g');
 
         $this->checkDroitFor($id_e, DroitService::DROIT_ANNUAIRE, DroitType::EDITION, "MailSec/annuaire?id_e=$id_e");
 
+        try {
+            $is_shared = $this->getAnnuaireGroupeService()->toggleShare($id_e, $id_g);
+        } catch (NotFoundException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect("MailSec/groupeList?id_e=$id_e");
+        }
 
-        $annuaireGroupe = $this->getInstance(AnnuaireGroupeSQL::class);
-        $annuaireGroupe->tooglePartage($id_g);
-        $info = $annuaireGroupe->getInfo($id_e, $id_g);
-        if ($info['partage']) {
-            $this->setLastMessage("Le groupe est maintenant partagé");
+        if ($is_shared) {
+            $this->setLastMessage('Le groupe est maintenant partagé');
         } else {
-            $this->setLastMessage("Le partage du groupe a été supprimé");
+            $this->setLastMessage('Le partage du groupe a été supprimé');
         }
         $this->redirect("MailSec/groupe?id_e=$id_e&id_g=$id_g");
+    }
+
+    private function getStringParameter(Recuperateur $recuperateur, string $name): string
+    {
+        $value = $recuperateur->get($name, '');
+        if (!is_string($value)) {
+            return '';
+        }
+        return $value;
+    }
+
+    private function getIdListParameter(Recuperateur $recuperateur, string $name): array
+    {
+        $value_list = $recuperateur->get($name, []);
+        if (!is_array($value_list)) {
+            $value_list = [$value_list];
+        }
+        $id_list = [];
+        foreach ($value_list as $value) {
+            $id = (int)$value;
+            if ($id) {
+                $id_list[] = $id;
+            }
+        }
+        return $id_list;
+    }
+
+    /**
+     * @throws LastMessageException
+     * @throws LastErrorException
+     */
+    private function findContactOrRedirect(int $id_e, int $id_a): array
+    {
+        try {
+            return $this->getAnnuaireContactService()->findContactFromEntity($id_e, $id_a);
+        } catch (NotFoundException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect("MailSec/annuaire?id_e=$id_e");
+        }
+    }
+
+    private function setInfoEntite(int $id_e): void
+    {
+        $entite_info = ['denomination' => 'Annuaire global'];
+        if ($id_e !== RootEntity::ID_E) {
+            $entite_info = $this->getInstance(EntityInfoService::class)->getInfo($id_e);
+        }
+        $this->setViewParameter('infoEntite', $entite_info);
+    }
+
+    private function withContactsInfo(array $groupe_list): array
+    {
+        $contacts_by_groupe = $this->getAnnuaireGroupeService()->listFirstContactsByGroupe(
+            array_column($groupe_list, 'id_g'),
+            self::NB_CONTACTS_PREVIEW
+        );
+        foreach ($groupe_list as $i => $groupe_info) {
+            $contact_list = $contacts_by_groupe[$groupe_info['id_g']] ?? [];
+            $groupe_list[$i]['contactsInfo'] = $this->getContactsInfo($contact_list);
+        }
+        return $groupe_list;
+    }
+
+    private function getContactsInfo(array $contact_list): array
+    {
+        $nb_contacts = (int)($contact_list[0]['nb_contacts'] ?? 0);
+        $first_contacts = array_slice($contact_list, 0, self::NB_CONTACTS_PREVIEW);
+        $contacts_info = [
+            'nb_contacts' => $nb_contacts,
+            'contacts' => $this->convertContactsToString($first_contacts),
+        ];
+        if ($nb_contacts > self::NB_CONTACTS_PREVIEW) {
+            $more_contacts = array_slice($contact_list, self::NB_CONTACTS_PREVIEW);
+            $contacts_info['more_contacts'] = $this->convertContactsToString($more_contacts);
+        }
+        return $contacts_info;
+    }
+
+    private function convertContactsToString(array $contact_list): string
+    {
+        $annuaireContactService = $this->getAnnuaireContactService();
+        $contact_label_list = [];
+        foreach ($contact_list as $contact_info) {
+            $contact_label_list[] = get_hecho($annuaireContactService->getContactLabel($contact_info));
+        }
+        return implode(',<br/>', $contact_label_list);
+    }
+
+    /**
+     * @throws NotFoundException
+     */
+    private function renderAddressBook(string $template_milieu): void
+    {
+        $this->setViewParameter('page', "Carnet d'adresses");
+        $this->setViewParameter(
+            'page_title',
+            $this->getViewParameterByKey('infoEntite')['denomination'] . " - Carnet d'adresses"
+        );
+        $this->setViewParameter('template_milieu', $template_milieu);
+        $this->renderDefault();
     }
 }

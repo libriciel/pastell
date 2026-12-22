@@ -4,14 +4,10 @@ declare(strict_types=1);
 
 namespace Pastell\Service\Annuaire;
 
-use AnnuaireGroupeSQL;
-use AnnuaireSQL;
-
 final class AnnuaireExportService
 {
     public function __construct(
-        private AnnuaireSQL $annuaireSQL,
-        private AnnuaireGroupeSQL $annuaireGroupeSQL,
+        private readonly AnnuaireContactService $annuaireContactService,
     ) {
     }
 
@@ -19,10 +15,10 @@ final class AnnuaireExportService
     {
         $stream = fopen('php://temp', 'w');
 
-        foreach ($this->annuaireSQL->getUtilisateur($id_e) as $utilisateur) {
-            $line = [$utilisateur['email'], $utilisateur['description']];
-            foreach ($this->annuaireGroupeSQL->getGroupeFromUtilisateur($utilisateur['id_a']) as $groupe) {
-                $line[] = $groupe['nom'];
+        foreach ($this->annuaireContactService->listAllContacts($id_e) as $contact_info) {
+            $line = [$contact_info['email'], $contact_info['description']];
+            foreach ($contact_info['groupe'] as $groupe_info) {
+                $line[] = $groupe_info['nom'];
             }
             fputcsv($stream, $line, ',', escape: '');
         }

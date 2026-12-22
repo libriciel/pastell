@@ -29,7 +29,7 @@ class UtilisateurControlerTest extends ControlerTestCase
             'password2' => $password,
             'nom' => 'baz',
             'prenom' => 'buz',
-            'email' => 'boz@byz.fr',
+            'email' => 'boz@example.invalid',
         ]);
 
         try {
@@ -39,7 +39,7 @@ class UtilisateurControlerTest extends ControlerTestCase
         }
 
         $utilisateurSQL = $this->getObjectInstancier()->getInstance(UtilisateurSQL::class);
-        static::assertEquals('boz@byz.fr', $utilisateurSQL->getInfo(3)['email']);
+        static::assertEquals('boz@example.invalid', $utilisateurSQL->getInfo(3)['email']);
         // Password cannot be set with web controller
         static::assertFalse(
             $this->getObjectInstancier()->getInstance(UserPasswordService::class)->verifyPassword(3, $password)
@@ -225,7 +225,7 @@ class UtilisateurControlerTest extends ControlerTestCase
         $id_e2 = $entiteCreationService->create('entite2', '000000000');
         $userCreationService = $this->getObjectInstancier()->getInstance(UserCreationService::class);
         $this->api_user_id = $userCreationService->createAPI('api_user', $id_e1, 'api', 'user');
-        $this->admin_inf = $userCreationService->create('admin_inferieur', 'admin@gmail.com', 'admin', 'admin', $id_e2);
+        $this->admin_inf = $userCreationService->create('admin_inferieur', 'admin@example.invalid', 'admin', 'admin', $id_e2);
         $utilisateurRoleService = $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class);
         $utilisateurRoleService->addRole($this->admin_inf, 'admin', $id_e2);
         $this->userTokenService = $this->getObjectInstancier()->getInstance(UserTokenService::class);
@@ -543,7 +543,7 @@ class UtilisateurControlerTest extends ControlerTestCase
         ]);
         $controller = $this->getUtilisateurControler();
         $user = $this->getObjectInstancier()->getInstance(UserCreationService::class)
-            ->create('tester', 'tester@example.org', 'tester', 'tester');
+            ->create('tester', 'tester@example.invalid', 'tester', 'tester');
         $this->getObjectInstancier()->getInstance(RoleSQL::class)
             ->insert('entiteLectureEdition', 'Droit utilisateur');
         $this->getObjectInstancier()->getInstance(RoleService::class)
@@ -603,7 +603,7 @@ class UtilisateurControlerTest extends ControlerTestCase
             'password' => 'D@iw3DDf41Nl$DXzMJL!Uc2Yo',
             'nom' => 'baz',
             'prenom' => 'buz',
-            'email' => 'boz@byz.fr'
+            'email' => 'boz@example.invalid'
         ]);
         try {
             $this->getUtilisateurControler()->doEditionAction();
@@ -618,7 +618,7 @@ class UtilisateurControlerTest extends ControlerTestCase
             'login' => 'foo',
             'nom' => 'baz',
             'prenom' => 'buz',
-            'email' => 'boz@byz.fr'
+            'email' => 'boz@example.invalid'
         ]);
         try {
             $this->getUtilisateurControler()->doEditionAction();
@@ -880,5 +880,24 @@ class UtilisateurControlerTest extends ControlerTestCase
             1,
             $this->getObjectInstancier()->getInstance(DocumentSQL::class)->getAllIdByType('changement-email')
         );
+    }
+
+    /**
+     * @throws ConflictException
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     */
+    public function testModifEmailEscapesInput(): void
+    {
+        unset($_SESSION[LastMessage::DEFAULT_SESSION_KEY]);
+        $_SESSION[LastError::DEFAULT_SESSION_KEY] = 'Erreur';
+        $_SESSION['last_post'] = ['email' => "'><script>alert(1)</script>"];
+        $utilisateurControler = $this->getUtilisateurControler();
+        $this->authenticateNewUserWithPermission(['entite:lecture']);
+
+        $this->expectOutputRegex("/value='&#039;&gt;&lt;script&gt;/");
+        $utilisateurControler->modifEmailAction();
     }
 }
