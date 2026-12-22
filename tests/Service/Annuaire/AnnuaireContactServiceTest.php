@@ -39,10 +39,10 @@ final class AnnuaireContactServiceTest extends PastellTestCase
      */
     public function testCreateSuccess(): void
     {
-        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.org');
+        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.invalid');
 
         $info = $this->getAnnuaireSQL()->getInfo($id_a);
-        self::assertSame('alice@example.org', $info['email']);
+        self::assertSame('alice@example.invalid', $info['email']);
         self::assertSame('Alice', $info['description']);
     }
 
@@ -61,10 +61,10 @@ final class AnnuaireContactServiceTest extends PastellTestCase
      */
     public function testCreateDuplicateEmail(): void
     {
-        $this->getService()->create(self::ID_E, 'Alice', 'alice@example.org');
+        $this->getService()->create(self::ID_E, 'Alice', 'alice@example.invalid');
 
         $this->expectException(ConflictException::class);
-        $this->getService()->create(self::ID_E, 'Alice bis', 'alice@example.org');
+        $this->getService()->create(self::ID_E, 'Alice bis', 'alice@example.invalid');
     }
 
     /**
@@ -74,11 +74,11 @@ final class AnnuaireContactServiceTest extends PastellTestCase
      */
     public function testEditSuccess(): void
     {
-        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.org');
-        $this->getService()->edit($id_a, 'Alice Updated', 'alice-new@example.org');
+        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.invalid');
+        $this->getService()->edit($id_a, 'Alice Updated', 'alice-new@example.invalid');
 
         $info = $this->getAnnuaireSQL()->getInfo($id_a);
-        self::assertSame('alice-new@example.org', $info['email']);
+        self::assertSame('alice-new@example.invalid', $info['email']);
         self::assertSame('Alice Updated', $info['description']);
     }
 
@@ -89,8 +89,8 @@ final class AnnuaireContactServiceTest extends PastellTestCase
      */
     public function testEditSameEmailDoesNotConflict(): void
     {
-        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.org');
-        $this->getService()->edit($id_a, 'Alice Updated', 'alice@example.org');
+        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.invalid');
+        $this->getService()->edit($id_a, 'Alice Updated', 'alice@example.invalid');
 
         $info = $this->getAnnuaireSQL()->getInfo($id_a);
         self::assertSame('Alice Updated', $info['description']);
@@ -103,7 +103,7 @@ final class AnnuaireContactServiceTest extends PastellTestCase
      */
     public function testEditInvalidEmail(): void
     {
-        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.org');
+        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.invalid');
 
         $this->expectException(BadRequestException::class);
         $this->getService()->edit($id_a, 'Alice', 'not-an-email');
@@ -116,11 +116,11 @@ final class AnnuaireContactServiceTest extends PastellTestCase
      */
     public function testEditDuplicateEmail(): void
     {
-        $this->getService()->create(self::ID_E, 'Bob', 'bob@example.org');
-        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.org');
+        $this->getService()->create(self::ID_E, 'Bob', 'bob@example.invalid');
+        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.invalid');
 
         $this->expectException(ConflictException::class);
-        $this->getService()->edit($id_a, 'Alice', 'bob@example.org');
+        $this->getService()->edit($id_a, 'Alice', 'bob@example.invalid');
     }
 
     /**
@@ -130,7 +130,7 @@ final class AnnuaireContactServiceTest extends PastellTestCase
     public function testEditContactNotFound(): void
     {
         $this->expectException(NotFoundException::class);
-        $this->getService()->edit(9999, 'Nobody', 'nobody@example.org');
+        $this->getService()->edit(9999, 'Nobody', 'nobody@example.invalid');
     }
 
     /**
@@ -140,7 +140,7 @@ final class AnnuaireContactServiceTest extends PastellTestCase
      */
     public function testDeleteRemovesContact(): void
     {
-        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.org');
+        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.invalid');
         $this->getService()->delete(self::ID_E, $id_a);
 
         self::assertFalse($this->getAnnuaireSQL()->getInfo($id_a));
@@ -153,7 +153,7 @@ final class AnnuaireContactServiceTest extends PastellTestCase
      */
     public function testDeleteRemovesGroupMemberships(): void
     {
-        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.org');
+        $id_a = $this->getService()->create(self::ID_E, 'Alice', 'alice@example.invalid');
         $annuaireGroupe = $this->getAnnuaireGroupe();
         $id_g = $annuaireGroupe->add(self::ID_E, 'Groupe test');
         $annuaireGroupe->addToGroupe((int)$id_g, $id_a);

@@ -30,7 +30,7 @@ final class AnnuaireGroupeServiceTest extends PastellTestCase
 
     private function createContact(): int
     {
-        return (int)$this->getAnnuaireSQL()->add(self::ID_E, 'Alice', 'alice@example.org');
+        return (int)$this->getAnnuaireSQL()->add(self::ID_E, 'Alice', 'alice@example.invalid');
     }
 
     public function testFindGroupeNotFound(): void
