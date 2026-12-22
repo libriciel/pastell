@@ -33,6 +33,7 @@
 - Logique métier de `ConnecteurControler` déplacée dans des services #2666
 - Logique métier de `MailSecControler` (carnet d'adresses) déplacée dans les services `AnnuaireContactService`,
   `AnnuaireGroupeService`, `AnnuaireRoleService` et `AnnuaireSuggestionService` #2671
+- Logique métier de `AideControler` déplacée dans `HelpContentService` #2672
 
 ### Corrections
 
@@ -74,6 +75,7 @@
   incomplète #2671
 - Carnet d'adresses : retirer des contacts d'un groupe sans en sélectionner affiche un message d'erreur au lieu d'une
   confirmation #2671
+- Journal des modifications d'une extension : les balises de titre du HTML généré étaient mal fermées #2672
 
 ### Dépréciations
 
