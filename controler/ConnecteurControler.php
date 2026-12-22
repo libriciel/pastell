@@ -6,6 +6,7 @@ use ParagonIE\Halite\Alerts\InvalidKey;
 use ParagonIE\Halite\Alerts\InvalidMessage;
 use ParagonIE\Halite\Alerts\InvalidSalt;
 use ParagonIE\Halite\Alerts\InvalidType;
+use Pastell\Service\Connecteur\ConnecteurActionExecutionService;
 use Pastell\Service\Connecteur\ConnecteurActionService;
 use Pastell\Service\Connecteur\ConnecteurCreationService;
 use Pastell\Service\Connecteur\ConnecteurDefinitionService;
@@ -46,6 +47,11 @@ class ConnecteurControler extends PastellControler
     private function getConnecteurDefinitionService(): ConnecteurDefinitionService
     {
         return $this->getInstance(ConnecteurDefinitionService::class);
+    }
+
+    private function getConnecteurActionExecutionService(): ConnecteurActionExecutionService
+    {
+        return $this->getInstance(ConnecteurActionExecutionService::class);
     }
 
     /**
@@ -370,9 +376,10 @@ class ConnecteurControler extends PastellControler
         $connecteurFrequenceService = $this->getInstance(ConnecteurFrequenceService::class);
         $connecteurFrequenceData = $connecteurFrequenceService->getForConnecteur($connecteur_entite_info);
         $connecteurFrequenceDataByFlux = $connecteurFrequenceService->getForConnecteurByFlux($connecteur_entite_info);
-        $action_possible = $this->getViewParameterByKey('has_definition')
-            ? $this->getActionPossible()->getActionPossibleOnConnecteur($id_ce, $this->getId_u())
-            : [];
+        $action_possible = [];
+        if ($this->getViewParameterByKey('has_definition')) {
+            $action_possible = $this->getConnecteurActionExecutionService()->getPossibleActions($id_ce, $this->getId_u());
+        }
 
         $this->setViewParameter('recuperation_fichier_url', "Connecteur/recupFile?id_ce=$id_ce");
         $this->setViewParameter(
@@ -474,15 +481,12 @@ class ConnecteurControler extends PastellControler
         $this->checkDroitFor($id_e, DroitService::DROIT_CONNECTEUR, DroitType::EDITION);
 
         try {
-            $this->getInstance(ConnecteurCreationService::class)->createConnecteur(
+            $this->getInstance(ConnecteurCreationService::class)->createFromDefinition(
                 $id_connecteur,
-                $this->getConnecteurDefinitionService()->getType($id_connecteur, (bool)$global),
                 $global,
                 $id_e,
                 $this->getId_u(),
-                $libelle,
-                [],
-                "Le connecteur $id_connecteur « $libelle » a été créé"
+                $libelle
             );
         } catch (Exception $e) {
             $this->setLastError($e->getMessage());
@@ -525,11 +529,6 @@ class ConnecteurControler extends PastellControler
 
         $id_e = $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
-
-        if ($libelle === '') {
-            $this->setLastError('Le libellé est obligatoire.');
-            $this->redirect("/Connecteur/editionLibelle?id_ce=$id_ce");
-        }
 
         try {
             $this->getConnecteurModificationService()->editConnecteurLibelle(
@@ -661,19 +660,19 @@ class ConnecteurControler extends PastellControler
 
         $this->checkConnecteurDroit($id_ce, DroitType::ACTION);
 
-        $actionPossible = $this->getActionPossible();
-        if (! $actionPossible->isActionPossibleOnConnecteur($id_ce, $this->getId_u(), $action)) {
-            $this->setLastError("L'action « $action »  n'est pas permise : " . $actionPossible->getLastBadRule());
+        try {
+            $connecteurActionResult = $this->getConnecteurActionExecutionService()
+                ->execute($id_ce, $this->getId_u(), $action);
+        } catch (Exception $e) {
+            $this->setLastError($e->getMessage());
             $this->redirect("/Connecteur/edition?id_ce=$id_ce");
         }
 
-        $actionExecutorFactory = $this->getActionExecutorFactory();
-        $result = $actionExecutorFactory->executeOnConnecteur($id_ce, $this->getId_u(), $action);
-        if ($result) {
-            $this->setLastMessage($actionExecutorFactory->getLastMessage());
-        } else {
-            $this->setLastError($actionExecutorFactory->getLastMessage());
+        if (!$connecteurActionResult->success) {
+            $this->setLastError($connecteurActionResult->message);
+            $this->redirect("/Connecteur/edition?id_ce=$id_ce");
         }
+        $this->setLastMessage($connecteurActionResult->message);
         $this->redirect("/Connecteur/edition?id_ce=$id_ce");
     }
 
@@ -691,16 +690,9 @@ class ConnecteurControler extends PastellControler
         $this->checkConnecteurDroit($id_ce, DroitType::EDITION);
 
         try {
-            $action_name = $this->getConnecteurDefinitionService()
-                ->getChoiceActionName($this->getConnectorEntityDetails($id_ce), $field);
+            $this->getConnecteurActionExecutionService()->displayChoice($id_ce, $this->getId_u(), $field);
         } catch (UnrecoverableException $e) {
             $this->setLastError($e->getMessage());
-            $this->redirect("/Connecteur/editionModif?id_ce=$id_ce");
-        }
-
-        $actionExecutorFactory = $this->getActionExecutorFactory();
-        if (! $actionExecutorFactory->displayChoiceOnConnecteur($id_ce, $this->getId_u(), $action_name, $field)) {
-            $this->setLastError($actionExecutorFactory->getLastMessage());
             $this->redirect("/Connecteur/editionModif?id_ce=$id_ce");
         }
     }

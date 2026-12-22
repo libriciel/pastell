@@ -37,6 +37,7 @@ class ConnecteurModificationService
     }
 
     /**
+     * @throws UnrecoverableException
      * @throws Exception
      */
     public function editConnecteurLibelle(
@@ -48,6 +49,9 @@ class ConnecteurModificationService
         int $id_u = 0,
         string $message = ''
     ): void {
+        if ($libelle === '') {
+            throw new UnrecoverableException('Le libellé est obligatoire.');
+        }
         $frequence_en_minute = max(self::MINIMUM_FREQUENCY_IN_MINUTES, $frequence_en_minute);
         $this->connecteurEntiteSQL->update($id_ce, $libelle, $frequence_en_minute, $id_verrou);
         $this->connecteurActionService->add(

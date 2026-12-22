@@ -31,6 +31,10 @@
   appliquent les mêmes contrôles à l'ajout et au retrait d'un rôle (utilisateur et rôle existants, rôle délégable)
   #2668
 - Logique métier de `ConnecteurControler` déplacée dans des services #2666
+- Logique métier de `ConnecteurAPIController` déplacée dans des services : l'interface web et l'API appliquent les
+  mêmes contrôles à l'exécution d'une action, à la création d'un connecteur, à la modification de son libellé et à la
+  consultation de ses données externes #2670
+- Interface web : le libellé est obligatoire à la création d'un connecteur, comme dans l'API #2670
 - Logique métier de `MailSecControler` (carnet d'adresses) déplacée dans les services `AnnuaireContactService`,
   `AnnuaireGroupeService`, `AnnuaireRoleService` et `AnnuaireSuggestionService` #2671
 - Logique métier de `FluxControler` déplacée dans des services #2669
@@ -72,6 +76,15 @@
 - API : le rôle « aucun droit » peut être retiré d'un utilisateur, comme dans l'interface web #2668
 - Interface web : l'ajout d'un rôle ne propose que les entités sur lesquelles on peut modifier les utilisateurs #2668
 - Connecteur : le téléchargement d'un fichier absent affiche une erreur au lieu d'un fichier vide #2666
+- API : les actions d'un connecteur global qui n'a pas de définition pour les entités (par exemple l'horodateur
+  interne) peuvent être exécutées au lieu de renvoyer « Impossible de trouver le connecteur » #2670
+- API : un fichier de connecteur dont le nom vaut « 0 » peut désormais être téléchargé #2670
+- API : la consultation des données externes d'un connecteur exige le droit d'édition sur les connecteurs, comme dans
+  l'interface web #2670
+- API : le libellé d'un connecteur peut valoir « 0 », comme dans l'interface web #2670
+- API : l'envoi par morceaux d'un fichier de connecteur sans nom de champ est refusé #2670
+- API : une valeur non numérique du paramètre `global` à la création d'un connecteur renvoie une erreur 400 au lieu
+  d'une erreur interne #2670
 - Carnet d'adresses : l'affichage d'un groupe ou d'un contact inexistant affiche un message d'erreur au lieu d'une page
   incomplète #2671
 - Carnet d'adresses : retirer des contacts d'un groupe sans en sélectionner affiche un message d'erreur au lieu d'une
@@ -119,6 +132,11 @@
   de `compatV1Edition()` #2668
 - Méthode `getConnecteurDefinitionFile()` de `ConnecteurControler` dépréciée au profit du service
   `ConnecteurDefinitionService` #2666
+- Méthodes `listAllConnecteur()`, `detail()`, `getExternalData()`, `patchExternalData()`, `readFichier()`,
+  `patchContent()`, `postFile()`, `postAction()` et `postChunk()` de `ConnecteurAPIController` dépréciées au profit de
+  `get()`, `post()` et `patch()` #2670
+- Méthode `getFichier()` de `ConnecteurAPIController` dépréciée au profit du service `ConnecteurFileService` et
+  méthode `checkedConnecteur()` au profit de `ConnecteurInfoService::getInfoForEntity()` #2670
 - Méthode `deleteAllGroupFromContact()` de `AnnuaireGroupeSQL` dépréciée au profit de `deleteFromAllGroupes()` #2671
 - Méthode `hasInheritanceAllFlux()` de `FluxEntiteHeritageSQL` dépréciée au profit du service `FluxInheritanceService`
   #2669
@@ -143,6 +161,9 @@
 - Faille de contrôle d'accès sur la création d'un connecteur global ou d'un connecteur de l'entité racine depuis
   l'interface web
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2666
+- Faille de contrôle d'accès sur le téléchargement d'un fichier de connecteur via l'API : le droit d'édition sur les
+  connecteurs est désormais exigé, comme dans l'interface web
+  (CVSS 6.5 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N) #2670
 - Faille de contrôle d'accès sur la gestion du carnet d'adresses depuis l'interface web
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2671
 - Divulgation d'information dans le carnet d'adresses depuis l'interface web
