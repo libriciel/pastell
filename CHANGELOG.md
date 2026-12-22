@@ -77,6 +77,10 @@
 - Carnet d'adresses : retirer des contacts d'un groupe sans en sélectionner affiche un message d'erreur au lieu d'une
   confirmation #2671
 - Journal des modifications d'une extension : les balises de titre du HTML généré étaient mal fermées #2672
+- Carnet d'adresses : l'affichage d'un groupe ou d'un contact inexistant affiche un message d'erreur au lieu d'une page
+  incomplète #2671
+- Carnet d'adresses : retirer des contacts d'un groupe sans en sélectionner affiche un message d'erreur au lieu d'une
+  confirmation #2671
 
 ### Dépréciations
 
@@ -119,6 +123,7 @@
   de `compatV1Edition()` #2668
 - Méthode `getConnecteurDefinitionFile()` de `ConnecteurControler` dépréciée au profit du service
   `ConnecteurDefinitionService` #2666
+- Méthode `deleteAllGroupFromContact()` de `AnnuaireGroupeSQL` dépréciée au profit de `deleteFromAllGroupes()` #2671
 
 ### Sécurité
 
@@ -140,6 +145,12 @@
 - Faille de contrôle d'accès sur la création d'un connecteur global ou d'un connecteur de l'entité racine depuis
   l'interface web
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2666
+- Faille de contrôle d'accès sur la gestion du carnet d'adresses depuis l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2671
+- Divulgation d'information dans le carnet d'adresses depuis l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N) #2671
+- Faille XSS sur les formulaires réaffichés après une erreur : carnet d'adresses, entité et changement d'email
+  (CVSS 3.7 - criticité FAIBLE - CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N) #2671
 
 ## [4.1.26] - 2026-12-07
 
