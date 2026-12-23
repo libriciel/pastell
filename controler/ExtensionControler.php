@@ -1,6 +1,7 @@
 <?php
 
 use Pastell\Service\Entite\RootEntity;
+use Pastell\Service\Help\HelpContentService;
 use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
@@ -67,24 +68,22 @@ class ExtensionControler extends PastellControler
         $this->renderDefault();
     }
 
+    /**
+     * @throws NotFoundException
+     * @throws Exception
+     */
     public function changelogAction()
     {
-        $id_e = $this->getGetInfo()->get("id_extension");
-        $extension_info = $this->getExtensions()->getInfo($id_e);
+        $id_extension = $this->getGetInfo()->get('id_extension');
+
+        $extension_info = $this->getExtensions()->getInfo($id_extension);
+        $helpContentService = $this->getInstance(HelpContentService::class);
+        $changelog = $helpContentService->getExtensionChangelog($extension_info['path']);
+
+        $this->setViewParameter('changelog', $changelog);
+
         $this->setViewParameter('page_title', "Journal des modifications (CHANGELOG) de l'extension « {$extension_info['nom']} » ");
-        $this->setViewParameter('template_milieu', "SystemChangelog");
-
-        $changelog_file_path  = $extension_info['path'] . "/CHANGELOG.md";
-        if (!file_exists($changelog_file_path)) {
-            $this->setViewParameter('changelog', "Le CHANGELOG n'est pas disponible pour cette extension");
-        } else {
-            $text = file_get_contents($changelog_file_path);
-            $parsedown = new Parsedown();
-            $text = $parsedown->parse($text);
-            $text = preg_replace("/<h2>/", "<h3>", $text);
-            $this->setViewParameter('changelog', preg_replace("/<h1>/", "<h2>", $text));
-        }
-
+        $this->setViewParameter('template_milieu', 'SystemChangelog');
         $this->renderDefault();
     }
 
