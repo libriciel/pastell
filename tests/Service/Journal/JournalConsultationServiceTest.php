@@ -62,4 +62,26 @@ class JournalConsultationServiceTest extends PastellTestCase
     {
         static::assertSame('Connexion', $this->service->getTypeAsString(JournalEventType::LOGIN->value));
     }
+
+    public function testHasEntryForDocument(): void
+    {
+        $this->seedConsultation();
+        self::assertTrue($this->service->hasEntryForDocument(1, 'XYZ'));
+        self::assertFalse($this->service->hasEntryForDocument(2, 'XYZ'));
+    }
+
+    public function testHasEntryForUser(): void
+    {
+        $this->seedConsultation();
+        self::assertTrue($this->service->hasEntryForUser(1, 1));
+        self::assertFalse($this->service->hasEntryForUser(2, 1));
+    }
+
+    public function testAddTypeLabel(): void
+    {
+        self::assertSame(
+            ['type' => '6', 'type_string' => 'Connexion'],
+            $this->service->addTypeLabel(['type' => '6'])
+        );
+    }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pastell\Tests\Service\Journal;
 
+use CSVoutput;
 use Pastell\Service\Journal\JournalEntryService;
 use Pastell\Service\Journal\JournalExportService;
 use PastellTestCase;
@@ -38,5 +39,25 @@ class JournalExportServiceTest extends PastellTestCase
         $this->seed();
         $rows = iterator_to_array($this->service->streamRows(1, '', '', 1, '', '', ''));
         static::assertArrayNotHasKey('preuve', $rows[0]);
+    }
+
+    private function getCsv(bool $with_headers): string
+    {
+        $this->seed();
+        ob_start();
+        $this->service->writeCsv(new CSVoutput(), 1, '', '', 1, '', '', '', $with_headers);
+        return (string)ob_get_clean();
+    }
+
+    public function testWriteCsv(): void
+    {
+        $csv_content = $this->getCsv(false);
+        self::assertStringContainsString('message export', $csv_content);
+        self::assertStringNotContainsString('id_journal', $csv_content);
+    }
+
+    public function testWriteCsvWithHeaders(): void
+    {
+        self::assertStringStartsWith('id_journal,type,id_entite', $this->getCsv(true));
     }
 }

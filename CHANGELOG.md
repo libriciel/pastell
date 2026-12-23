@@ -34,6 +34,8 @@
 - Logique métier de `MailSecControler` (carnet d'adresses) déplacée dans les services `AnnuaireContactService`,
   `AnnuaireGroupeService`, `AnnuaireRoleService` et `AnnuaireSuggestionService` #2671
 - Logique métier de `AideControler` déplacée dans `HelpContentService` #2672
+- Logique métier de `JournalControler` déplacée dans les services `JournalConsultationService`, `JournalExportService`
+  et `JournalProofService` #2673
 
 ### Corrections
 
@@ -146,6 +148,11 @@
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N) #2671
 - Faille XSS sur les formulaires réaffichés après une erreur : carnet d'adresses, entité et changement d'email
   (CVSS 3.7 - criticité FAIBLE - CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N) #2671
+- Faille XSS sur le journal des événements et le fil d'Ariane
+  (CVSS 5.4 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N) #2673
+- Divulgation d'information dans le journal des événements : login d'un utilisateur, titre ou type d'un dossier, nom
+  d'une entité sans les droits nécessaires
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N) #2673
 
 ## [4.1.26] - 2026-12-07
 

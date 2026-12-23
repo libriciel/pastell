@@ -60,6 +60,16 @@ final class JournalConsultationService
         return $this->journalSQL->countAll($id_e, $type, $id_d, $id_u, $recherche, $date_debut, $date_fin);
     }
 
+    public function hasEntryForDocument(int $id_e, string $id_d): bool
+    {
+        return $this->countAll($id_e, '', $id_d, 0, '', '', '') > 0;
+    }
+
+    public function hasEntryForUser(int $id_e, int $id_u): bool
+    {
+        return $this->countAll($id_e, '', '', $id_u, '', '', '') > 0;
+    }
+
     public function getInfo(int $id_j): ?JournalEntry
     {
         $result = $this->journalSQL->getInfo($id_j);
@@ -96,6 +106,12 @@ final class JournalConsultationService
     public function getTypeAsString(int $type): string
     {
         return JournalEventType::tryFrom($type)?->label() ?? '';
+    }
+
+    public function addTypeLabel(array $journal_info): array
+    {
+        $journal_info['type_string'] = $this->getTypeAsString((int)$journal_info['type']);
+        return $journal_info;
     }
 
     /**

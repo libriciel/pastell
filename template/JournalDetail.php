@@ -10,7 +10,7 @@
  * @var array $info
  * @var string $preuve_txt
  * @var bool $preuve_is_ok
- * @var string $preuve_error
+ * @var ?string $preuve_error
  */
 
 use Pastell\Helpers\UsernameDisplayer;
@@ -26,7 +26,7 @@ $journalBackLink = sprintf(
 );
 ?>
 <a class='btn btn-link'
-   href='<?php echo $journalBackLink; ?>'
+   href='<?php hecho($journalBackLink); ?>'
 ><i class="fa fa-arrow-left"></i>&nbsp;Retour au journal </a>
 
 <div class="box">
@@ -100,7 +100,7 @@ $journalBackLink = sprintf(
         <tr>
             <th>Preuve</th>
             <td>
-                <pre><?php echo $preuve_txt; ?></pre>
+                <pre><?php hecho($preuve_txt); ?></pre>
                 <a href='Journal/preuve?id_j=<?php echo $id_j ?>' class="btn btn-primary"
                 ><i class='fa fa-download'></i>&nbsp;Télécharger</a><br/><br/>
             </td>
@@ -111,7 +111,7 @@ $journalBackLink = sprintf(
                 <?php if ($preuve_is_ok) : ?>
                     OK
                 <?php else : ?>
-                    <?php echo $preuve_error ?>
+                    <?php hecho($preuve_error) ?>
                 <?php endif; ?>
             </td>
         </tr>

@@ -35,7 +35,7 @@
 
             <?php if (!$nav['is_root']) : ?>
             <li>
-                <form action='<?php echo $navigation_url ?>' method='get' id="<?php hecho($formId); ?>">
+                <form action='<?php hecho($navigation_url); ?>' method='get' id="<?php hecho($formId); ?>">
 
                     <?php if (!empty($type)) : ?>
                     <input type='hidden' name='type' value='<?php hecho($type); ?>'/>

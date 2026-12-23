@@ -7,8 +7,8 @@
  * @var int $id_u
  * @var string $type
  * @var array $entite_info
- * @var array $utilisateur_info
- * @var array $document_info
+ * @var ?array $utilisateur_info
+ * @var ?array $document_info
  * @var string $recherche
  * @var string $date_debut
  * @var string $date_fin
@@ -33,11 +33,11 @@
         </tr>
         <tr>
             <th>Utilisateur</th>
-            <td><?php hecho($id_u ? $utilisateur_info['login'] : "Tous")?></td>
+            <td><?php hecho($id_u ? $utilisateur_info['login'] ?? $id_u : "Tous")?></td>
         </tr>
         <tr>
             <th>Dossier</th>
-            <td><?php hecho($id_d ? $document_info['titre'] : "Tous")?></td>
+            <td><?php hecho($id_d ? $document_info['titre'] ?? $id_d : "Tous")?></td>
         </tr>
         <tr>
             <th>Type</th>
