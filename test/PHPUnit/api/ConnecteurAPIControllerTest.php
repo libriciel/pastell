@@ -646,25 +646,57 @@ class ConnecteurAPIControllerTest extends PastellTestCase
         $this->getInternalAPIAsUser($userId)->get('/entite/1/connecteur/12/externalData/external_data');
     }
 
+    public static function writeWithoutLectureProvider(): iterable
+    {
+        yield 'file' => ['post', 'file/champs5', ['file_name' => 'a.txt', 'file_content' => 'x'], 'champs5', ['a.txt']];
+        yield 'externalData' => ['patch', 'externalData/external_data', ['choix' => 'foo'], 'external_data', 'foo'];
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConflictException
+     */
+    #[DataProvider('writeWithoutLectureProvider')]
+    public function testWriteWithoutLecture(
+        string $method,
+        string $resource,
+        array $request,
+        string $field_name,
+        array|string $expected_value,
+    ): void {
+        $user_id = $this->createConnecteurUser(DroitType::EDITION);
+
+        $connecteur_info = $this->getInternalAPIAsUser($user_id)
+            ->$method("/entite/1/connecteur/12/$resource", $request);
+        self::assertSame($expected_value, $connecteur_info['data'][$field_name]);
+    }
+
     /**
      * @throws UnrecoverableException
      * @throws ConflictException
      */
     private function createReadOnlyUser(): int
     {
+        return $this->createConnecteurUser(DroitType::LECTURE);
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConflictException
+     */
+    private function createConnecteurUser(DroitType $droitType): int
+    {
+        $role = 'connecteur-user';
         $roleSql = $this->getObjectInstancier()->getInstance(RoleSQL::class);
         $roleService = $this->getObjectInstancier()->getInstance(RoleService::class);
-        $roleSql->insert('readonly', 'readonly');
-        $roleService->addDroit('readonly', DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::LECTURE));
-        $roleService->addDroit(
-            'readonly',
-            DroitService::getDroitFor(DroitService::DROIT_CONNECTEUR, DroitType::LECTURE)
-        );
+        $roleSql->insert($role, $role);
+        $roleService->addDroit($role, DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::LECTURE));
+        $roleService->addDroit($role, DroitService::getDroitFor(DroitService::DROIT_CONNECTEUR, $droitType));
         $userCreationService = $this->getObjectInstancier()->getInstance(UserCreationService::class);
-        $userId = $userCreationService->create('readonly', 'readonly@example.invalid', 'user', 'user');
+        $user_id = $userCreationService->create($role, 'connecteur-user@example.invalid', 'user', 'user');
         $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class)
-            ->addRole($userId, 'readonly', self::ID_E_COL);
-        return $userId;
+            ->addRole($user_id, $role, self::ID_E_COL);
+        return $user_id;
     }
 
     public function testGetMissingFile(): void
@@ -785,6 +817,79 @@ class ConnecteurAPIControllerTest extends PastellTestCase
         $this->expectException(Exception::class);
         $this->getInternalAPI()->delete('/entite/1/connecteur/12/file/');
         $this->expectExceptionMessage('Paramètre manquant');
+    }
+
+    public static function invalidFileNumberProvider(): iterable
+    {
+        yield 'get' => ['get', NotFoundException::class];
+        yield 'post' => ['post', BadRequestException::class];
+        yield 'delete' => ['delete', BadRequestException::class];
+    }
+
+    #[DataProvider('invalidFileNumberProvider')]
+    public function testInvalidFileNumber(string $method, string $exception_class): void
+    {
+        $this->getInternalAPI()->post('/entite/1/connecteur/12/file/champs5', [
+            'file_name' => 'test.txt',
+            'file_content' => 'test file content',
+        ]);
+        try {
+            $this->getInternalAPI()->$method('/entite/1/connecteur/12/file/champs5/abc', [
+                'file_name' => 'other.txt',
+                'file_content' => 'other content',
+            ]);
+            self::fail('The file number must be refused');
+        } catch (NotFoundException | BadRequestException $e) {
+            self::assertInstanceOf($exception_class, $e);
+        }
+        $donneesFormulaire = $this->getDonneesFormulaireFactory()->getConnecteurEntiteFormulaire(12);
+        self::assertSame('test file content', $donneesFormulaire->getFileContent('champs5'));
+        self::assertSame('test.txt', $donneesFormulaire->getFileName('champs5'));
+    }
+
+    public static function invalidIdProvider(): iterable
+    {
+        yield 'connecteur' => ['/entite/1/connecteur/12abc', UnrecoverableException::class];
+        yield 'entity' => ['/entite/1abc/connecteur/12', NotFoundException::class];
+    }
+
+    #[DataProvider('invalidIdProvider')]
+    public function testDeleteInvalidId(string $resource, string $exception_class): void
+    {
+        try {
+            $this->getInternalAPI()->delete($resource);
+            self::fail('The identifier must be refused');
+        } catch (NotFoundException | UnrecoverableException $e) {
+            self::assertInstanceOf($exception_class, $e);
+        }
+        self::assertSame('12', $this->getInternalAPI()->get('/entite/1/connecteur/12')['id_ce']);
+    }
+
+    public static function invalidParameterProvider(): iterable
+    {
+        $connecteur = '/entite/1/connecteur/12';
+        yield 'file_content' => ['post', "$connecteur/file/champs5", ['file_content' => ['x']]];
+        yield 'action_params' => ['post', "$connecteur/action/ok", ['action_params' => 'x']];
+        yield 'libelle' => ['patch', $connecteur, ['libelle' => ['x']]];
+        yield 'id_verrou' => ['patch', $connecteur, ['libelle' => 'x', 'id_verrou' => ['x']]];
+        yield 'frequence text' => ['patch', $connecteur, ['libelle' => 'x', 'frequence_en_minute' => 'abc']];
+        yield 'frequence suffix' => ['patch', $connecteur, ['libelle' => 'x', 'frequence_en_minute' => '12abc']];
+        yield 'frequence array' => ['patch', $connecteur, ['libelle' => 'x', 'frequence_en_minute' => ['5']]];
+        yield 'create libelle' => ['post', '/entite/1/connecteur', ['libelle' => ['x'], 'id_connecteur' => 'test']];
+        yield 'create id' => ['post', '/entite/1/connecteur', ['libelle' => 'x', 'id_connecteur' => ['test']]];
+    }
+
+    #[DataProvider('invalidParameterProvider')]
+    public function testInvalidParameter(string $method, string $resource, array $request): void
+    {
+        $connecteur_list = $this->getInternalAPI()->get('/entite/1/connecteur');
+        try {
+            $this->getInternalAPI()->$method($resource, $request);
+            self::fail('The parameter must be refused');
+        } catch (BadRequestException $e) {
+            self::assertStringStartsWith('Le paramètre ', $e->getMessage());
+        }
+        self::assertSame($connecteur_list, $this->getInternalAPI()->get('/entite/1/connecteur'));
     }
 
     public function testDeleteFileWithoutPerm(): void

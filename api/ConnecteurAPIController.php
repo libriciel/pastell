@@ -41,10 +41,9 @@ class ConnecteurAPIController extends BaseAPIController
             return $this->getAllConnecteurList();
         }
         $id_e = $this->getCheckedEntityId();
-        $id_ce = $this->getFromQueryArgs(2);
 
-        if ($id_ce) {
-            return $this->getConnecteurResource($id_e, (int)$id_ce);
+        if ($this->getFromQueryArgs(2)) {
+            return $this->getConnecteurResource($id_e, $this->getConnecteurId());
         }
         return $this->getConnecteurList($id_e);
     }
@@ -65,13 +64,13 @@ class ConnecteurAPIController extends BaseAPIController
     public function post(): mixed
     {
         $id_e = $this->getCheckedEntityId();
-        $id_ce = $this->getFromQueryArgs(2);
 
-        if ($id_ce) {
+        if ($this->getFromQueryArgs(2)) {
+            $id_ce = $this->getConnecteurId();
             return match ($this->getFromQueryArgs(3)) {
-                'chunk' => $this->uploadChunk($id_e, (int)$id_ce),
-                'action' => $this->executeAction($id_e, (int)$id_ce),
-                default => $this->uploadFile($id_e, (int)$id_ce),
+                'chunk' => $this->uploadChunk($id_e, $id_ce),
+                'action' => $this->executeAction($id_e, $id_ce),
+                default => $this->uploadFile($id_e, $id_ce),
             };
         }
         return $this->createConnecteur($id_e);
@@ -81,12 +80,13 @@ class ConnecteurAPIController extends BaseAPIController
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
+     * @throws BadRequestException
      * @throws Exception
      */
     public function delete(): array
     {
         $id_e = $this->getCheckedEntityId();
-        $id_ce = (int)$this->getFromQueryArgs(2);
+        $id_ce = $this->getConnecteurId();
 
         if ($this->getFromQueryArgs(3) === 'file') {
             return $this->deleteFile($id_e, $id_ce);
@@ -101,12 +101,13 @@ class ConnecteurAPIController extends BaseAPIController
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
+     * @throws BadRequestException
      * @throws Exception
      */
     public function patch()
     {
         $id_e = $this->getCheckedEntityId();
-        $id_ce = (int)$this->getFromQueryArgs(2);
+        $id_ce = $this->getConnecteurId();
 
         return match ($this->getFromQueryArgs(3)) {
             'content' => $this->updateContent($id_e, $id_ce),
@@ -167,6 +168,9 @@ class ConnecteurAPIController extends BaseAPIController
      */
     public function getFichier($id_ce, mixed $field, mixed $num): array
     {
+        if (!\ctype_digit((string)$num)) {
+            throw new NotFoundException("Ce fichier n'existe pas");
+        }
         $file_path = $this->getFilePath((int)$id_ce, (string)$field, (int)$num);
         return [$file_path, $this->connecteurFileService->getFileName((int)$id_ce, (string)$field, (int)$num)];
     }
@@ -201,7 +205,7 @@ class ConnecteurAPIController extends BaseAPIController
      */
     public function patchContent()
     {
-        return $this->updateContent($this->getCheckedEntityId(), (int)$this->getFromQueryArgs(2));
+        return $this->updateContent($this->getCheckedEntityId(), $this->getConnecteurId());
     }
 
     /**
@@ -225,6 +229,7 @@ class ConnecteurAPIController extends BaseAPIController
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
+     * @throws BadRequestException
      * @throws Exception
      */
     public function postAction($id_e, $id_ce): array
@@ -256,13 +261,25 @@ class ConnecteurAPIController extends BaseAPIController
     }
 
     /**
+     * @throws UnrecoverableException
+     */
+    private function getConnecteurId(): int
+    {
+        $id_ce = (string)$this->getFromQueryArgs(2);
+        if (!\ctype_digit($id_ce)) {
+            throw new UnrecoverableException("Ce connecteur n'existe pas.");
+        }
+        return (int)$id_ce;
+    }
+
+    /**
      * @throws NotFoundException
      * @throws ForbiddenException
      */
     private function getCheckedEntityId(): int
     {
         $id_e = $this->getFromQueryArgs(0) ?: 0;
-        if ($id_e && $this->entityInfoService->getInfo((int)$id_e) === null) {
+        if ($id_e && (!\ctype_digit((string)$id_e) || $this->entityInfoService->getInfo((int)$id_e) === null)) {
             throw new NotFoundException("L'entité $id_e n'existe pas");
         }
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
@@ -347,7 +364,17 @@ class ConnecteurAPIController extends BaseAPIController
      */
     private function getDetail(int $id_e, int $id_ce): array
     {
-        $connecteur_info = $this->getCheckedConnecteurInfo($id_e, $id_ce, DroitType::LECTURE);
+        $this->checkDroitFor($id_e, DroitService::DROIT_CONNECTEUR, DroitType::LECTURE);
+        return $this->getDetailWithoutCheck($id_e, $id_ce);
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws Exception
+     */
+    private function getDetailWithoutCheck(int $id_e, int $id_ce): array
+    {
+        $connecteur_info = $this->connecteurInfoService->getInfoForEntity($id_e, $id_ce);
 
         $connecteur_info['data'] = $this->connecteurInfoService->getDataWithoutPassword($id_ce);
         $connecteur_info['action-possible'] = $this->connecteurActionExecutionService
@@ -392,10 +419,14 @@ class ConnecteurAPIController extends BaseAPIController
     private function sendFile(int $id_e, int $id_ce): never
     {
         $field_name = (string)$this->getFromQueryArgs(4);
-        $num = (int)$this->getFromQueryArgs(5);
 
         $this->getCheckedConnecteurInfo($id_e, $id_ce, DroitType::EDITION);
 
+        try {
+            $num = $this->getIntFromQueryArgs(5);
+        } catch (BadRequestException) {
+            throw new NotFoundException("Ce fichier n'existe pas");
+        }
         $file_path = $this->getFilePath($id_ce, $field_name, $num);
         $file_name = $this->connecteurFileService->getFileName($id_ce, $field_name, $num);
 
@@ -418,11 +449,12 @@ class ConnecteurAPIController extends BaseAPIController
      */
     private function createConnecteur(int $id_e): array
     {
-        $id_connecteur = (string)$this->getFromRequest('id_connecteur');
-        $libelle = (string)$this->getFromRequest('libelle');
         $global = $this->getFromRequest('global', null);
 
         $this->checkDroitFor($id_e, DroitService::DROIT_CONNECTEUR, DroitType::EDITION);
+
+        $id_connecteur = $this->getStringFromRequest('id_connecteur');
+        $libelle = $this->getStringFromRequest('libelle');
 
         if ($global === null) {
             $global = $id_e === RootEntity::ID_E ? 1 : 0;
@@ -445,20 +477,27 @@ class ConnecteurAPIController extends BaseAPIController
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
+     * @throws BadRequestException
      * @throws Exception
      */
     private function updateLibelle(int $id_e, int $id_ce): array
     {
-        $libelle = (string)$this->getFromRequest('libelle');
-        $frequence_en_minute = (int)$this->getFromRequest('frequence_en_minute', 1);
-        $id_verrou = (string)$this->getFromRequest('id_verrou', '');
-
         $this->getCheckedConnecteurInfo($id_e, $id_ce, DroitType::EDITION);
+
+        $libelle = $this->getStringFromRequest('libelle');
+        $id_verrou = $this->getStringFromRequest('id_verrou');
+        $frequence_en_minute = $this->getFromRequest(
+            'frequence_en_minute',
+            ConnecteurModificationService::MINIMUM_FREQUENCY_IN_MINUTES
+        );
+        if (!\is_numeric($frequence_en_minute) || (int)$frequence_en_minute != $frequence_en_minute) {
+            throw new BadRequestException('Le paramètre frequence_en_minute doit être un nombre entier');
+        }
 
         $this->connecteurModificationService->editConnecteurLibelle(
             $id_ce,
             $libelle,
-            $frequence_en_minute,
+            (int)$frequence_en_minute,
             $id_verrou,
             $id_e,
             $this->getUserId(),
@@ -514,7 +553,7 @@ class ConnecteurAPIController extends BaseAPIController
             $this->getRequest()
         );
 
-        return $this->getDetail($id_e, $id_ce);
+        return $this->getDetailWithoutCheck($id_e, $id_ce);
     }
 
     /**
@@ -527,12 +566,12 @@ class ConnecteurAPIController extends BaseAPIController
     private function uploadFile(int $id_e, int $id_ce): array
     {
         $field_name = (string)$this->getFromQueryArgs(4);
-        $num = (int)$this->getFromQueryArgs(5);
-        $file_content = $this->getFileUploader()->getFileContent('file_content')
-            ?: (string)$this->getFromRequest('file_content');
 
         $this->getCheckedConnecteurInfo($id_e, $id_ce, DroitType::EDITION);
 
+        $num = $this->getIntFromQueryArgs(5);
+        $file_content = $this->getFileUploader()->getFileContent('file_content')
+            ?: $this->getStringFromRequest('file_content');
         $file_name = $this->getFileNameFromRequest() ?? '';
 
         $this->connecteurModificationService->addFileFromData(
@@ -546,7 +585,7 @@ class ConnecteurAPIController extends BaseAPIController
             "Le fichier $field_name a été modifié via l'API"
         );
 
-        return $this->getDetail($id_e, $id_ce);
+        return $this->getDetailWithoutCheck($id_e, $id_ce);
     }
 
     /**
@@ -564,10 +603,10 @@ class ConnecteurAPIController extends BaseAPIController
     private function uploadChunk(int $id_e, int $id_ce): array
     {
         $field_name = (string)$this->getFromQueryArgs(4);
-        $num = (int)$this->getFromQueryArgs(5);
 
         $this->getCheckedConnecteurInfo($id_e, $id_ce, DroitType::EDITION);
 
+        $num = $this->getIntFromQueryArgs(5);
         $file_name = $this->getFileNameFromRequest();
         if ($field_name === '' || $file_name === null) {
             throw new BadRequestException('Les paramètres field_name et file_name sont obligatoires');
@@ -600,12 +639,12 @@ class ConnecteurAPIController extends BaseAPIController
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
+     * @throws BadRequestException
      * @throws Exception
      */
     private function executeAction(int $id_e, int $id_ce): array
     {
         $action_name = (string)$this->getFromQueryArgs(4);
-        $action_params = (array)$this->getFromRequest('action_params', []);
 
         $this->getCheckedConnecteurInfo($id_e, $id_ce, DroitType::ACTION);
 
@@ -614,7 +653,7 @@ class ConnecteurAPIController extends BaseAPIController
             $this->getUserId(),
             $action_name,
             true,
-            $action_params
+            $this->getArrayFromRequest('action_params')
         );
 
         return [
@@ -627,18 +666,19 @@ class ConnecteurAPIController extends BaseAPIController
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
+     * @throws BadRequestException
      * @throws Exception
      */
     private function deleteFile(int $id_e, int $id_ce): array
     {
         $field_name = (string)$this->getFromQueryArgs(4);
-        $num = (int)$this->getFromQueryArgs(5);
 
         $this->getCheckedConnecteurInfo($id_e, $id_ce, DroitType::EDITION);
 
         if (!$field_name) {
             throw new Exception('Paramètre manquant');
         }
+        $num = $this->getIntFromQueryArgs(5);
 
         $this->connecteurModificationService->removeFile(
             $id_ce,

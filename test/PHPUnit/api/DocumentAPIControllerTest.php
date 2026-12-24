@@ -947,4 +947,68 @@ class DocumentAPIControllerTest extends PastellTestCase
             ['file_name' => ['acte.pdf'], 'file_content' => 'xxxx']
         );
     }
+
+    public static function invalidFileNumberProvider(): iterable
+    {
+        yield 'get' => ['get', '', NotFoundException::class];
+        yield 'receive' => ['get', '?receive=true', NotFoundException::class];
+        yield 'post' => ['post', '', BadRequestException::class];
+        yield 'delete' => ['delete', '', BadRequestException::class];
+    }
+
+    #[DataProvider('invalidFileNumberProvider')]
+    public function testInvalidFileNumber(string $method, string $query, string $exception_class): void
+    {
+        $id_d = $this->createTestDocument();
+        $this->sendFile($id_d);
+        $exception = null;
+        try {
+            $this->getInternalAPI()->$method(
+                "entite/1/document/$id_d/file/fichier/abc$query",
+                ['file_name' => 'other.txt', 'file_content' => 'other content']
+            );
+        } catch (Exception $exception) {
+        }
+        $file_info = $this->getInternalAPI()->get("entite/1/document/$id_d/file/fichier?receive=true");
+        self::assertSame(['file_name' => 'toto.txt', 'file_content' => 'xxxx'], $file_info);
+        self::assertInstanceOf($exception_class, $exception);
+    }
+
+    public static function invalidParameterProvider(): iterable
+    {
+        yield 'file_content' => ['file/fichier', ['file_name' => 'other.txt', 'file_content' => ['x']]];
+        yield 'action_params' => ['action/ok', ['action_params' => 'x']];
+        yield 'id_destinataire' => ['action/ok', ['id_destinataire' => 'x']];
+    }
+
+    #[DataProvider('invalidParameterProvider')]
+    public function testInvalidParameter(string $resource, array $request): void
+    {
+        $id_d = $this->createTestDocument();
+        $this->sendFile($id_d);
+        $exception = null;
+        try {
+            $this->getInternalAPI()->post("entite/1/document/$id_d/$resource", $request);
+        } catch (Exception $exception) {
+        }
+        $file_info = $this->getInternalAPI()->get("entite/1/document/$id_d/file/fichier?receive=true");
+        self::assertSame(['file_name' => 'toto.txt', 'file_content' => 'xxxx'], $file_info);
+        self::assertInstanceOf(BadRequestException::class, $exception);
+        self::assertStringStartsWith('Le paramètre ', $exception->getMessage());
+    }
+
+    public function testCreateInvalidType(): void
+    {
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage('Le paramètre type doit être une chaîne de caractères');
+        $this->getInternalAPI()->post('entite/1/document', ['type' => ['test']]);
+    }
+
+    public function testDeleteInvalidEntityId(): void
+    {
+        $id_d = $this->createTestDocument();
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("L'entité 1abc n'existe pas");
+        $this->getInternalAPI()->delete("entite/1abc/document/$id_d");
+    }
 }

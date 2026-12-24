@@ -63,6 +63,8 @@
 - API : l'ajout d'un fichier renvoie désormais une erreur lorsque le fichier n'a pas pu être ajouté (par exemple si
   une action est déjà en cours sur le dossier) #2648
 - API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648
+- API : un identifiant d'entité, un numéro de fichier ou un paramètre de dossier mal typé est refusé avec une erreur 400
+  ou 404 au lieu d'une erreur interne #2670
 - API : l'envoi d'un fichier par morceaux sur un connecteur enregistrait l'identifiant de l'utilisateur à la place de
   celui de l'entité dans l'historique du connecteur #2662
 - Envoi de fichier par morceaux depuis l'interface web : une erreur est renvoyée lorsque le fichier n'a pas pu être
@@ -85,6 +87,8 @@
 - API : l'envoi par morceaux d'un fichier de connecteur sans nom de champ est refusé #2670
 - API : une valeur non numérique du paramètre `global` à la création d'un connecteur renvoie une erreur 400 au lieu
   d'une erreur interne #2670
+- API : un identifiant, un numéro de fichier ou un paramètre de connecteur mal typé est refusé avec une erreur 400 ou
+  404 au lieu d'une erreur interne #2670
 - Carnet d'adresses : l'affichage d'un groupe ou d'un contact inexistant affiche un message d'erreur au lieu d'une page
   incomplète #2671
 - Carnet d'adresses : retirer des contacts d'un groupe sans en sélectionner affiche un message d'erreur au lieu d'une

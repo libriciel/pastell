@@ -87,7 +87,6 @@ class DocumentAPIController extends BaseAPIController
     {
         $id_e = $this->getCheckedEntityId();
         $id_d = $this->getFromQueryArgs(2);
-        $type = (string) $this->getFromRequest('type', '');
 
         if ($id_d) {
             $this->getDocumentInfo($id_e, $id_d);
@@ -98,7 +97,11 @@ class DocumentAPIController extends BaseAPIController
             };
         }
 
-        $id_d = $this->documentCreationService->createDocument($id_e, $this->getUserId(), $type);
+        $id_d = $this->documentCreationService->createDocument(
+            $id_e,
+            $this->getUserId(),
+            $this->getStringFromRequest('type')
+        );
 
         $document_detail = $this->internalDetail($id_e, $id_d);
         // Compatibility
@@ -190,6 +193,9 @@ class DocumentAPIController extends BaseAPIController
      */
     public function receiveFileAction($id_e, $id_d, $field_name, $file_number)
     {
+        if (!\ctype_digit((string) $file_number)) {
+            throw new NotFoundException("Ce fichier n'existe pas");
+        }
         return $this->getFileNameAndContent((int) $id_e, (string) $id_d, (string) $field_name, (int) $file_number);
     }
 
@@ -198,6 +204,7 @@ class DocumentAPIController extends BaseAPIController
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
+     * @throws BadRequestException
      * @throws Exception
      */
     public function actionAction($id_e, $id_d)
@@ -208,6 +215,7 @@ class DocumentAPIController extends BaseAPIController
     /**
      * @throws ForbiddenException
      * @throws NotFoundException
+     * @throws BadRequestException
      * @throws Exception
      */
     public function delete(): array
@@ -262,7 +270,7 @@ class DocumentAPIController extends BaseAPIController
     private function getCheckedEntityId(): int
     {
         $id_e = $this->getFromQueryArgs(0) ?: 0;
-        if ($id_e && $this->entityInfoService->getInfo((int) $id_e) === null) {
+        if ($id_e && (!\ctype_digit((string) $id_e) || $this->entityInfoService->getInfo((int) $id_e) === null)) {
             throw new NotFoundException("L'entité $id_e n'existe pas");
         }
         $this->checkDroitFor($id_e, DroitService::DROIT_ENTITE, DroitType::LECTURE);
@@ -530,12 +538,16 @@ class DocumentAPIController extends BaseAPIController
     private function getFile(int $id_e, string $id_d): array
     {
         $field_name = (string) $this->getFromQueryArgs(4);
-        $num = (int) $this->getFromQueryArgs(5);
         $is_receive_mode = (bool) $this->getFromRequest('receive');
 
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $this->resolveDocumentType($id_d, $type), DroitType::LECTURE);
 
+        try {
+            $num = $this->getIntFromQueryArgs(5);
+        } catch (BadRequestException) {
+            throw new NotFoundException("Ce fichier n'existe pas");
+        }
         if ($is_receive_mode) {
             return $this->getFileNameAndContent($id_e, $id_d, $field_name, $num);
         }
@@ -578,13 +590,13 @@ class DocumentAPIController extends BaseAPIController
     private function uploadFile(int $id_e, string $id_d): array
     {
         $field_name = (string) $this->getFromQueryArgs(4);
-        $num = (int) $this->getFromQueryArgs(5);
-        $file_content = $this->getFileUploader()->getFileContent('file_content')
-            ?: (string) $this->getFromRequest('file_content');
 
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
 
+        $num = $this->getIntFromQueryArgs(5);
+        $file_content = $this->getFileUploader()->getFileContent('file_content')
+            ?: $this->getStringFromRequest('file_content');
         $file_name = (string) $this->getFileNameFromRequest();
 
         $on_change_action_result_list = $this->documentFileService->addFileFromContent(
@@ -614,11 +626,11 @@ class DocumentAPIController extends BaseAPIController
     private function uploadChunk(int $id_e, string $id_d): array
     {
         $field_name = $this->getFromQueryArgs(4);
-        $num = (int) $this->getFromQueryArgs(5);
 
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
 
+        $num = $this->getIntFromQueryArgs(5);
         $file_name = $this->getFileNameFromRequest();
         if (!isset($field_name, $file_name)) {
             throw new BadRequestException('Les paramètres field_name et file_name sont obligatoires');
@@ -652,16 +664,18 @@ class DocumentAPIController extends BaseAPIController
      * @throws ForbiddenException
      * @throws NotFoundException
      * @throws UnrecoverableException
+     * @throws BadRequestException
      * @throws Exception
      */
     private function executeAction(int $id_e, string $id_d): array
     {
         $action = (string) $this->getFromQueryArgs(4);
-        $recipient_id_e_list = (array) $this->getFromRequest('id_destinataire', []);
-        $action_params = (array) $this->getFromRequest('action_params', []);
 
         $type = $this->getDocumentInfo($id_e, $id_d)['type'];
         $this->checkDroitFor($id_e, $type, DroitType::EDITION);
+
+        $recipient_id_e_list = $this->getArrayFromRequest('id_destinataire');
+        $action_params = $this->getArrayFromRequest('action_params');
 
         $this->documentActionService->checkActionPossible($id_e, $this->getUserId(), $id_d, $action);
 
@@ -678,12 +692,13 @@ class DocumentAPIController extends BaseAPIController
     }
 
     /**
+     * @throws BadRequestException
      * @throws Exception
      */
     private function deleteFile(int $id_e, string $id_d): array
     {
         $field_name = $this->getFromQueryArgs(4);
-        $num = (int) $this->getFromQueryArgs(5);
+        $num = $this->getIntFromQueryArgs(5);
 
         $this->documentModificationService->removeFile($id_e, $this->getUserId(), $id_d, $field_name, $num);
 
