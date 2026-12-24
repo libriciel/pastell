@@ -60,4 +60,44 @@ class JournalExportServiceTest extends PastellTestCase
     {
         self::assertStringStartsWith('id_journal,type,id_entite', $this->getCsv(true));
     }
+
+    private function getCsvWithLabels(int $offset, int $limit, bool $with_headers): array
+    {
+        $journalEntryService = $this->getObjectInstancier()->getInstance(JournalEntryService::class);
+        $journalEntryService->add(JournalEventType::TEST, 1, '', 'action', "first\r\nmessage");
+        $journalEntryService->add(JournalEventType::TEST, 1, '', 'action', 'second message');
+        ob_start();
+        $this->service->writeCsvWithLabels(
+            new CSVoutput(),
+            1,
+            '',
+            '',
+            1,
+            '',
+            '',
+            '',
+            $offset,
+            $limit,
+            $with_headers
+        );
+        return explode("\n", trim((string)ob_get_clean()));
+    }
+
+    public function testCsvWithLabels(): void
+    {
+        $csv_lines = $this->getCsvWithLabels(0, 100, true);
+        self::assertCount(3, $csv_lines);
+        self::assertStringStartsWith('id_j,type,id_e', $csv_lines[0]);
+        self::assertStringEndsWith('document_type_libelle,action_libelle', $csv_lines[0]);
+        self::assertStringNotContainsString('preuve', $csv_lines[0]);
+        self::assertStringContainsString('first message', $csv_lines[1]);
+        self::assertStringContainsString('second message', $csv_lines[2]);
+    }
+
+    public function testCsvWithLabelsPaginated(): void
+    {
+        $csv_lines = $this->getCsvWithLabels(1, 1, false);
+        self::assertCount(1, $csv_lines);
+        self::assertStringContainsString('second message', $csv_lines[0]);
+    }
 }

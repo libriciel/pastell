@@ -9,6 +9,7 @@ use DocumentTypeFactory;
 use JournalEntry;
 use JournalEventType;
 use JournalSQL;
+use NotFoundException;
 use Pastell\Storage\StorageInterface;
 
 final class JournalConsultationService
@@ -36,9 +37,7 @@ final class JournalConsultationService
     ): array {
         $result = $this->journalSQL->getAll($id_e, $type, $id_d, $id_u, $offset, $limit, $recherche, $date_debut, $date_fin, $tri_croissant);
         foreach ($result as $i => $line) {
-            $documentType = $this->documentTypeFactory->getFluxDocumentType($line['document_type']);
-            $result[$i]['document_type_libelle'] = $documentType->getName();
-            $result[$i]['action_libelle'] = $documentType->getAction()->getActionName($line['action']);
+            $result[$i] = $this->addDocumentTypeLabels($line);
             if (!$with_preuve) {
                 unset($result[$i]['preuve']);
             } elseif ($result[$i]['preuve'] === '' && $this->use_external_storage_for_journal_proof) {
@@ -92,15 +91,31 @@ final class JournalConsultationService
             return $result;
         }
 
-        $documentType = $this->documentTypeFactory->getFluxDocumentType($result['document_type']);
-        $result['document_type_libelle'] = $documentType->getName();
-        $result['action_libelle'] = $documentType->getAction()->getActionName($result['action']);
+        $result = $this->addDocumentTypeLabels($result);
 
         if ($result['preuve'] === '' && $this->use_external_storage_for_journal_proof) {
             $result['preuve'] = $this->getProof((int) $id_j);
         }
 
         return $result;
+    }
+
+    /**
+     * @throws NotFoundException
+     * @throws S3Exception
+     */
+    public function getExistingAllInfo(int $id_j): array
+    {
+        return $this->getAllInfo($id_j)
+            ?: throw new NotFoundException("L'événement $id_j n'a pas été trouvé");
+    }
+
+    public function addDocumentTypeLabels(array $journal_info): array
+    {
+        $documentType = $this->documentTypeFactory->getFluxDocumentType($journal_info['document_type']);
+        $journal_info['document_type_libelle'] = $documentType->getName();
+        $journal_info['action_libelle'] = $documentType->getAction()->getActionName($journal_info['action']);
+        return $journal_info;
     }
 
     public function getTypeAsString(int $type): string

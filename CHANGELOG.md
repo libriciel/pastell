@@ -36,6 +36,8 @@
 - Logique métier de `AideControler` déplacée dans `HelpContentService` #2672
 - Logique métier de `JournalControler` déplacée dans les services `JournalConsultationService`, `JournalExportService`
   et `JournalProofService` #2673
+- Logique métier de `JournalAPIController` déplacée dans les services `JournalConsultationService` et
+  `JournalExportService` #2673
 
 ### Corrections
 
@@ -121,6 +123,7 @@
 - Méthode `getConnecteurDefinitionFile()` de `ConnecteurControler` dépréciée au profit du service
   `ConnecteurDefinitionService` #2666
 - Méthode `deleteAllGroupFromContact()` de `AnnuaireGroupeSQL` dépréciée au profit de `deleteFromAllGroupes()` #2671
+- Méthodes `detail()` et `getPreuve()` de `JournalAPIController` dépréciées au profit de `get()` #2673
 
 ### Sécurité
 

@@ -44,6 +44,22 @@ class JournalAPIControllerTest extends PastellTestCase
         $this->getInternalAPI()->get('/journal?format=csv&csv_entete_colonne=1');
     }
 
+    public function testListForbidden(): void
+    {
+        $internalAPI = $this->getInternalAPI();
+        $internalAPI->setUtilisateurId(42);
+        $this->expectException(ForbiddenException::class);
+        $internalAPI->get('/journal');
+    }
+
+    public function testDetailForbidden(): void
+    {
+        $internalAPI = $this->getInternalAPI();
+        $internalAPI->setUtilisateurId(42);
+        $this->expectException(ForbiddenException::class);
+        $internalAPI->get('/journal/1');
+    }
+
     public function testV1()
     {
         $this->expectOutputRegex('#Test#');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pastell\Tests\Service\Journal;
 
+use NotFoundException;
 use Pastell\Service\Journal\JournalEntryService;
 use Pastell\Service\Journal\JournalConsultationService;
 use PastellTestCase;
@@ -56,6 +57,19 @@ class JournalConsultationServiceTest extends PastellTestCase
     public function testGetAllInfoMissing(): void
     {
         static::assertFalse($this->service->getAllInfo(42));
+    }
+
+    public function testGetExistingAllInfo(): void
+    {
+        $id_j = $this->seedConsultation();
+        self::assertSame($this->service->getAllInfo($id_j), $this->service->getExistingAllInfo($id_j));
+    }
+
+    public function testGetExistingAllInfoMissing(): void
+    {
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("L'événement 42 n'a pas été trouvé");
+        $this->service->getExistingAllInfo(42);
     }
 
     public function testGetTypeAsString(): void
