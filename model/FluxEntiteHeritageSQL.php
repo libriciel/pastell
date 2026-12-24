@@ -157,6 +157,9 @@ SQL;
         $this->setInheritance($id_e, self::ALL_FLUX);
     }
 
+    /**
+     * @deprecated 4.1.27 Use FluxInheritanceService::hasInheritanceAllFlux() instead
+     */
     public function hasInheritanceAllFlux($id_e)
     {
         return $this->hasInheritance($id_e, self::ALL_FLUX);

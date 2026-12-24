@@ -1,5 +1,7 @@
 <?php
 
+use Pastell\Service\Connecteur\FluxInheritanceService;
+
 /**
  * @var Gabarit $this
  * @var array $flux_list
@@ -19,7 +21,7 @@
                     <form action='<?php $this->url("Flux/toogleHeritage"); ?>' method='post' >
                         <?php $this->displayCSRFInput(); ?>
                         <input type='hidden' name='id_e' value='<?php echo $id_e ?>' />
-                        <input type='hidden' name='flux' value='<?php echo FluxEntiteHeritageSQL::ALL_FLUX?>' />
+                        <input type='hidden' name='flux' value='<?php echo FluxInheritanceService::ALL_FLUX?>' />
                         <?php if ($all_herited) :?>
                             <em>Tous les types de dossier sont hérités de la mère</em>
                             <?php if ($connecteur_edition) : ?>

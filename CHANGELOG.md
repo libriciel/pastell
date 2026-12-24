@@ -33,6 +33,7 @@
 - Logique métier de `ConnecteurControler` déplacée dans des services #2666
 - Logique métier de `MailSecControler` (carnet d'adresses) déplacée dans les services `AnnuaireContactService`,
   `AnnuaireGroupeService`, `AnnuaireRoleService` et `AnnuaireSuggestionService` #2671
+- Logique métier de `FluxControler` déplacée dans des services #2669
 - Logique métier de `AideControler` déplacée dans `HelpContentService` #2672
 
 ### Corrections
@@ -119,6 +120,8 @@
 - Méthode `getConnecteurDefinitionFile()` de `ConnecteurControler` dépréciée au profit du service
   `ConnecteurDefinitionService` #2666
 - Méthode `deleteAllGroupFromContact()` de `AnnuaireGroupeSQL` dépréciée au profit de `deleteFromAllGroupes()` #2671
+- Méthode `hasInheritanceAllFlux()` de `FluxEntiteHeritageSQL` dépréciée au profit du service `FluxInheritanceService`
+  #2669
 
 ### Sécurité
 
@@ -146,6 +149,8 @@
   (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N) #2671
 - Faille XSS sur les formulaires réaffichés après une erreur : carnet d'adresses, entité et changement d'email
   (CVSS 3.7 - criticité FAIBLE - CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N) #2671
+- Faille XSS sur les pages d'association des connecteurs
+  (CVSS 5.4 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N) #2669
 
 ## [4.1.26] - 2026-12-07
 
