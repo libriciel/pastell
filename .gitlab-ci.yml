@@ -124,7 +124,7 @@ unit_test:
       GIT_STRATEGY: none
       COMPOSER_PROCESS_TIMEOUT: 1200
     services:
-        - name: hubdocker.libriciel.fr/mariadb:11.4.14-noble@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
+        - name: hubdocker.libriciel.fr/mariadb:11.4.14-noble@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0
           alias: mariadb
     script:
         - cd /app
@@ -166,7 +166,7 @@ acceptance_test:
         FF_NETWORK_PER_BUILD: "true"
         DONT_INIT_DATABASE: "true"
     services:
-        - name: hubdocker.libriciel.fr/mariadb:11.4.14-noble@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
+        - name: hubdocker.libriciel.fr/mariadb:11.4.14-noble@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0
           alias: mariadb
         - name: hubdocker.libriciel.fr/redis:8.12.2-alpine3.23@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
           alias: redis
