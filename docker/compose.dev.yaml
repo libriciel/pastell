@@ -58,7 +58,7 @@ services:
       - "${DATABASE_PORT_TEST:-13306}:3306"
 
   glaneur-sftp:
-    image: hubdocker.libriciel.fr/atmoz/sftp:alpine@sha256:b56f22fe4adb2043cbbca9d2f06fca6f4fafe1cf58fc1087ae47d82f0f864427
+    image: hubdocker.libriciel.fr/atmoz/sftp:alpine@sha256:754a1f877f347223549fe6efa146ceacc099b26529a47618aa373adceda992c6
     volumes:
       - ${PASTELL_GLANEUR:-pastell_glaneur}:/home/${SFTP_USER:-sftp}
     ports:
