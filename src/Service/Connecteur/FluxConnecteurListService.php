@@ -49,6 +49,11 @@ final class FluxConnecteurListService
         return $connecteur_info ? RootEntity::addDenomination([$connecteur_info])[0] : null;
     }
 
+    public function getAssociationList(int $id_e, ?string $flux = null, ?string $connecteur_type = null): array
+    {
+        return $this->fluxEntiteSQL->getAllFluxEntite($id_e, $flux, $connecteur_type);
+    }
+
     public function getConnecteurList(int $id_e, string $flux): array
     {
         $association_list = $this->fluxInheritanceService->getAllWithSameType($id_e);

@@ -88,6 +88,17 @@ final class FluxConnecteurListServiceTest extends PastellTestCase
         );
     }
 
+    public function testGetAssociationList(): void
+    {
+        $fluxConnecteurListService = $this->getFluxConnecteurListService();
+
+        $association_list = $fluxConnecteurListService->getAssociationList(self::ID_E_COL, 'actes-generique', 'signature');
+        self::assertCount(1, $association_list);
+        self::assertSame(1, $association_list[0]['id_ce']);
+        self::assertGreaterThan(1, count($fluxConnecteurListService->getAssociationList(self::ID_E_COL)));
+        self::assertSame([], $fluxConnecteurListService->getAssociationList(self::ID_E_SERVICE));
+    }
+
     public function testGetAssociatedConnecteur(): void
     {
         $id_ce = (int)$this->createConnector('test', 'Connecteur de test')['id_ce'];

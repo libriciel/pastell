@@ -55,6 +55,12 @@ class EntiteFluxAPIControllerTest extends PastellTestCase
         $this->getInternalAPI()->delete('/entite/2/flux/test?id_fe=1');
     }
 
+    public function testDeleteMalformedIdFe(): void
+    {
+        $this->expectException(TypeError::class);
+        $this->getInternalAPI()->delete('/entite/1/flux/test?id_fe=1abc');
+    }
+
     public function testDoActionNotExist(): void
     {
         $this->associateConnecteur();
@@ -156,5 +162,17 @@ class EntiteFluxAPIControllerTest extends PastellTestCase
             ],
             $result
         );
+    }
+
+    public function testUnknownEntity(): void
+    {
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("L'entité foo n'existe pas");
+        $this->getInternalAPI()->get('/entite/foo/flux');
+    }
+
+    public function testPostUnknownResource(): void
+    {
+        self::assertFalse($this->getInternalAPI()->post('/entite/1/flux/test/foo'));
     }
 }

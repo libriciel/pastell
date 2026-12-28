@@ -39,6 +39,7 @@
   `AnnuaireGroupeService`, `AnnuaireRoleService` et `AnnuaireSuggestionService` #2671
 - Logique métier de `FluxControler` déplacée dans des services #2669
 - Logique métier de `AideControler` déplacée dans `HelpContentService` #2672
+- Logique métier de `EntiteFluxAPIController` déplacée dans des services #2675
 
 ### Corrections
 
@@ -144,6 +145,7 @@
 - Méthode `deleteAllGroupFromContact()` de `AnnuaireGroupeSQL` dépréciée au profit de `deleteFromAllGroupes()` #2671
 - Méthode `hasInheritanceAllFlux()` de `FluxEntiteHeritageSQL` dépréciée au profit du service `FluxInheritanceService`
   #2669
+- Méthodes `postConnecteur()` et `postAction()` de `EntiteFluxAPIController` dépréciées au profit de `post()` #2675
 
 ### Sécurité
 
