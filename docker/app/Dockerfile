@@ -1,4 +1,4 @@
-FROM hubdocker.libriciel.fr/node:24.24-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS node_modules
+FROM hubdocker.libriciel.fr/node:24.24-alpine3.24@sha256:ef1b87f75dea089277646d39c357e72fea69d197253ccdc0610a0f1491b818ec AS node_modules
 WORKDIR /app/
 COPY package*.json ./
 RUN npm install
