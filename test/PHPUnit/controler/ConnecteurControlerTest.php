@@ -8,6 +8,7 @@ use ParagonIE\Halite\Alerts\InvalidSalt;
 use ParagonIE\Halite\Alerts\InvalidType;
 use Pastell\Service\Connecteur\ConnecteurActionService;
 use Pastell\Service\Connecteur\ConnecteurInfoService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
 
 class ConnecteurControlerTest extends ControlerTestCase
@@ -312,5 +313,74 @@ class ConnecteurControlerTest extends ControlerTestCase
         $this->expectException(LastErrorException::class);
         $this->expectExceptionMessageMatches("/L'action foo n'existe pas/");
         $this->connecteurControler->actionAction();
+    }
+
+    public static function externalDataActionProvider(): iterable
+    {
+        yield 'web' => ['doExternalDataAction'];
+        yield 'ajax' => ['doExternalDataApiAction'];
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function createGlobalPurgeConnector(): int
+    {
+        $id_ce = (int)$this->createConnector('purge', 'Purge', 0)['id_ce'];
+        $connecteurConfig = $this->getConnecteurFactory()->getConnecteurConfig($id_ce);
+        $connecteurConfig->setData('entity_id', (string)self::ID_E_COL);
+        $connecteurConfig->setData('entity_label', 'Bourg-en-Bresse');
+        return $id_ce;
+    }
+
+    /**
+     * @throws Exception
+     */
+    #[DataProvider('externalDataActionProvider')]
+    public function testExternalDataIsRefusedOnGet(string $action): void
+    {
+        $id_ce = $this->createGlobalPurgeConnector();
+        $params = ['id_ce' => $id_ce, 'field' => 'entity_label', 'entity_id' => 0];
+        $this->setGetInfo($params);
+        $this->setPostInfo($params);
+        $this->connecteurControler->setServerInfo(['REQUEST_METHOD' => 'GET']);
+
+        $message = '';
+        ob_start();
+        try {
+            $this->connecteurControler->$action();
+        } catch (Exception $e) {
+            $message = $e->getMessage();
+        } finally {
+            ob_end_clean();
+        }
+
+        $connecteurConfig = $this->getConnecteurFactory()->getConnecteurConfig($id_ce);
+        static::assertSame((string)self::ID_E_COL, (string)$connecteurConfig->get('entity_id'));
+        static::assertSame('Bourg-en-Bresse', $connecteurConfig->get('entity_label'));
+        static::assertStringContainsString("Cette action n'est possible que depuis le formulaire", $message);
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testExternalDataIsSavedOnPost(): void
+    {
+        $id_ce = $this->createGlobalPurgeConnector();
+        $params = ['id_ce' => $id_ce, 'field' => 'entity_label', 'entity_id' => self::ID_E_SERVICE];
+        $_POST = $params;
+        $this->setPostInfo($params);
+        $this->connecteurControler->setServerInfo(['REQUEST_METHOD' => 'POST']);
+
+        try {
+            $this->connecteurControler->doExternalDataApiAction();
+        } finally {
+            $_POST = [];
+        }
+
+        static::assertSame(
+            (string)self::ID_E_SERVICE,
+            (string)$this->getConnecteurFactory()->getConnecteurConfig($id_ce)->get('entity_id')
+        );
     }
 }
