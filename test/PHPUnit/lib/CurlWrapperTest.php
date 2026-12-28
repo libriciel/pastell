@@ -225,6 +225,55 @@ class CurlWrapperTest extends PHPUnit\Framework\TestCase
         $curlWrapper->get('file://test');
     }
 
+    /**
+     * @return array{0: string|false, 1: string|false} What curl sent to the local server, and the curl wrapper error
+     */
+    private function callLocalServer(string $urlPattern): array
+    {
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $port = (int)substr(strrchr(stream_socket_get_name($server, false), ':'), 1);
+
+        $curlWrapper = new CurlWrapper();
+        // The server never answers
+        $curlWrapper->setProperties(CURLOPT_TIMEOUT, 1);
+        $curlWrapper->setProperties(CURLOPT_RESOLVE, ["dict.pastell.test:$port:127.0.0.1"]);
+        $curlWrapper->get(sprintf($urlPattern, $port));
+
+        $connection = @stream_socket_accept($server, 0);
+        $received = $connection ? fread($connection, 1024) : false;
+        fclose($server);
+        return [$received, $curlWrapper->getLastError()];
+    }
+
+    public function testProtocolGuessedFromHostNameIsRefused(): void
+    {
+        [$received, $error] = $this->callLocalServer('dict.pastell.test:%d/SET:key:value');
+
+        self::assertFalse($received);
+        self::assertStringContainsString('Protocol "dict"', $error);
+    }
+
+    public function testUrlWithoutSchemeIsStillCalledInHttp(): void
+    {
+        [$received] = $this->callLocalServer('127.0.0.1:%d/versions');
+
+        self::assertStringStartsWith('GET /versions HTTP/1.1', (string)$received);
+    }
+
+    public function testRedirectionsAreLimitedToHttp(): void
+    {
+        $options = [];
+        $curlFunction = $this->createMock(CurlFunctions::class);
+        $curlFunction->method('curl_setopt')
+            ->willReturnCallback(function ($curlHandle, $option, $value) use (&$options) {
+                $options[$option] = $value;
+                return true;
+            });
+        new CurlWrapper($curlFunction);
+
+        self::assertSame(CURLPROTO_HTTP | CURLPROTO_HTTPS, $options[CURLOPT_REDIR_PROTOCOLS] ?? null);
+    }
+
     public function testCustomHeadersArePreservedWithSimilarFilenames(): void
     {
         $capturedHeaders = null;
