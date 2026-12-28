@@ -130,7 +130,7 @@ services:
       - "${HTTPS_PORT:-443}:443"
 
   db:
-    image: 'hubdocker.libriciel.fr/mariadb:11.4.14-noble@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476'
+    image: 'hubdocker.libriciel.fr/mariadb:11.4.14-noble@sha256:7da512567530d13fb0c4c98a1e8b93e9cc0e5648f3ac682e9d2c23fac73fef01'
     restart: unless-stopped
     command:
       - "--character-set-server=utf8mb4"
