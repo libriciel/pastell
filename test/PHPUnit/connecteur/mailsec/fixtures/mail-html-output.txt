@@ -35,19 +35,19 @@ spostion la facture num=C3=A9ro <b></b>.</p>
 
 <p><a href=3D'ht=
 tps://localhost:8443/mail/NOTTESTABLE
-=A9cup=C3=A9rer la facture</a></p>
+cup=C3=A9rer la facture</a></p>
 
 
 <p>Cordialement.</p>
 
-<img s=
-rc=3D'cid:NOTTESTABLE@symfony' alt=3D''/>
 <img src=
 =3D'cid:NOTTESTABLE@symfony' alt=3D''/>
+<img src=3D'=
+cid:NOTTESTABLE@symfony' alt=3D''/>
 
-</body>=
-
-</html>
+</body>
+</h=
+tml>
 --NOTTESTABLE
 Content-ID: <NOTTESTABLE@symfony>
 Content-Type: image/png; name=image0

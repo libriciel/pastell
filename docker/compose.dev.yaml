@@ -43,7 +43,7 @@ services:
       - "${DATABASE_PORT:-8306}:3306"
 
   db_test:
-    image: 'hubdocker.libriciel.fr/mariadb:11.4.14-noble@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476'
+    image: 'hubdocker.libriciel.fr/mariadb:11.4.14-noble@sha256:7da512567530d13fb0c4c98a1e8b93e9cc0e5648f3ac682e9d2c23fac73fef01'
     command:
       - "--character-set-server=utf8mb4"
       - "--collation-server=utf8mb4_unicode_ci"
@@ -58,7 +58,7 @@ services:
       - "${DATABASE_PORT_TEST:-13306}:3306"
 
   glaneur-sftp:
-    image: hubdocker.libriciel.fr/atmoz/sftp:alpine@sha256:b56f22fe4adb2043cbbca9d2f06fca6f4fafe1cf58fc1087ae47d82f0f864427
+    image: hubdocker.libriciel.fr/atmoz/sftp:alpine@sha256:754a1f877f347223549fe6efa146ceacc099b26529a47618aa373adceda992c6
     volumes:
       - ${PASTELL_GLANEUR:-pastell_glaneur}:/home/${SFTP_USER:-sftp}
     ports:
