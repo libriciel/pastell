@@ -50,6 +50,40 @@ class NotBuggySoapClientTest extends TestCase
         $client->__soapCall('ping', []);
     }
 
+    public static function ftpWsdlProvider(): Generator
+    {
+        yield 'url' => [false];
+        yield 'import' => [true];
+    }
+
+    #[DataProvider('ftpWsdlProvider')]
+    public function testWsdlIsNotLoadedFromFtp(bool $fromImport): void
+    {
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $wsdl = 'ftp://' . stream_socket_get_name($server, false) . '/test.wsdl';
+        if ($fromImport) {
+            file_put_contents(
+                $this->wsdlPath,
+                "<definitions xmlns=\"http://schemas.xmlsoap.org/wsdl/\"><import location=\"$wsdl\"/></definitions>"
+            );
+            $wsdl = $this->wsdlPath;
+        }
+        // The server never answers
+        $previousTimeout = ini_set('default_socket_timeout', '1');
+
+        try {
+            (new SoapClientFactory())->getInstance($wsdl, ['cache_wsdl' => WSDL_CACHE_NONE]);
+            self::fail('The WSDL should not be loaded');
+        } catch (SoapFault) {
+            self::assertFalse(@stream_socket_accept($server, 0));
+        } finally {
+            ini_set('default_socket_timeout', $previousTimeout);
+            fclose($server);
+        }
+        self::assertContains('ftp', stream_get_wrappers());
+        self::assertContains('ftps', stream_get_wrappers());
+    }
+
     private function getWsdl(string $location): string
     {
         return <<<XML

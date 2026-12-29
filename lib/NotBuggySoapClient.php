@@ -16,6 +16,9 @@ class NotBuggySoapClient extends SoapClient
         if (function_exists('xdebug_disable')) {
             xdebug_disable();
         }
+        // The WSDL is loaded by PHP streams, not by curl: ftp could be reached by the url, an import or a redirection
+        stream_wrapper_unregister('ftp');
+        stream_wrapper_unregister('ftps');
         set_error_handler([$this, 'soapErrorHandler']);
         try {
             parent::__construct($wsdl, $options);
@@ -24,6 +27,8 @@ class NotBuggySoapClient extends SoapClient
             throw new SoapFault($soapFault->faultcode, $exEtCauses);
         } finally {
             restore_error_handler();
+            stream_wrapper_restore('ftp');
+            stream_wrapper_restore('ftps');
             if (function_exists('xdebug_enable')) {
                 xdebug_enable();
             }
