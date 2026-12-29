@@ -9,7 +9,6 @@ use Pastell\Service\Entite\RootEntity;
 class FrequenceConnecteurAPIController extends BaseAPIController
 {
     public function __construct(
-        private readonly ConnecteurFrequenceSQL $connecteurFrequenceSQL,
         private readonly ConnecteurFrequenceService $connecteurFrequenceService,
     ) {
     }
@@ -20,36 +19,25 @@ class FrequenceConnecteurAPIController extends BaseAPIController
      */
     public function get(): array
     {
+        $id_cf = $this->getFromQueryArgs(0);
+
+        if ($id_cf) {
+            return $this->getFrequencyDetail((int)$id_cf);
+        }
+
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::LECTURE);
 
-        $id_cf = $this->getFromQueryArgs(0);
-        if ($id_cf) {
-            return $this->detail($id_cf);
-        }
-
-        $frequencies = $this->connecteurFrequenceSQL->getAllArray();
-        foreach ($frequencies as &$frequency) {
-            $frequency['id_cf'] = (string)$frequency['id_cf'];
-            $frequency['id_ce'] = (string)$frequency['id_ce'];
-        }
-        return $frequencies;
+        return \array_map($this->formatFrequency(...), $this->connecteurFrequenceService->getInfoList());
     }
 
-
     /**
+     * @deprecated 4.1.27 Use get() instead
      * @throws ForbiddenException
      * @throws NotFoundException
      */
     public function detail($id_cf): array
     {
-        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::LECTURE);
-        $result = $this->connecteurFrequenceSQL->getInfo($id_cf);
-        if (!$result) {
-            throw new NotFoundException("Cette fréquence de connecteur n'existe pas");
-        }
-        $result['id_cf'] = (string)$result['id_cf'];
-        $result['id_ce'] = (string)$result['id_ce'];
-        return $result;
+        return $this->getFrequencyDetail((int)$id_cf);
     }
 
     /**
@@ -58,10 +46,12 @@ class FrequenceConnecteurAPIController extends BaseAPIController
      */
     public function post(): array
     {
+        $frequency_info = (new Recuperateur($this->getRequest()))->getAll();
+
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
-        $recuperateur = new Recuperateur($this->getRequest());
-        $id_cf = $this->connecteurFrequenceService->save(ConnecteurFrequenceData::fromArray($recuperateur->getAll()));
-        return $this->detail($id_cf);
+
+        $id_cf = $this->connecteurFrequenceService->save(ConnecteurFrequenceData::fromArray($frequency_info));
+        return $this->getFrequencyDetail($id_cf);
     }
 
     /**
@@ -70,13 +60,15 @@ class FrequenceConnecteurAPIController extends BaseAPIController
      */
     public function patch(): array
     {
-        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
         $id_cf = $this->getFromQueryArgs(0);
-        $recuperateur = new Recuperateur($this->getRequest());
+        $frequency_info = (new Recuperateur($this->getRequest()))->getAll();
+
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
+
         $this->connecteurFrequenceService->save(
-            ConnecteurFrequenceData::fromArray(['id_cf' => $id_cf] + $recuperateur->getAll())
+            ConnecteurFrequenceData::fromArray(['id_cf' => $id_cf] + $frequency_info)
         );
-        return $this->detail($id_cf);
+        return $this->getFrequencyDetail((int)$id_cf);
     }
 
     /**
@@ -85,10 +77,33 @@ class FrequenceConnecteurAPIController extends BaseAPIController
      */
     public function delete(): array
     {
+        $id_cf = (int)$this->getFromQueryArgs(0);
+
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
-        $id_cf = $this->getFromQueryArgs(0);
-        $this->connecteurFrequenceService->delete((int)$id_cf);
-        $result['result'] = BaseAPIController::RESULT_OK;
-        return $result;
+
+        $this->connecteurFrequenceService->delete($id_cf);
+        return ['result' => self::RESULT_OK];
+    }
+
+    /**
+     * @throws ForbiddenException
+     * @throws NotFoundException
+     */
+    private function getFrequencyDetail(int $id_cf): array
+    {
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::LECTURE);
+
+        $frequency_info = $this->connecteurFrequenceService->getInfo($id_cf);
+        if ($frequency_info === null) {
+            throw new NotFoundException("Cette fréquence de connecteur n'existe pas");
+        }
+        return $this->formatFrequency($frequency_info);
+    }
+
+    private function formatFrequency(array $frequency_info): array
+    {
+        $frequency_info['id_cf'] = (string)$frequency_info['id_cf'];
+        $frequency_info['id_ce'] = (string)$frequency_info['id_ce'];
+        return $frequency_info;
     }
 }

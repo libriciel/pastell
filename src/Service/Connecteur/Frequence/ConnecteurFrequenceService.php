@@ -35,8 +35,13 @@ final class ConnecteurFrequenceService
 
     public function get(int $id_cf): ?ConnecteurFrequenceData
     {
-        $connecteur_frequence_info = $this->connecteurFrequenceSQL->getInfo($id_cf);
+        $connecteur_frequence_info = $this->getInfo($id_cf);
         return $connecteur_frequence_info ? ConnecteurFrequenceData::fromArray($connecteur_frequence_info) : null;
+    }
+
+    public function getInfo(int $id_cf): ?array
+    {
+        return $this->connecteurFrequenceSQL->getInfo($id_cf) ?: null;
     }
 
     /**
@@ -46,8 +51,13 @@ final class ConnecteurFrequenceService
     {
         return \array_map(
             ConnecteurFrequenceData::fromArray(...),
-            $this->connecteurFrequenceSQL->getAllArray()
+            $this->getInfoList()
         );
+    }
+
+    public function getInfoList(): array
+    {
+        return $this->connecteurFrequenceSQL->getAllArray();
     }
 
     public function save(ConnecteurFrequenceData $connecteurFrequenceData): int

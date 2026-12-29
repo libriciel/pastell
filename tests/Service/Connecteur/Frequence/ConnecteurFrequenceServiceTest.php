@@ -57,6 +57,27 @@ final class ConnecteurFrequenceServiceTest extends PastellTestCase
         self::assertSame('SIGNATURE', $connecteurFrequenceData->id_verrou);
     }
 
+    public function testGetInfo(): void
+    {
+        $connecteur_frequence_info = $this->connecteurFrequenceService->getInfo($this->id_cf);
+
+        self::assertSame($this->id_cf, $connecteur_frequence_info['id_cf']);
+        self::assertSame('SIGNATURE', $connecteur_frequence_info['id_verrou']);
+    }
+
+    public function testGetInfoNotFound(): void
+    {
+        self::assertNull($this->connecteurFrequenceService->getInfo(0));
+    }
+
+    public function testGetInfoList(): void
+    {
+        self::assertSame(
+            [self::DEFAULT_FREQUENCE, 'SIGNATURE'],
+            \array_column($this->connecteurFrequenceService->getInfoList(), 'id_verrou')
+        );
+    }
+
     public function testDelete(): void
     {
         $this->connecteurFrequenceService->delete($this->id_cf);

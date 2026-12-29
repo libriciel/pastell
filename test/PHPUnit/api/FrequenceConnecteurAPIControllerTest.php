@@ -115,6 +115,17 @@ class FrequenceConnecteurAPIControllerTest extends PastellTestCase
         static::assertSame($connecteur_frequence, $result);
     }
 
+    public function testEditInvalidId(): void
+    {
+        $connecteurFrequenceSQL = $this->getObjectInstancier()->getInstance(ConnecteurFrequenceSQL::class);
+        try {
+            $this->getInternalAPI()->patch('/frequenceConnecteur/abc', ['expression' => '5']);
+            self::fail('NotFoundException expected');
+        } catch (NotFoundException) {
+            self::assertCount(1, $connecteurFrequenceSQL->getAllArray());
+        }
+    }
+
     public function testDelete(): void
     {
         $return = $this->getInternalAPI()->delete('/frequenceConnecteur/1');
