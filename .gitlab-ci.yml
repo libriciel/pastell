@@ -18,9 +18,9 @@ include:
           image: "${CONTAINER_IMAGE_WEB}"
           needs: [ "build-web" ]
   - component: $LIBRICIEL_CATALOG_PATH/project-standards/check-libriciel-standards@3.3.1
-  - component: $LIBRICIEL_CATALOG_PATH/renovate-runner/runner@1.7.0
+  - component: $LIBRICIEL_CATALOG_PATH/renovate-runner/runner@2.1.0
   - component: $LIBRICIEL_CATALOG_PATH/software-release/publish-compose@3.5.0
-  - component: $LIBRICIEL_CATALOG_PATH/sbom-manager/build@2.0.1
+  - component: $LIBRICIEL_CATALOG_PATH/sbom-manager/build@3.0.0
     inputs:
       compose_file: "docker/compose.yaml"
       version_placeholder: "canary"
