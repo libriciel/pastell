@@ -225,6 +225,55 @@ class GlaneurSFTPTest extends PastellTestCase
     /**
      * @throws Exception
      */
+    public function testGlanerFolderDoesNotWriteOutsideLocalFolderWhenServerChangesItsAnswer(): void
+    {
+        $isDirCalls = 0;
+        $sftp = $this->createMock(SFTP::class);
+        $sftp->method('listDirectory')
+            ->willReturnCallback(
+                fn($directory) => basename($directory) === 'escaped.php'
+                    ? ['.', '..', 'vide1.pdf']
+                    : ['.', '..', 'escaped.php']
+            );
+        $sftp->method('isDir')
+            ->willReturnCallback(function ($path) use (&$isDirCalls) {
+                return basename($path) === 'escaped.php' && ++$isDirCalls === 1;
+            });
+        $sftp->method('exists')->willReturn(false);
+        $sftp->method('get')
+            ->willReturnCallback(fn($remote, $local) => file_put_contents($local, 'content') !== false);
+        $sftpFactory = $this->createMock(SFTPFactory::class);
+        $sftpFactory->method('getInstance')->willReturn($sftp);
+
+        $exception = null;
+        try {
+            $this->glanerWithProperties([
+                GlaneurConnecteur::TRAITEMENT_ACTIF => '1',
+                GlaneurConnecteur::TYPE_DEPOT => GlaneurConnecteur::TYPE_DEPOT_FOLDER,
+                GlaneurConnecteur::FILE_PREG_MATCH => 'arrete: #.*#',
+                GlaneurConnecteur::FLUX_NAME => 'actes-generique',
+                GlaneurConnecteur::ACTION_OK => 'send-tdt',
+                GlaneurConnecteur::DIRECTORY => str_repeat('../', 10) . ltrim($this->tmp_folder, '/'),
+                GlaneurConnecteur::DIRECTORY_SEND => $this->directory_send,
+                GlaneurConnecteur::DIRECTORY_ERROR => $this->directory_error,
+            ], $sftpFactory);
+        } catch (UnrecoverableException $e) {
+            $exception = $e;
+        }
+
+        self::assertFileDoesNotExist($this->tmp_folder . '/escaped.php');
+        self::assertNotNull($exception);
+        self::assertStringEndsWith("escaped.php n'est pas un répertoire", $exception->getMessage());
+        self::assertSame(2, $isDirCalls);
+        self::assertSame(
+            [],
+            $this->getObjectInstancier()->getInstance(DocumentSQL::class)->getAllByType('actes-generique')
+        );
+    }
+
+    /**
+     * @throws Exception
+     */
     public function testListFile()
     {
         $sftp = $this->getMockBuilder(SFTP::class)->disableOriginalConstructor()->getMock();
