@@ -44,6 +44,9 @@ class CurlWrapper
         }
         $this->setUrlValidator($urlValidator);
         $this->curlHandle = $this->curlFunctions->curl_init();
+        // Without scheme, curl guesses the protocol from the host name (dict., ftp...): only allow http and https
+        $this->setProperties(CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+        $this->setProperties(CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
         $this->setProperties(CURLOPT_RETURNTRANSFER, 1);
         $this->setProperties(CURLOPT_FOLLOWLOCATION, 1);
         $this->setProperties(CURLOPT_MAXREDIRS, 5);

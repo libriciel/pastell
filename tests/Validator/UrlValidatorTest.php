@@ -14,10 +14,12 @@ class UrlValidatorTest extends TestCase
     {
         yield ['http://test', true];
         yield ['https://test', true];
+        yield ['HTTPS://test', true];
         yield ['//test', true];
         yield ['/test', true];
         yield ['htp://test', false];
         yield ['file://test', false];
+        yield ['FILE://test', false];
         yield ['phar://test', false];
         yield ['test', true];
         yield ['', true];
