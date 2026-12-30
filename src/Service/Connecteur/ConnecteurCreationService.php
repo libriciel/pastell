@@ -9,6 +9,7 @@ use DonneesFormulaireFactory;
 use Exception;
 use Pastell\Service\FeatureToggle\DisplayConnecteurEntiteRacine;
 use Pastell\Service\Entite\RootEntity;
+use UnrecoverableException;
 
 class ConnecteurCreationService
 {
@@ -19,7 +20,35 @@ class ConnecteurCreationService
         private readonly ConnecteurAssociationService $connecteurAssociationService,
         private readonly DonneesFormulaireFactory $donneesFormulaireFactory,
         private readonly DisplayConnecteurEntiteRacine $displayConnecteurEntiteRacine,
+        private readonly ConnecteurDefinitionService $connecteurDefinitionService,
     ) {
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConnecteurException
+     * @throws Exception
+     */
+    public function createFromDefinition(
+        string $id_connecteur,
+        int $global,
+        int $id_e,
+        int $id_u,
+        string $libelle,
+    ): int {
+        if ($libelle === '') {
+            throw new UnrecoverableException('Le libellé est obligatoire.');
+        }
+        return $this->createConnecteur(
+            $id_connecteur,
+            $this->connecteurDefinitionService->getType($id_connecteur, (bool)$global),
+            $global,
+            $id_e,
+            $id_u,
+            $libelle,
+            [],
+            "Le connecteur $id_connecteur « $libelle » a été créé"
+        );
     }
 
     /**

@@ -269,4 +269,48 @@ class ConnecteurControlerTest extends ControlerTestCase
         $this->expectExceptionMessageMatches("/Vous n'avez pas les droits nécessaires/");
         $this->connecteurControler->doNewAction();
     }
+
+    /**
+     * @throws LastMessageException
+     */
+    public function testDoNewWithoutLibelle(): void
+    {
+        $this->setPostInfo(['id_e' => self::ID_E_COL, 'global' => 0, 'id_connecteur' => 'test', 'libelle' => '']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches('/Le libellé est obligatoire./');
+        $this->connecteurControler->doNewAction();
+    }
+
+    /**
+     * @throws LastErrorException
+     */
+    public function testAction(): void
+    {
+        $this->setPostInfo(['id_ce' => 12, 'action' => 'ok']);
+        $this->expectException(LastMessageException::class);
+        $this->expectExceptionMessageMatches('/OK !/');
+        $this->connecteurControler->actionAction();
+    }
+
+    /**
+     * @throws LastMessageException
+     */
+    public function testActionFailed(): void
+    {
+        $this->setPostInfo(['id_ce' => 12, 'action' => 'fail']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches('/Fail !/');
+        $this->connecteurControler->actionAction();
+    }
+
+    /**
+     * @throws LastMessageException
+     */
+    public function testActionNotExists(): void
+    {
+        $this->setPostInfo(['id_ce' => 12, 'action' => 'foo']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches("/L'action foo n'existe pas/");
+        $this->connecteurControler->actionAction();
+    }
 }

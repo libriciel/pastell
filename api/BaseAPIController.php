@@ -128,6 +128,45 @@ abstract class BaseAPIController
     /**
      * @throws BadRequestException
      */
+    protected function getIntFromQueryArgs(int $place_number): int
+    {
+        $query_arg = (string)$this->getFromQueryArgs($place_number);
+        if ($query_arg === '') {
+            return 0;
+        }
+        if (!\ctype_digit($query_arg)) {
+            throw new BadRequestException("La valeur « $query_arg » doit être un nombre entier");
+        }
+        return (int)$query_arg;
+    }
+
+    /**
+     * @throws BadRequestException
+     */
+    protected function getStringFromRequest(string $key): string
+    {
+        $request_value = $this->getFromRequest($key, '');
+        if (!\is_scalar($request_value)) {
+            throw new BadRequestException("Le paramètre $key doit être une chaîne de caractères");
+        }
+        return (string)$request_value;
+    }
+
+    /**
+     * @throws BadRequestException
+     */
+    protected function getArrayFromRequest(string $key): array
+    {
+        $request_value = $this->getFromRequest($key, []);
+        if (!\is_array($request_value)) {
+            throw new BadRequestException("Le paramètre $key doit être un tableau");
+        }
+        return $request_value;
+    }
+
+    /**
+     * @throws BadRequestException
+     */
     protected function getChunkUploadResponse(
         DonneesFormulaireChunkUploadResult $donneesFormulaireChunkUploadResult,
     ): array {
