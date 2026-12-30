@@ -132,9 +132,9 @@ class GlaneurSFTP extends GlaneurConnecteur
     {
         $local_sftp = $this->getSFTP();
         if (! $local_sftp->isDir($directory)) {
-            $local_sftp->get($directory, $tmp_folder . "/$directory");
+            // The server may change its answer between two checks: never build a local path from the remote one
+            throw new UnrecoverableException("$directory n'est pas un répertoire");
         }
-
 
         foreach ($this->listDirectory($directory) as $file) {
             if (in_array($file, [".",".."])) {

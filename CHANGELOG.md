@@ -180,6 +180,8 @@
   (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2678
 - Faille XSRF
   (CVSS 8.1 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:H) #2676
+- Faille de traversée de répertoire
+  (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2677
 
 ## [4.1.26] - 2026-12-07
 
