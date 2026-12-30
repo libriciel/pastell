@@ -167,6 +167,18 @@ class PastellControler extends Controler
     }
 
     /**
+     * @throws LastMessageException
+     * @throws LastErrorException
+     */
+    protected function checkPostRequest(): void
+    {
+        if ($this->getServerInfo('REQUEST_METHOD') !== 'POST') {
+            $this->setLastError("Cette action n'est possible que depuis le formulaire prévu à cet effet");
+            $this->redirect();
+        }
+    }
+
+    /**
      * @throws NotFoundException
      */
     public function hasDroitFor(int $id_e, string $droit_id, DroitType $droit_type): bool

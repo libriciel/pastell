@@ -1321,7 +1321,8 @@ class DocumentControler extends PastellControler
      */
     public function doExternalDataAction(): void
     {
-        $recuperateur = new Recuperateur($_REQUEST);
+        $this->checkPostRequest();
+        $recuperateur = $this->getPostInfo();
         $id_d = (string) $recuperateur->get('id_d');
         $id_e = $recuperateur->getInt('id_e');
         $field = $recuperateur->get('field');
@@ -1362,7 +1363,8 @@ class DocumentControler extends PastellControler
      */
     public function doExternalDataApiAction(): void
     {
-        $recuperateur = $this->getPostOrGetInfo();
+        $this->checkPostRequest();
+        $recuperateur = $this->getPostInfo();
         $id_d = (string) $recuperateur->get('id_d');
         $id_e = $recuperateur->getInt('id_e');
         $field = $recuperateur->get('field');

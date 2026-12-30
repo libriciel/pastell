@@ -747,14 +747,90 @@ Lignes',
      */
     public function testExternalDataApiUnknownDocument(): void
     {
-        $this->setGetInfo([
+        $this->setPostInfo([
             'id_e' => PastellTestCase::ID_E_COL,
             'id_d' => 'unknown',
             'field' => 'foo',
         ]);
         $documentController = $this->getControlerInstance(DocumentControler::class);
+        $documentController->setServerInfo(['REQUEST_METHOD' => 'POST']);
 
         $this->expectOutputString("Ce dossier n'existe pas");
         $documentController->doExternalDataApiAction();
+    }
+
+    public static function externalDataActionProvider(): iterable
+    {
+        yield 'web' => ['doExternalDataAction'];
+        yield 'ajax' => ['doExternalDataApiAction'];
+    }
+
+    /**
+     * @throws Exception
+     */
+    #[DataProvider('externalDataActionProvider')]
+    public function testExternalDataIsRefusedOnGet(string $action): void
+    {
+        $id_d = $this->createDocument('actes-generique')['id_d'];
+        $this->getDonneesFormulaireFactory()->get($id_d)->setData('classification', '1.1 Initial');
+
+        $params = [
+            'id_e' => PastellTestCase::ID_E_COL,
+            'id_d' => $id_d,
+            'field' => 'classification',
+            'classif' => '9.9 Forged',
+        ];
+        $_GET = $params;
+        $_REQUEST = $params;
+        $this->setGetInfo($params);
+        $this->setPostInfo($params);
+        $documentController = $this->getControlerInstance(DocumentControler::class);
+        $documentController->setServerInfo(['REQUEST_METHOD' => 'GET']);
+
+        $message = '';
+        try {
+            $documentController->$action();
+        } catch (Exception $e) {
+            $message = $e->getMessage();
+        } finally {
+            $_GET = [];
+            $_REQUEST = [];
+        }
+
+        static::assertSame(
+            '1.1 Initial',
+            $this->getDonneesFormulaireFactory()->get($id_d)->get('classification')
+        );
+        static::assertStringContainsString("Cette action n'est possible que depuis le formulaire", $message);
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testExternalDataIsSavedOnPost(): void
+    {
+        $id_d = $this->createDocument('actes-generique')['id_d'];
+
+        $params = [
+            'id_e' => PastellTestCase::ID_E_COL,
+            'id_d' => $id_d,
+            'field' => 'classification',
+            'classif' => "2.1 Documents d'urbanisme",
+        ];
+        $_POST = $params;
+        $this->setPostInfo($params);
+        $documentController = $this->getControlerInstance(DocumentControler::class);
+        $documentController->setServerInfo(['REQUEST_METHOD' => 'POST']);
+
+        try {
+            $documentController->doExternalDataApiAction();
+        } finally {
+            $_POST = [];
+        }
+
+        static::assertSame(
+            "2.1 Documents d'urbanisme",
+            $this->getDonneesFormulaireFactory()->get($id_d)->get('classification')
+        );
     }
 }

@@ -722,7 +722,8 @@ class ConnecteurControler extends PastellControler
      */
     public function doExternalDataAction(): void
     {
-        $recuperateur = $this->getPostOrGetInfo();
+        $this->checkPostRequest();
+        $recuperateur = $this->getPostInfo();
         $id_ce = $recuperateur->getInt('id_ce');
         $field = (string)$recuperateur->get('field');
 
@@ -738,7 +739,8 @@ class ConnecteurControler extends PastellControler
      */
     public function doExternalDataApiAction(): void
     {
-        $recuperateur = $this->getPostOrGetInfo();
+        $this->checkPostRequest();
+        $recuperateur = $this->getPostInfo();
         $id_ce = $recuperateur->getInt('id_ce');
         $field = (string)$recuperateur->get('field');
 
