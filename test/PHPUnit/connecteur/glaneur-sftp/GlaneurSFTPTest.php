@@ -225,7 +225,7 @@ class GlaneurSFTPTest extends PastellTestCase
     /**
      * @throws Exception
      */
-    public function testGlanerFolderDoesNotWriteOutsideLocalFolderWhenServerChangesItsAnswer(): void
+    public function testGlanerFolderItemNotADirectory(): void
     {
         $isDirCalls = 0;
         $sftp = $this->createMock(SFTP::class);
