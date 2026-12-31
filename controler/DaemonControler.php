@@ -7,6 +7,7 @@ use Pastell\Service\Connecteur\Frequence\ConnecteurFrequenceService;
 use Pastell\Service\Daemon\WorkerManagementService;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
+use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\Service\Module\ModuleListService;
@@ -24,7 +25,7 @@ class DaemonControler extends PastellControler
         $this->setDaemonMenuGauche();
         $this->setMenuGaucheSelect(MenuGaucheService::DAEMON_INDEX);
         $this->setViewParameter('dont_display_breacrumbs', true);
-        $this->setDroitsDaemon(EntiteSQL::ID_E_ENTITE_RACINE);
+        $this->setDroitsDaemon(RootEntity::ID_E);
     }
 
     /**
@@ -86,8 +87,8 @@ class DaemonControler extends PastellControler
     private function indexData(): void
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::LECTURE);
-        $this->setDroitsDaemon(EntiteSQL::ID_E_ENTITE_RACINE);
-        $this->setViewParameter('nb_worker_actif', $this->getWorkerSQL()->getNbActif());
+        $this->setDroitsDaemon(RootEntity::ID_E);
+        $this->setViewParameter('nb_worker_actif', $this->getInstance(WorkerManagementService::class)->countActive());
         $this->setViewParameter('nb_workers', $this->getDaemonSQL()->getNbWorkers());
         $this->setViewParameter('job_stat_info', $this->getJobQueueSQL()->getStatInfo());
         $this->setViewParameter('daemon_pid', $this->getDaemonManager()->getDaemonPID());
@@ -161,7 +162,7 @@ class DaemonControler extends PastellControler
                 $this->setLastMessage('Le travail a été suspendu');
             }
         } elseif ($id_verrou || $etat_source || $etat_cible) {
-            $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+            $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
             $this->getJobQueueSQL()->lockByVerrouAndEtat($id_verrou, $etat_source, $etat_cible);
             $this->setLastMessage('Les travaux correspondants ont été suspendus');
         } else {
@@ -183,19 +184,19 @@ class DaemonControler extends PastellControler
         $etat_cible = $this->getGetInfo()->get('etat_cible');
         $return_url = $this->getGetInfo()->get('return_url', 'Daemon/index');
 
-        $this->getInstance(WorkerManagementService::class)->cleanAll();
-
         if ($id_job) {
             $job = $this->getJobQueueSQL()->getJob($id_job);
             if ($job === null) {
                 $this->setLastError('Impossible de trouver le travail à réactiver');
             } else {
                 $this->checkDroitFor($job->id_e, DroitService::DROIT_DAEMON, DroitType::EDITION);
+                $this->getInstance(WorkerManagementService::class)->cleanAll();
                 $this->getJobQueueSQL()->unlock($job->id_job);
                 $this->setLastMessage('Le travail a été réactivé');
             }
         } elseif ($id_verrou || $etat_source || $etat_cible) {
-            $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+            $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
+            $this->getInstance(WorkerManagementService::class)->cleanAll();
             $this->getJobQueueSQL()->unlockByVerrouAndEtat($id_verrou, $etat_source, $etat_cible);
             $this->setLastMessage('Les travaux correspondants ont été réactivés');
         } else {
@@ -211,7 +212,7 @@ class DaemonControler extends PastellControler
      */
     public function unlockAllAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
         $this->getInstance(WorkerManagementService::class)->cleanAll();
         $this->getJobQueueSQL()->unlockAll();
         $this->redirect('Daemon/index');
@@ -225,7 +226,7 @@ class DaemonControler extends PastellControler
     {
         $id_worker = $this->getGetInfo()->getInt('id_worker');
         $return_url = $this->getGetInfo()->get('return_url', 'Daemon/index');
-        $worker = $this->getWorkerSQL()->getWorker($id_worker);
+        $worker = $this->getInstance(WorkerManagementService::class)->getWorker($id_worker);
 
         if ($worker === null) {
             $this->setLastError("Ce processus n'existe pas ou plus");
@@ -559,7 +560,7 @@ class DaemonControler extends PastellControler
      */
     public function configurationAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
         $recuperateur = $this->getGetInfo();
         $offset = $recuperateur->getInt('offset', 0);
         $search = $recuperateur->get('search', '');
@@ -589,7 +590,7 @@ class DaemonControler extends PastellControler
      */
     public function editConfigurationAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
         $this->setViewParameter('nb_workers', $this->getDaemonSQL()->getNbWorkers());
         $this->setViewParameter('page_title', 'Configuration des gestionnaires de tâches');
         $this->setViewParameter('template_milieu', 'DaemonEditConfiguration');
@@ -603,7 +604,7 @@ class DaemonControler extends PastellControler
      */
     public function doEditConfigurationAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
         $nb_workers = (int)$this->getPostInfo()->get('nb_workers');
         if ($nb_workers < 1) {
             $this->setLastError('Le nombre de processus doit être supérieur ou égal à 1');
@@ -630,7 +631,7 @@ class DaemonControler extends PastellControler
      */
     public function allocateAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
         $recuperateur = $this->getPostInfo();
         $allocatedWorkers = $recuperateur->get('data', []);
         $nb_workers_to_allocate = array_sum($allocatedWorkers);
@@ -660,7 +661,7 @@ class DaemonControler extends PastellControler
      */
     public function deleteDaemonAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
         $id_daemon = $this->getGetInfo()->getInt('id_daemon');
         if ($id_daemon === DaemonSQL::GLOBAL_DAEMON) {
             $this->setLastError('Impossible de supprimer le gestionnaire de tâches global');
@@ -671,7 +672,7 @@ class DaemonControler extends PastellControler
             $this->setLastError('Impossible de trouver le gestionnaire de tâches');
             $this->redirect('Daemon/configuration');
         }
-        $entite = $this->getEntiteSQL()->getInfo($daemon->id_e);
+        $entite = $this->getInstance(EntityInfoService::class)->getInfo((int)$daemon->id_e);
         $this->setMenuGaucheSelect(MenuGaucheService::DAEMON_CONFIGURATION);
         $this->renderDeleteConfirmation(
             "Suppression du gestionnaire de tâches de {$entite['denomination']}",
@@ -692,7 +693,7 @@ class DaemonControler extends PastellControler
      */
     public function doDeleteDaemonAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
         $recuperateur = $this->getPostInfo();
         $id_daemon = $recuperateur->getInt('id_d');
         $daemon = $this->getDaemonSQL()->getDaemon($id_daemon);
@@ -718,7 +719,7 @@ class DaemonControler extends PastellControler
         if ($daemon === null) {
             $this->setLastError('Impossible de trouver le gestionnaire de tâches');
         } else {
-            $this->checkDroitFor($daemon->id_e ?? EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+            $this->checkDroitFor($daemon->id_e ?? RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
             if ($this->getDaemonManager()->status() === DaemonManager::IS_STOPPED) {
                 $this->setLastError('Le gestionnaire de tâches global est arrêté');
             } else {
@@ -742,7 +743,7 @@ class DaemonControler extends PastellControler
         if ($daemon === null) {
             $this->setLastError('Impossible de trouver le gestionnaire de tâches');
         } else {
-            $this->checkDroitFor($daemon->id_e ?? EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+            $this->checkDroitFor($daemon->id_e ?? RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
             if ($this->getDaemonManager()->status() === DaemonManager::IS_STOPPED) {
                 $this->setLastError('Le gestionnaire de tâches global est arrêté');
             } else {
@@ -761,7 +762,7 @@ class DaemonControler extends PastellControler
      */
     public function createAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
         $tree = $this->getInstance(UtilisateurEntiteService::class)
             ->getArbreFilleWithRacine($this->getId_u(), DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::EDITION));
 
@@ -784,7 +785,7 @@ class DaemonControler extends PastellControler
      */
     public function doCreateAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_DAEMON, DroitType::EDITION);
 
         $recuperateur = $this->getPostInfo();
         $id_e = $recuperateur->getInt('id_e');
@@ -792,7 +793,7 @@ class DaemonControler extends PastellControler
             $recuperateur->getInt('nb_allocated_workers'),
             $this->getDaemonSQL()->getNbSharedWorkers() - 1
         );
-        if ($id_e === EntiteSQL::ID_E_ENTITE_RACINE || $this->getDaemonSQL()->getDaemonByEntity($id_e) !== null) {
+        if ($id_e === RootEntity::ID_E || $this->getDaemonSQL()->getDaemonByEntity($id_e) !== null) {
             $this->setLastError('Un gestionnaire de tâches existe déjà pour cette entité');
             $this->redirect('Daemon/configuration');
         }

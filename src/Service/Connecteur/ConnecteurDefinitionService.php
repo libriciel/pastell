@@ -17,16 +17,16 @@ final class ConnecteurDefinitionService
     ) {
     }
 
-    public function getAll(bool $global, bool $is_entite_racine = false): array
+    public function getAll(bool $global, bool $isEntiteRacine = false): array
     {
         return $global
             ? $this->connecteurDefinitionFiles->getAllConnecteursGlobaux()
-            : $this->connecteurDefinitionFiles->getAllConnecteursEntite($is_entite_racine);
+            : $this->connecteurDefinitionFiles->getAllConnecteursEntite($isEntiteRacine);
     }
 
-    public function isAllowedOnEntiteRacine(string $id_connecteur): bool
+    public function isAllowedOnEntiteRacine(string $connecteurId): bool
     {
-        return $this->connecteurDefinitionFiles->isAllowedOnEntiteRacineById($id_connecteur);
+        return $this->connecteurDefinitionFiles->isAllowedOnEntiteRacineById($connecteurId);
     }
 
     public function exists(string $id_connecteur, bool $global): bool

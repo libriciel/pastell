@@ -855,7 +855,10 @@ class EntiteControler extends PastellControler
 
         $daemon = $this->resolveDaemonForEntity($id_e);
         $this->setMenuGaucheSelect(MenuGaucheService::ENTITE_DAEMON);
-        $this->setViewParameter('nb_worker_actif', $this->getWorkerSQL()->getNbActifForDaemon($daemon->id_daemon));
+        $this->setViewParameter(
+            'nb_worker_actif',
+            $this->getInstance(WorkerManagementService::class)->countActiveForDaemon($daemon->id_daemon)
+        );
         $this->setViewParameter('job_stat_info', $this->getJobQueueSQL()->getStatInfoForDaemon($daemon->id_daemon));
         $this->setViewParameter('sub_title', 'Liste de tous les travaux');
         $this->setViewParameter('return_url', "Entite/daemon?id_e=$daemon->id_e");
@@ -1004,7 +1007,7 @@ class EntiteControler extends PastellControler
 
     private function resolveDaemonForEntity(int $id_e): Daemon
     {
-        $daemon = $id_e === EntiteSQL::ID_E_ENTITE_RACINE ?
+        $daemon = $id_e === RootEntity::ID_E ?
             $this->getDaemonSQL()->getGlobalDaemon() :
             $this->getDaemonSQL()->getDaemonByEntity($id_e);
         if ($daemon === null) {

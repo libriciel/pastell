@@ -66,7 +66,7 @@ class PastellControler extends Controler
         $this->setViewParameter(
             'daemon_global_lecture',
             $this->hasDroitFor(
-                EntiteSQL::ID_E_ENTITE_RACINE,
+                RootEntity::ID_E,
                 DroitService::DROIT_DAEMON,
                 DroitType::LECTURE
             )
@@ -291,7 +291,7 @@ class PastellControler extends Controler
             );
 
             $daemon_lecture = $this->hasDroitFor(
-                EntiteSQL::ID_E_ENTITE_RACINE,
+                RootEntity::ID_E,
                 DroitService::DROIT_DAEMON,
                 DroitType::LECTURE
             );

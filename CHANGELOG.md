@@ -210,9 +210,8 @@
 - Méthode `getConnectorForFlux()` de `FluxControler` dépréciée au profit du service `FluxConnecteurListService` #2628
 - Méthodes `getChaineHerited()` et `getFromNomDenomination()` de `AnnuaireRoleSQL` et `AnnuaireGroupeSQL` dépréciées
   au profit des services `AnnuaireRoleService` et `AnnuaireGroupeService` #2634
-- Méthodes `setPassword()`, `verifPassword()`, `create()`, `setCertificat()` et `getUserFromData()` de `UtilisateurSQL`
-  dépréciées au profit des services `UserPasswordService`, `UserCreationService`, `UserCertificateService` et
-  `UserInfoService` #2632
+- Méthodes `setPassword()`, `verifPassword()`, `create()` et `getUserFromData()` de `UtilisateurSQL` dépréciées au
+  profit des services `UserPasswordService`, `UserCreationService` et `UserInfoService` #2632
 - Méthode `validMail()` de `UtilisateurSQL` dépréciée car inutilisée #2632
 - Méthodes `edit()`, `getDroit()`, `updateDroit()`, `addDroit()`, `getAuthorizedRoleToDelegate()` et
   `getRoleLibelle()` de `RoleSQL` dépréciées au profit des services `RoleService` et `RoleDelegationService` #2635
@@ -758,6 +757,7 @@
   Seules les factures importées de Chorus Pro seront traitées. #1856
 - Connecteur iparapheur soap #2268
 - Connecteur `chorus-par-csv` ChorusPro par CSV #2356
+
 ## [4.1.27] - 2027-01-04
 
 ### Ajouts
