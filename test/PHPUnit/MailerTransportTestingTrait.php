@@ -19,7 +19,7 @@ trait MailerTransportTestingTrait
     {
         self::assertStringContainsString(
             $expectedString,
-            $this->mailerTransportTesting->getSentMessage()->getMessage()->toString()
+            quoted_printable_decode($this->mailerTransportTesting->getSentMessage()->getMessage()->toString())
         );
     }
 

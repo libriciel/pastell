@@ -187,7 +187,7 @@ class ConnexionControlerTest extends ControlerTestCase
         try {
             $this->connexionControler->doOublieIdentifiantAction();
         } finally {
-            $this->assertMessageContainsString('mail_verif=3D');
+            $this->assertMessageContainsString('/Connexion/changementMdp?mail_verif=');
         }
     }
 

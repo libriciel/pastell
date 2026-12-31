@@ -75,7 +75,7 @@ class UserCreationServiceTest extends PastellTestCase
         static::assertSame('login_with_mail', $user['login']);
 
         $sentMessage = $mailerTransportTesting->getSentMessage();
-        $messageString = $sentMessage->getMessage()->toString();
+        $messageString = quoted_printable_decode($sentMessage->getMessage()->toString());
 
         static::assertStringContainsString('Subject: [Pastell]', $messageString);
         static::assertStringContainsString('/Connexion/changementMdp?mail_verif=', $messageString);

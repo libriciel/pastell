@@ -32,7 +32,7 @@ final class PasswordResetMailServiceTest extends PastellTestCase
         $this->assertMessageContainsString('Subject: [Pastell]');
         $this->assertMessageContainsString('To: eric@sigmalis.com');
         $this->assertMessageContainsString('From: Pastell <test@libriciel.invalid>');
-        $this->assertMessageContainsString('mail_verif=3D');
+        $this->assertMessageContainsString('/Connexion/changementMdp?mail_verif=');
         $this->assertMessageContainsString('<strong>admin</strong>');
         self::assertNotEmpty(
             $this->getObjectInstancier()->getInstance(UtilisateurSQL::class)
