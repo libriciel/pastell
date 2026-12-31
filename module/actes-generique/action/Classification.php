@@ -7,8 +7,7 @@ class Classification extends ChoiceActionExecutor
 {
     public function go()
     {
-        $recuperateur = new Recuperateur($_GET);
-        $classif = $recuperateur->get('classif');
+        $classif = $this->getRecuperateur()->get('classif');
         $this->getDonneesFormulaire()->setData('classification', $classif);
     }
 

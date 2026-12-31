@@ -1,11 +1,14 @@
 <?php
 
-use Mailsec\MailsecManager;
+use Libriciel\OfficeClients\Fusion\Exception\InvalidTemplateException;
+use Mailsec\Exception\InvalidKeyException;
+use Mailsec\Exception\UnavailableMailException;
 use Pastell\Service\Annuaire\AnnuaireGroupeService;
 use Pastell\Service\Annuaire\AnnuaireRoleService;
 use Pastell\Service\Entite\EntityHierarchyService;
 use Pastell\Service\Document\DocumentEmailRecipientType;
 use Pastell\Service\Document\DocumentEmailService;
+use Pastell\Service\Mailsec\MailsecReceiptService;
 
 class MailsecEnvoyer extends ConnecteurTypeActionExecutor
 {
@@ -17,9 +20,9 @@ class MailsecEnvoyer extends ConnecteurTypeActionExecutor
         return $this->objectInstancier->getInstance(DocumentEmailService::class);
     }
 
-    private function getMailsecManager(): MailsecManager
+    private function getMailsecReceiptService(): MailsecReceiptService
     {
-        return $this->objectInstancier->getInstance(MailsecManager::class);
+        return $this->objectInstancier->getInstance(MailsecReceiptService::class);
     }
 
     private function getAnnuaireRoleSQL(): AnnuaireRoleSQL
@@ -68,6 +71,10 @@ class MailsecEnvoyer extends ConnecteurTypeActionExecutor
      * @throws NotFoundException
      * @throws UnrecoverableException
      * @throws Throwable
+     * @throws InvalidKeyException
+     * @throws UnavailableMailException
+     * @throws InvalidTemplateException
+     * @throws Exception
      */
     public function go()
     {
@@ -105,7 +112,7 @@ class MailsecEnvoyer extends ConnecteurTypeActionExecutor
 
         $this->changeAction($this->action, 'Le document a été envoyé');
         $this->setLastMessage('Le document a été envoyé au(x) destinataire(s)');
-        $this->getMailsecManager()->updateReceipt($this->id_d);
+        $this->getMailsecReceiptService()->updateReceipt($this->id_d);
         return true;
     }
 

@@ -18,7 +18,6 @@
  * @var array $tree
  */
 
-use Pastell\Utilities\Certificate;
 use Pastell\Service\Entite\RootEntity;
 
 ?>

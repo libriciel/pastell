@@ -4,6 +4,7 @@ use Pastell\Service\Entite\EntityCreationService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Entite\EntityType;
+use Pastell\Service\Utilisateur\PasswordInvalidationService;
 
 class PastellControlerTest extends ControlerTestCase
 {
@@ -96,5 +97,27 @@ class PastellControlerTest extends ControlerTestCase
             'Nouvelle entité',
             $pastellControler->getViewParameterByKey('navigation')[1]['same_level_entities'][0]['denomination']
         );
+    }
+
+    /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     */
+    public function testSessionInvalidated(): void
+    {
+        $_SERVER['REQUEST_URI'] = '/Document/index';
+        $_SESSION[CSRFToken::TOKEN_NAME] = 'token';
+        $this->getObjectInstancier()->getInstance(CSRFToken::class)->setSession($_SESSION);
+        $pastellControler = $this->getControlerInstance(PastellControler::class);
+        $this->getObjectInstancier()->getInstance(PasswordInvalidationService::class)->invalidate(1);
+
+        try {
+            $pastellControler->_beforeAction();
+            self::fail('A redirection was expected');
+        } catch (LastErrorException $lastErrorException) {
+            self::assertStringContainsString('Votre session a été invalidée', $lastErrorException->getMessage());
+        }
+        self::assertFalse($this->getObjectInstancier()->getInstance(Authentification::class)->isConnected());
+        self::assertArrayNotHasKey(CSRFToken::TOKEN_NAME, $_SESSION);
     }
 }

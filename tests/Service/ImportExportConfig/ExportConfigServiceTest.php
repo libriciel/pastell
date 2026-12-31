@@ -10,11 +10,14 @@ use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\EntityType;
 use TransformationGenerique;
 use FluxEntiteHeritageSQL;
+use MemoryCache;
 use Pastell\Service\Connecteur\FluxInheritanceService;
+use Pastell\Service\Crypto;
 use Pastell\Service\Entite\EntityCreationService;
 use Pastell\Service\ImportExportConfig\ExportConfigService;
 use Pastell\Service\ImportExportConfig\ImportConfigService;
 use PastellTestCase;
+use UnrecoverableException;
 
 class ExportConfigServiceTest extends PastellTestCase
 {
@@ -560,5 +563,47 @@ class ExportConfigServiceTest extends PastellTestCase
         $connector = $this->getConnecteurFactory()
             ->getConnecteurByType($newEntite['id_e'], 'ls-document', 'transformation');
         self::assertInstanceOf(TransformationGenerique::class, $connector);
+    }
+
+    private function getExportOptions(): array
+    {
+        return [
+            ExportConfigService::INCLUDE_ENTITY => true,
+            ExportConfigService::INCLUDE_CHILD => false,
+            ExportConfigService::INCLUDE_CONNECTOR => false,
+            ExportConfigService::INCLUDE_ASSOCIATION => false,
+        ];
+    }
+
+    /**
+     * @throws \Exception
+     */
+    public function testGetEncryptedExportedFile(): void
+    {
+        $exportConfigService = $this->getObjectInstancier()->getInstance(ExportConfigService::class);
+        $password = $exportConfigService->generatePassword(self::ID_E_COL);
+
+        $encrypted_export = $exportConfigService->getEncryptedExportedFile(self::ID_E_COL, $this->getExportOptions());
+
+        $exported_data = json_decode(
+            $this->getObjectInstancier()->getInstance(Crypto::class)->decrypt($encrypted_export, $password),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+        self::assertSame('Bourg-en-Bresse', $exported_data[ExportConfigService::ENTITY_INFO]['denomination']);
+    }
+
+    /**
+     * @throws \Exception
+     */
+    public function testExportWithoutPassword(): void
+    {
+        $this->getObjectInstancier()->getInstance(MemoryCache::class)->flushAll();
+
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage('Export impossible : Expiration du mot de passe généré');
+        $this->getObjectInstancier()->getInstance(ExportConfigService::class)
+            ->getEncryptedExportedFile(self::ID_E_COL, $this->getExportOptions());
     }
 }

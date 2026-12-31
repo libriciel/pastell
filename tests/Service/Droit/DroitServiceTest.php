@@ -83,4 +83,11 @@ class DroitServiceTest extends PastellTestCase
         self::assertContains('test', $droitService->getPartsWithLecture(self::ID_U_ADMIN, self::ID_E_COL));
         self::assertSame([], $droitService->getPartsWithLecture(42));
     }
+
+    public function testHasAdministrationAccess(): void
+    {
+        $droitService = $this->getObjectInstancier()->getInstance(DroitService::class);
+        self::assertTrue($droitService->hasAdministrationAccess(self::ID_U_ADMIN));
+        self::assertFalse($droitService->hasAdministrationAccess(999));
+    }
 }

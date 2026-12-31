@@ -131,4 +131,17 @@ final class DocumentSearchServiceTest extends PastellTestCase
 
         static::assertSame('42', $this->documentSearchService->getIndexValues($id_d)['numero']);
     }
+
+    public function testIndexValuesFromRequest(): void
+    {
+        $index_value_list = $this->documentSearchService->getIndexValuesFromRequest(
+            self::TYPE,
+            ['test1' => 'toto', 'date_indexed' => '11/09/2001', 'foo' => 'bar'],
+            true
+        );
+
+        self::assertSame('toto', $index_value_list['test1']);
+        self::assertSame('2001-09-11', $index_value_list['date_indexed']);
+        self::assertArrayNotHasKey('foo', $index_value_list);
+    }
 }

@@ -159,4 +159,55 @@ class DaemonControlerTest extends ControlerTestCase
         $job = $jobQueueSQL->getJob($id_job);
         $this->assertEquals(0, $job->is_lock);
     }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConflictException
+     */
+    public function testUnlockAllWithoutRight(): void
+    {
+        $this->getInternalAPI()->post('/entite/1/connecteur/13/action/une_action_auto');
+        $jobQueueSQL = $this->getObjectInstancier()->getInstance(JobQueueSQL::class);
+        $id_job = $jobQueueSQL->getJobIdForConnecteur(13, 'une_action_auto');
+        $jobQueueSQL->lock($id_job);
+
+        $daemonControler = $this->getControlerInstance(DaemonControler::class);
+        $this->authenticateNewUserWithPermission([]);
+        try {
+            $daemonControler->unlockAllAction();
+        } catch (LastErrorException) {
+            /* Nothing to do */
+        }
+
+        self::assertSame(1, (int)$jobQueueSQL->getJob($id_job)->is_lock);
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConflictException
+     */
+    public function testUnlockWithoutRightDoesNotCleanWorkers(): void
+    {
+        $this->getInternalAPI()->post('/entite/1/connecteur/13/action/une_action_auto');
+        $jobQueueSQL = $this->getObjectInstancier()->getInstance(JobQueueSQL::class);
+        $jobId = $jobQueueSQL->getJobIdForConnecteur(13, 'une_action_auto');
+        $jobQueueSQL->lock($jobId);
+
+        $workerSQL = $this->getObjectInstancier()->getInstance(WorkerSQL::class);
+        $workerId = (int)$workerSQL->create(42);
+        $workerSQL->error($workerId, 'finished');
+
+        $daemonControler = $this->getControlerInstance(DaemonControler::class);
+        $this->authenticateNewUserWithPermission([]);
+        $this->setGetInfo(['id_job' => $jobId]);
+        try {
+            $daemonControler->unlockAction();
+            self::fail('unlockAction() must be refused');
+        } catch (LastErrorException) {
+            /* Nothing to do */
+        }
+
+        self::assertSame(1, (int)$jobQueueSQL->getJob($jobId)->is_lock);
+        self::assertNotNull($workerSQL->getWorker($workerId));
+    }
 }

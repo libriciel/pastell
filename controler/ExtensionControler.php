@@ -1,6 +1,7 @@
 <?php
 
 use Pastell\Service\Entite\RootEntity;
+use Pastell\Service\Help\HelpContentService;
 use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
@@ -67,24 +68,22 @@ class ExtensionControler extends PastellControler
         $this->renderDefault();
     }
 
+    /**
+     * @throws NotFoundException
+     * @throws Exception
+     */
     public function changelogAction()
     {
-        $id_e = $this->getGetInfo()->get("id_extension");
-        $extension_info = $this->getExtensions()->getInfo($id_e);
+        $id_extension = $this->getGetInfo()->get('id_extension');
+
+        $extension_info = $this->getExtensions()->getInfo($id_extension);
+        $helpContentService = $this->getInstance(HelpContentService::class);
+        $changelog = $helpContentService->getExtensionChangelog($extension_info['path']);
+
+        $this->setViewParameter('changelog', $changelog);
+
         $this->setViewParameter('page_title', "Journal des modifications (CHANGELOG) de l'extension « {$extension_info['nom']} » ");
-        $this->setViewParameter('template_milieu', "SystemChangelog");
-
-        $changelog_file_path  = $extension_info['path'] . "/CHANGELOG.md";
-        if (!file_exists($changelog_file_path)) {
-            $this->setViewParameter('changelog', "Le CHANGELOG n'est pas disponible pour cette extension");
-        } else {
-            $text = file_get_contents($changelog_file_path);
-            $parsedown = new Parsedown();
-            $text = $parsedown->parse($text);
-            $text = preg_replace("/<h2>/", "<h3>", $text);
-            $this->setViewParameter('changelog', preg_replace("/<h1>/", "<h2>", $text));
-        }
-
+        $this->setViewParameter('template_milieu', 'SystemChangelog');
         $this->renderDefault();
     }
 
@@ -96,14 +95,11 @@ class ExtensionControler extends PastellControler
     public function editionAction()
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
-        $id_e = $this->getGetInfo()->get("id_extension", 0);
-        $extension_info = $this->getExtensionSQL()->getInfo($id_e);
-        if (!$extension_info) {
-            $extension_info = ['id_e' => 0,'path' => ''];
-        }
+        $id_extension = $this->getGetInfo()->getInt('id_extension', 0);
+        $extension_info = $this->getExtensions()->getExtensionInfo($id_extension) ?? ['id_e' => 0, 'path' => ''];
         $this->setViewParameter('extension_info', $extension_info);
         $this->setViewParameter('template_milieu', "ExtensionEdition");
-        if ($id_e) {
+        if ($id_extension) {
             $this->setViewParameter('page_title', "Modification de l'emplactement d'une extension");
         } else {
             $this->setViewParameter('page_title', "Ajout d'une extension");

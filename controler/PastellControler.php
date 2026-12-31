@@ -3,33 +3,50 @@
 use Monolog\Logger;
 use Pastell\Security\LibricielFeedbackReader;
 use Pastell\Service\Document\DocumentEmailService;
-use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
-use Pastell\Service\Entite\EntityHierarchyService;
+use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\EntityInfoService;
+use Pastell\Service\Entite\EntityNavigationService;
 use Pastell\Service\Entite\RootEntity;
-use Pastell\Service\Utilisateur\UtilisateurEntiteService;
+use Pastell\Service\Journal\JournalEntryService;
+use Pastell\Service\LoginPageConfigurationService;
+use Pastell\Service\Menu\HelpUrlService;
 use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\Service\Module\ModuleListService;
+use Pastell\Service\Utilisateur\PasswordInvalidationService;
+use Pastell\Service\Utilisateur\SessionStatus;
+use Pastell\Service\Utilisateur\UserInfoService;
+use Pastell\Service\Utilisateur\UtilisateurEntiteService;
 use Pastell\ViewModel\DeleteConfirmation;
-use Pastell\Service\Journal\JournalEntryService;
 
 class PastellControler extends Controler
 {
+    private InternalAPI $internalAPI;
+
     /**
      * @throws LastMessageException
      * @throws LastErrorException
      */
     public function _beforeAction()
     {
-        if (! $this->getAuthentification()->isConnected()) {
+        if (!$this->getAuthentification()->isConnected()) {
             $request_uri = $_SERVER['REQUEST_URI'];
             if ($this->getGetInfo()->get(FrontController::PAGE_REQUEST)) {
-                $this->setLastError("Veuillez saisir vos identifiants de connexion pour accéder à cette page.");
+                $this->setLastError('Veuillez saisir vos identifiants de connexion pour accéder à cette page.');
             }
-            $this->redirect("/Connexion/connexion?request_uri=" . urlencode($request_uri));
+            $this->redirect('/Connexion/connexion?request_uri=' . urlencode($request_uri));
         }
-        if (! $this->getUtilisateur()->isEnabled($this->getAuthentification()->getId())) {
+        $sessionStatus = $this->getInstance(PasswordInvalidationService::class)->getSessionStatus(
+            (int)$this->getId_u(),
+            $this->getAuthentification()->getConnectedAt(),
+        );
+        if ($sessionStatus === SessionStatus::INVALIDATED) {
+            $this->getAuthentification()->deconnexion();
+            $this->getInstance(CSRFToken::class)->deleteToken();
+            $this->setLastError('Votre session a été invalidée, veuillez vous reconnecter');
+            $this->redirect('/Connexion/connexion?request_uri=' . urlencode($_SERVER['REQUEST_URI']));
+        }
+        if ($sessionStatus === SessionStatus::DISABLED) {
             $request_uri = $_SERVER['REQUEST_URI'];
             $this->setLastError('Votre compte a été désactivé');
             $this->redirect('/Connexion/connexion?request_uri=' . urlencode($request_uri));
@@ -49,7 +66,7 @@ class PastellControler extends Controler
         $this->setViewParameter(
             'daemon_global_lecture',
             $this->hasDroitFor(
-                EntiteSQL::ID_E_ENTITE_RACINE,
+                RootEntity::ID_E,
                 DroitService::DROIT_DAEMON,
                 DroitType::LECTURE
             )
@@ -123,15 +140,15 @@ class PastellControler extends Controler
      */
     public function verifDroit($id_e, $droit, $redirect_to = ""): bool
     {
-        if ($id_e && ! $this->getEntiteSQL()->getInfo($id_e)) {
+        if ($id_e && !$this->getInstance(EntityInfoService::class)->getInfo((int)$id_e)) {
             if ($this->hasDroit(0, $droit)) {
                 return true;
             }
             $this->setLastError("L'entité $id_e n'existe pas");
-            $this->redirect("/index.php");
+            $this->redirect('/index.php');
         }
 
-        if (! $this->hasDroit($id_e, $droit)) {
+        if (!$this->hasDroit($id_e, $droit)) {
             $this->setLastError("Vous n'avez pas les droits nécessaires ($id_e:$droit) pour accéder à cette page");
             $this->redirect($redirect_to);
         }
@@ -144,7 +161,7 @@ class PastellControler extends Controler
      */
     public function hasDroit($id_e, $droit): bool
     {
-        if (! $this->getId_u()) {
+        if (!$this->getId_u()) {
             return true;
         }
         return $this->getDroitService()->hasDroit($this->getId_u(), $droit, $id_e);
@@ -165,6 +182,18 @@ class PastellControler extends Controler
         } catch (NotFoundException $e) {
             $this->setLastError($e->getMessage());
             $this->redirect('/index.php');
+        }
+    }
+
+    /**
+     * @throws LastMessageException
+     * @throws LastErrorException
+     */
+    protected function checkPostRequest(): void
+    {
+        if ($this->getServerInfo('REQUEST_METHOD') !== 'POST') {
+            $this->setLastError("Cette action n'est possible que depuis le formulaire prévu à cet effet");
+            $this->redirect();
         }
     }
 
@@ -208,66 +237,14 @@ class PastellControler extends Controler
         $this->setViewParameter('menu_gauche_select', $menu_gauche_id);
     }
 
-    public function setNavigationInfo($id_e, $url)
+    public function setNavigationInfo(int $id_e, string $url): void
     {
-        $listeCollectivite = $this->getInstance(UtilisateurEntiteService::class)->getEntiteWithAnyDroit($this->getId_u());
-        if (! $listeCollectivite) {
-            $this->setViewParameter('navigation', []);
-            $this->setViewParameter('navigation_url', $url);
-            return;
-        }
-
-        $entityHierarchyService = $this->getInstance(EntityHierarchyService::class);
-        $entityInfoService = $this->getInstance(EntityInfoService::class);
-        $ancestors = $entityHierarchyService->getNavigationAncestors((int)$id_e, $listeCollectivite);
-        $navigation = [];
-        $rootNav = [
-            'is_root' => true,
-            'id_e' => RootEntity::ID_E,
-            'name' => RootEntity::DENOMINATION,
-            'children' => $entityHierarchyService->getNavigationChildren(RootEntity::ID_E, $listeCollectivite),
-            'is_last' => true,
-        ];
-
-        if ($id_e == RootEntity::ID_E) {
-            $navigation[] = $rootNav;
-        } else {
-            $rootNav['is_last'] = false;
-            $navigation[] = $rootNav;
-
-            foreach ($ancestors as $ancestor) {
-                $navigation[] = [
-                    'is_root' => false,
-                    'id_e' => $ancestor['id_e'],
-                    'name' => $entityInfoService->getDenomination((int)$ancestor['id_e']),
-                    'same_level_entities' => $this->getInstance(UtilisateurEntiteService::class)->getChildrenWithAnyDroit(
-                        $ancestor['entite_mere'],
-                        $this->getId_u()
-                    ),
-                    'is_last' => false,
-                    'has_children' => true,
-                ];
-            }
-
-            $navigation[] = [
-                'is_root' => false,
-                'id_e' => $id_e,
-                'name' => $entityInfoService->getDenomination((int)$id_e),
-                'same_level_entities' => $this->getInstance(UtilisateurEntiteService::class)->getChildrenWithAnyDroit(
-                    $this->getEntiteSQL()->getEntiteMere($id_e) ?: 0,
-                    $this->getId_u()
-                ),
-                'children' => $entityHierarchyService->getNavigationChildren((int)$id_e, $listeCollectivite),
-                'has_children' => false,
-                'is_last' => true,
-            ];
-        }
-
-        $this->setViewParameter('navigation', $navigation);
+        $this->setViewParameter(
+            'navigation',
+            $this->getInstance(EntityNavigationService::class)->getNavigation((int)$this->getId_u(), $id_e)
+        );
         $this->setViewParameter('navigation_url', $url);
     }
-
-
 
     public function render(string $template): void
     {
@@ -287,8 +264,6 @@ class PastellControler extends Controler
         $this->setViewParameter('authentification', $this->getInstance(Authentification::class));
         $this->setViewParameter('libricielFeedback', $this->getInstance(LibricielFeedbackReader::class));
 
-        $this->setViewParameter('manifest_info', $this->getManifestFactory()->getPastellManifest()->getInfo());
-
         $this->setViewParameter('timer', $this->getInstance(PastellTimer::class));
         $this->setViewParameter('menu_gauche_template', 'MenuGauche');
 
@@ -296,23 +271,17 @@ class PastellControler extends Controler
             $this->setViewParameter('pages_without_left_menu', true);
         }
         if (!$this->isViewParameter('menu_gauche_select')) {
-            $pageRequest = $this->getGetInfo()->get(FrontController::PAGE_REQUEST);
-            $this->setMenuGaucheSelect($pageRequest ?: '');
+            $page_request = $this->getGetInfo()->get(FrontController::PAGE_REQUEST);
+            $this->setMenuGaucheSelect($page_request ?: '');
         }
         if (!$this->isViewParameter('navigation_url')) {
-            $this->setViewParameter('navigation_url', "Document/index");
+            $this->setViewParameter('navigation_url', 'Document/index');
         }
 
-        /** @var DaemonManager $daemonManager */
-        $daemonManager = $this->getInstance(DaemonManager::class);
-
         if ($this->getAuthentification()->isConnected()) {
-            $id_u = (int) $this->getId_u();
-            $droitService = $this->getDroitService();
             $this->setViewParameter(
                 'menu_administration_link',
-                $droitService->hasOneDroitFor($id_u, DroitService::DROIT_ENTITE, DroitType::EDITION)
-                || $droitService->hasOneDroitFor($id_u, DroitService::DROIT_ANNUAIRE, DroitType::EDITION)
+                $this->getDroitService()->hasAdministrationAccess((int)$this->getId_u())
             );
 
             $has_system_lecture = $this->hasDroitFor(
@@ -322,7 +291,7 @@ class PastellControler extends Controler
             );
 
             $daemon_lecture = $this->hasDroitFor(
-                EntiteSQL::ID_E_ENTITE_RACINE,
+                RootEntity::ID_E,
                 DroitService::DROIT_DAEMON,
                 DroitType::LECTURE
             );
@@ -332,15 +301,15 @@ class PastellControler extends Controler
             if ($daemon_lecture) {
                 $this->setViewParameter(
                     'nb_job_lock',
-                    $this->getObjectInstancier()
-                        ->getInstance(JobQueueSQL::class)
-                        ->getNbLockSinceOneHour()
+                    $this->getJobQueueSQL()->getNbLockSinceOneHour()
                 );
-
-                $this->setViewParameter('daemon_stopped_warning', $daemonManager->status() === DaemonManager::IS_STOPPED);
+                $this->setViewParameter(
+                    'daemon_stopped_warning',
+                    $this->getInstance(DaemonManager::class)->status() === DaemonManager::IS_STOPPED
+                );
             }
         }
-        $this->setViewParameter('helpURL', $this->getHelpURL());
+        $this->setViewParameter('helpURL', $this->getInstance(HelpUrlService::class)->getHelpUrl());
         parent::renderDefault();
     }
 
@@ -382,19 +351,9 @@ class PastellControler extends Controler
         );
     }
 
-    private function getHelpURL(): string
-    {
-        $connecteurFactory = $this->getObjectInstancier()->getInstance(ConnecteurFactory::class);
-        $donneesFormulaire = $connecteurFactory->getGlobalConnecteurConfig('help-url');
-        if ($donneesFormulaire === false) {
-            return '';
-        }
-        return $donneesFormulaire->get('help_url');
-    }
-
     public function setBreadcrumbs()
     {
-        if (! $this->isViewParameter('id_e_menu')) {
+        if (!$this->isViewParameter('id_e_menu')) {
             $recuperateur = $this->getGetInfo();
             $this->setViewParameter('id_e_menu', $recuperateur->getInt('id_e'));
             $this->setViewParameter('type_e_menu', get_hecho(
@@ -405,17 +364,22 @@ class PastellControler extends Controler
             ));
         }
 
-        $listeCollectivite = $this->getInstance(UtilisateurEntiteService::class)->getEntite(
+        $entity_id_list = $this->getInstance(UtilisateurEntiteService::class)->getEntite(
             $this->getId_u(),
             DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::LECTURE)
         );
 
-        $this->setViewParameter('display_entite_racine', $this->getViewParameterByKey('id_e_menu') != RootEntity::ID_E
-        && (count($listeCollectivite) > 1 || (isset($listeCollectivite[0]) && $listeCollectivite[0] == RootEntity::ID_E)));
+        $this->setViewParameter(
+            'display_entite_racine',
+            $this->getViewParameterByKey('id_e_menu') != RootEntity::ID_E
+            && (
+                count($entity_id_list) > 1
+                || (isset($entity_id_list[0]) && $entity_id_list[0] == RootEntity::ID_E)
+            )
+        );
     }
 
     /**
-     * @return array
      * @throws NotFoundException
      */
     public function getAllModule(): array
@@ -423,11 +387,9 @@ class PastellControler extends Controler
         return $this->getInstance(ModuleListService::class)->getModuleListOrderByType($this->getId_u());
     }
 
-    private InternalAPI $internalAPI;
-
     public function apiCall($method, $ressource, $data)
     {
-        if (! isset($this->internalAPI)) {
+        if (!isset($this->internalAPI)) {
             $this->internalAPI = $this->getObjectInstancier()->getInstance(InternalAPI::class);
             $this->internalAPI->setCallerType(InternalAPI::CALLER_TYPE_CONSOLE);
             $this->internalAPI->setFileUploader($this->getObjectInstancier()->getInstance(FileUploader::class));
@@ -456,10 +418,8 @@ class PastellControler extends Controler
         return $this->apiCall('patch', $ressource, $this->getPostInfo()->getAll());
     }
 
-    /* Récupération des objets */
-
     /**
-     * @return SQLQuery
+     * @deprecated 4.1.27 Use getInstance() with the required SQL model class instead
      */
     public function getSQLQuery(): SQLQuery
     {
@@ -467,7 +427,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @return EntiteSQL
+     * @deprecated 4.1.27 Use EntityInfoService, EntityHierarchyService or EntityUpdateService instead
      */
     public function getEntiteSQL(): EntiteSQL
     {
@@ -475,7 +435,6 @@ class PastellControler extends Controler
     }
 
     /**
-     * @return RoleUtilisateur
      * @deprecated Since 4.1.24, Use UtilisateurRoleService / DroitService / UtilisateurEntiteService instead
      */
     public function getRoleUtilisateur(): RoleUtilisateur
@@ -483,9 +442,6 @@ class PastellControler extends Controler
         return $this->getInstance(RoleUtilisateur::class);
     }
 
-    /**
-     * @return DroitService
-     */
     public function getDroitService(): DroitService
     {
         return $this->getInstance(DroitService::class);
@@ -515,7 +471,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @return ConnecteurEntiteSQL
+     * @deprecated 4.1.27 Use ConnecteurInfoService instead
      */
     public function getConnecteurEntiteSQL(): ConnecteurEntiteSQL
     {
@@ -523,7 +479,7 @@ class PastellControler extends Controler
     }
 
     /**
-     * @return WorkerSQL
+     * @deprecated 4.1.27 Use WorkerManagementService instead
      */
     public function getWorkerSQL(): WorkerSQL
     {
@@ -553,24 +509,18 @@ class PastellControler extends Controler
         return $this->getInstance(JournalEntryService::class);
     }
 
-    /**
-     * @return DocumentTypeFactory
-     */
     public function getDocumentTypeFactory(): DocumentTypeFactory
     {
         return $this->getInstance(DocumentTypeFactory::class);
     }
 
-    /**
-     * @return ConnecteurFactory
-     */
     public function getConnecteurFactory(): ConnecteurFactory
     {
         return $this->getInstance(ConnecteurFactory::class);
     }
 
     /**
-     * @return UtilisateurSQL
+     * @deprecated 4.1.27 Use UserInfoService, UserUpdateService or UtilisateurListService instead
      */
     public function getUtilisateur(): UtilisateurSQL
     {
@@ -578,36 +528,32 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.25 Use getUtilisateur() or UtilisateurListService instead
+     * @deprecated 4.1.25 Use UserInfoService or UtilisateurListService instead
      */
     public function getUtilisateurListe(): UtilisateurListe
     {
         return $this->getInstance(UtilisateurListe::class);
     }
 
-    /**
-     * @return ActionExecutorFactory
-     */
     public function getActionExecutorFactory(): ActionExecutorFactory
     {
         return $this->getInstance(ActionExecutorFactory::class);
     }
 
-    /**
-     * @return ActionPossible
-     */
     public function getActionPossible(): ActionPossible
     {
         return $this->getInstance(ActionPossible::class);
     }
 
+    /**
+     * @deprecated 4.1.27 Use DocumentInfoService instead
+     */
     public function getDocumentSQL(): DocumentSQL
     {
         return $this->getInstance(DocumentSQL::class);
     }
 
     /**
-     * @return DocumentEntite
      * @deprecated 4.1.25 Use DocumentEntiteSQL, DocumentRoleService and DocumentEntiteService instead
      */
     public function getDocumentEntite(): DocumentEntite
@@ -620,16 +566,13 @@ class PastellControler extends Controler
         return $this->getInstance(DocumentEmailService::class);
     }
 
-    /**
-     * @return ActionChange
-     */
     public function getActionChange(): ActionChange
     {
         return $this->getInstance(ActionChange::class);
     }
 
     /**
-     * @return RoleSQL
+     * @deprecated 4.1.27 Use RoleService instead
      */
     public function getRoleSQL(): RoleSQL
     {
@@ -637,32 +580,26 @@ class PastellControler extends Controler
     }
 
     /**
-     * @deprecated 4.1.25 Use getEntiteSQL() instead
+     * @deprecated 4.1.25 Use EntityInfoService or EntityHierarchyService instead
      */
     public function getEntiteListe(): EntiteListe
     {
         return $this->getInstance(EntiteListe::class);
     }
 
-    /**
-     * @return ConnecteurDefinitionFiles
-     */
     public function getConnecteurDefinitionFiles(): ConnecteurDefinitionFiles
     {
         return $this->getInstance(ConnecteurDefinitionFiles::class);
     }
 
     /**
-     * @return FluxEntiteSQL
+     * @deprecated 4.1.27 Use FluxConnecteurListService or ConnecteurInfoService instead
      */
     public function getFluxEntiteSQL(): FluxEntiteSQL
     {
         return $this->getInstance(FluxEntiteSQL::class);
     }
 
-    /**
-     * @return FluxDefinitionFiles
-     */
     public function getFluxDefinitionFiles(): FluxDefinitionFiles
     {
         return $this->getInstance(FluxDefinitionFiles::class);
@@ -673,25 +610,19 @@ class PastellControler extends Controler
         return $this->getInstance(ManifestFactory::class);
     }
 
-    /**
-     * @return Extensions
-     */
     public function getExtensions(): Extensions
     {
         return $this->getInstance(Extensions::class);
     }
 
     /**
-     * @return ExtensionSQL
+     * @deprecated 4.1.27 Use Extensions instead
      */
     public function getExtensionSQL(): ExtensionSQL
     {
         return $this->getInstance(ExtensionSQL::class);
     }
 
-    /**
-     * @return Monolog\Logger
-     */
     public function getLogger(): Logger
     {
         return $this->getInstance(Logger::class);
@@ -702,22 +633,11 @@ class PastellControler extends Controler
         return $this->getObjectInstancier()->getInstance('site_base');
     }
 
+    /**
+     * @deprecated 4.1.27 Use LoginPageConfigurationService instead
+     */
     public function getLoginPageConfiguration(): string
     {
-        $result = '';
-        if (file_exists(LOGIN_PAGE_CONFIGURATION_LOCATION)) {
-            $raw = file_get_contents(LOGIN_PAGE_CONFIGURATION_LOCATION);
-            $raw = trim($raw);
-            try {
-                $result = json_encode(
-                    json_decode($raw, true, 512, JSON_THROW_ON_ERROR),
-                    JSON_THROW_ON_ERROR
-                    | JSON_UNESCAPED_UNICODE
-                    | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
-                );
-            } catch (JsonException) {
-            }
-        }
-        return $result;
+        return $this->getInstance(LoginPageConfigurationService::class)->getConfiguration();
     }
 }

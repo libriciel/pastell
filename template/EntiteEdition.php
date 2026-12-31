@@ -3,6 +3,10 @@
 /**
  * @var Gabarit $this
  * @var bool $cdg_feature
+ * @var int $id_e
+ * @var int $entite_mere
+ * @var array $infoEntite
+ * @var array $infoMere
  */
 
 use Pastell\Service\Entite\EntityType;
@@ -20,7 +24,7 @@ use Pastell\Service\Entite\EntityType;
 <?php if ($entite_mere) : ?>
 <input type='hidden' name='entite_mere' value='<?php echo $entite_mere ?>' />
 <?php else : ?>
-<input type='hidden' name='entite_mere' value='<?php echo $infoEntite['entite_mere'] ?>' />
+<input type='hidden' name='entite_mere' value='<?php hecho($infoEntite['entite_mere']); ?>' />
 
 <?php endif;?>
 
@@ -57,7 +61,7 @@ use Pastell\Service\Entite\EntityType;
     </th>
     <td>
         <input class="form-control col-md-4" type="text" maxlength="9"
-               name="siren" id="siren" value='<?php echo $infoEntite['siren']?>'/>
+               name="siren" id="siren" value='<?php hecho($infoEntite['siren']); ?>'/>
     </td>
 </tr>
     <?php if ($cdg_feature) : ?>

@@ -14,33 +14,28 @@ Content-Transfer-Encoding: quoted-printable
 <body>
 
 <h1>Mise =C3=A0 disposition d'une facture</h1>
-=
 
 <p>Bonjour,</p>
 
-<p>La soci=C3=A9t=C3=A9 <b></b> met =C3=A0 votre di=
-spostion la facture num=C3=A9ro <b></b>.</p>
+<p>La soci=C3=A9t=C3=A9 <b></b> met =C3=A0 votre dispostion la facture num=
+=C3=A9ro <b></b>.</p>
 
 
-<p>Le montant de cette=
- commande est de : 42 francs</p>
+<p>Le montant de cette commande est de : 42 francs</p>
 
 
-<p>Vous pouvez r=C3=A9cup=C3=A9rer=
- votre facture en clique sur le lien suivant :</p>
+<p>Vous pouvez r=C3=A9cup=C3=A9rer votre facture en clique sur le lien suiv=
+ant :</p>
 
 
-<p><a href=3D'ht=
-tps://localhost:8443/mail/NOTTESTABLE
-=A9cup=C3=A9rer la facture</a></p>
+<p><a href=3D'https://localhost:8443/mail/NOTTESTABLE
+captcha'>R=C3=A9cup=C3=A9rer la facture</a></p>
 
 
 <p>Cordialement.</p>
 
-<img s=
-rc=3D'cid:image0' alt=3D''/>
+<img src=3D'cid:image0' alt=3D''/>
 <img src=3D'cid:image1' alt=3D''/>
 
-</bo=
-dy>
+</body>
 </html>

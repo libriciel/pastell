@@ -11,12 +11,10 @@ Content-Transfer-Encoding: quoted-printable
 
 Bonjour,
 
-Le serveur s=C3=A9curis=C3=A9 Pastell de LIBRICIEL SCOP vous =
-informe qu'un message recommand=C3=A9 mail
-avec d'=C3=A9ventuelles pi=
-=C3=A8ces attach=C3=A9es vous a =C3=A9t=C3=A9 post=C3=A9.
+Le serveur s=C3=A9curis=C3=A9 Pastell de LIBRICIEL SCOP vous informe qu'un =
+message recommand=C3=A9 mail
+avec d'=C3=A9ventuelles pi=C3=A8ces attach=C3=A9es vous a =C3=A9t=C3=A9 pos=
+t=C3=A9.
 
-Pour en pren=
-dre connaissance veuillez cliquer sur le lien suivant.
-https://localhost:=
-8443/mail/NOTTESTABLE
+Pour en prendre connaissance veuillez cliquer sur le lien suivant.
+https://localhost:8443/mail/NOTTESTABLE

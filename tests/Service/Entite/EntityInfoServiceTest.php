@@ -177,4 +177,24 @@ final class EntityInfoServiceTest extends PastellTestCase
         self::assertSame('Bourg-en-Bresse', $this->getEntityInfoService()->getInfo(self::ID_E_COL)['denomination']);
         self::assertNull($this->getEntityInfoService()->getInfo(42));
     }
+
+    public function testGetParentId(): void
+    {
+        self::assertSame(self::ID_E_COL, $this->getEntityInfoService()->getParentId(self::ID_E_SERVICE));
+        self::assertSame(RootEntity::ID_E, $this->getEntityInfoService()->getParentId(self::ID_E_COL));
+    }
+
+    public function testGetAllByType(): void
+    {
+        $entity_list = $this->getEntityInfoService()->getAllByType(EntityType::COLLECTIVITE->value);
+        self::assertSame(['Bourg-en-Bresse', 'CCAS'], array_column($entity_list, 'denomination'));
+    }
+
+    public function testGetTopLevelEntities(): void
+    {
+        $entity_list = $this->getEntityInfoService()->getTopLevelEntities(0, '');
+        self::assertSame(['Bourg-en-Bresse'], array_column($entity_list, 'denomination'));
+        self::assertSame(1, $this->getEntityInfoService()->countTopLevelEntities(''));
+        self::assertSame(0, $this->getEntityInfoService()->countTopLevelEntities('CCAS'));
+    }
 }

@@ -2,6 +2,7 @@
 
 use Pastell\File\Chunk\ChunkUploader;
 use Pastell\Service\Document\DocumentActionService;
+use Pastell\Service\Document\DocumentDeletionService;
 use Pastell\Service\Document\DocumentEntiteService;
 use Pastell\Service\Document\DocumentFileService;
 use Pastell\Service\Document\DocumentInfoService;
@@ -306,11 +307,13 @@ class DocumentControler extends PastellControler
 
         $this->checkDroitFor($id_e, $type, DroitType::EDITION, '/Document/list');
 
-        $actionPossible = $this->getActionPossible();
-        if (!$actionPossible->isActionPossible($id_e, $this->getId_u(), $id_d, $action)) {
-            $this->setLastError("L'action « $action »  n'est pas permise : " . $actionPossible->getLastBadRule());
+        $not_possible_reason = $this->getInstance(DocumentActionService::class)
+            ->getActionNotPossibleReason($id_e, $this->getId_u(), $id_d, $action);
+        if ($not_possible_reason !== null) {
+            $this->setLastError("L'action « $action »  n'est pas permise : $not_possible_reason");
             $this->redirect("/Document/detail?id_d=$id_d&id_e=$id_e&page=$page");
         }
+        $actionPossible = $this->getActionPossible();
 
         $documentType = $this->getDocumentTypeFactory()->getFluxDocumentType($type);
         $infoEntite = $this->getInstance(EntityInfoService::class)->getInfo($id_e);
@@ -522,7 +525,7 @@ class DocumentControler extends PastellControler
         $this->setViewParameter('sens_tri', $sens_tri);
 
         $this->setViewParameter('documentTypeFactory', $this->getDocumentTypeFactory());
-        $this->setNavigationInfo($id_e, "Document/list?type=$type");
+        $this->setNavigationInfo((int) $id_e, "Document/list?type=$type");
 
         $this->setViewParameter('champs_affiches', $documentType->getChampsAffiches());
 
@@ -531,10 +534,8 @@ class DocumentControler extends PastellControler
 
         $indexedFieldsList = $documentType->getFormulaire()->getIndexedFields();
         $this->setViewParameter('indexedFieldsList', $indexedFieldsList);
-        $indexedFieldValue = [];
-        foreach ($indexedFieldsList as $indexField => $indexLibelle) {
-            $indexedFieldValue[$indexField] = $recuperateur->get($indexField);
-        }
+        $indexedFieldValue = $this->getInstance(DocumentSearchService::class)
+            ->getIndexValuesFromRequest((string) $type, $recuperateur->getAll(), false);
 
         $documentSearchCriteria = new DocumentSearchCriteria(
             allowed_types: $allDroitEntite,
@@ -620,13 +621,8 @@ class DocumentControler extends PastellControler
             $documentType = $this->getDocumentTypeFactory()->getFluxDocumentType($type);
             $indexedFieldsList = $documentType->getFormulaire()->getIndexedFields();
             $this->setViewParameter('indexedFieldsList', $indexedFieldsList);
-
-            foreach ($indexedFieldsList as $indexField => $indexLibelle) {
-                $indexedFieldValue[$indexField] = $recuperateur->get($indexField);
-                if ($documentType->getFormulaire()->getField($indexField)->getType() == 'date') {
-                    $indexedFieldValue[$indexField] = date_fr_to_iso($recuperateur->get($indexField));
-                }
-            }
+            $indexedFieldValue = $this->getInstance(DocumentSearchService::class)
+                ->getIndexValuesFromRequest((string) $type, $recuperateur->getAll(), true);
             $this->setViewParameter('champs_affiches', $documentType->getChampsAffiches());
         } else {
             $this->setViewParameter('champs_affiches', DocumentType::getDefaultDisplayField());
@@ -716,9 +712,8 @@ class DocumentControler extends PastellControler
                 ->getFluxDocumentType($type)
                 ->getFormulaire()
                 ->getIndexedFields();
-            foreach (array_keys($indexedFieldsList) as $indexField) {
-                $indexedFieldValue[$indexField] = $recuperateur->get($indexField);
-            }
+            $indexedFieldValue = $this->getInstance(DocumentSearchService::class)
+                ->getIndexValuesFromRequest((string) $type, $recuperateur->getAll(), false);
         }
 
         $documentSearchCriteria = new DocumentSearchCriteria(
@@ -776,7 +771,7 @@ class DocumentControler extends PastellControler
     {
         $recuperateur = $this->getGetInfo();
         $id_d = (string) $recuperateur->get('id_d');
-        $action = $recuperateur->get('action');
+        $action = (string) $recuperateur->get('action');
         $id_e = $recuperateur->getInt('id_e');
         $page = $recuperateur->getInt('page', 0);
 
@@ -791,7 +786,7 @@ class DocumentControler extends PastellControler
         $this->setViewParameter('page', $page);
         $this->setViewParameter('infoDocument', $infoDocument);
 
-        if (\in_array($action, ['suppression', 'supression'], true)) {
+        if ($this->getInstance(DocumentDeletionService::class)->isDeletionAction($action)) {
             $this->renderDeleteConfirmation(
                 "Suppression du dossier « {$infoDocument['titre']} »",
                 new DeleteConfirmation(
@@ -1071,7 +1066,7 @@ class DocumentControler extends PastellControler
      */
     public function fixModuleChamps($document_type, $old_field_name, $new_field_name): void
     {
-        foreach ($this->getDocumentSQL()->getAllByType($document_type) as $document_info) {
+        foreach ($this->getInstance(DocumentInfoService::class)->getAllByType((string)$document_type) as $document_info) {
             $donneesFormulaire = $this->getDonneesFormulaireFactory()->get($document_info['id_d']);
             $value = $donneesFormulaire->get($old_field_name);
             $donneesFormulaire->setData($new_field_name, $value);
@@ -1160,11 +1155,12 @@ class DocumentControler extends PastellControler
             $this->redirect("/Document/list?id_e=$id_e");
         }
 
-        $actionPossible = $this->getActionPossible();
-        if (!$actionPossible->isActionPossible($id_e, $this->getId_u(), $id_d, $action)) {
+        $documentActionService = $this->getInstance(DocumentActionService::class);
+        $not_possible_reason = $documentActionService
+            ->getActionNotPossibleReason($id_e, $this->getId_u(), $id_d, $action);
+        if ($not_possible_reason !== null) {
             $this->setLastError(
-                "L'action « $action »  n'est pas permise (elle a peut-être déjà été effectuée) : "
-                . $actionPossible->getLastBadRule()
+                "L'action « $action »  n'est pas permise (elle a peut-être déjà été effectuée) : $not_possible_reason"
             );
             $this->redirect($detail_url);
         }
@@ -1188,8 +1184,7 @@ class DocumentControler extends PastellControler
         }
 
         try {
-            $message = $this->getInstance(DocumentActionService::class)
-                ->execute($id_e, $this->getId_u(), $id_d, $action, $id_destinataire);
+            $message = $documentActionService->execute($id_e, $this->getId_u(), $id_d, $action, $id_destinataire);
         } catch (UnrecoverableException $e) {
             $this->setLastError($e->getMessage());
             $this->redirect($detail_url);
@@ -1347,8 +1342,10 @@ class DocumentControler extends PastellControler
         $type = $this->getDocumentInfoOrRedirect($id_e, $id_d)['type'];
         $this->checkEditionRight($id_e, $type, $id_d);
 
-        $theField = $this->getDocumentTypeFactory()->getFluxDocumentType($type)->getFormulaire()->getField($field);
-        if (!$theField) {
+        try {
+            $choice_action = $this->getInstance(DocumentActionService::class)
+                ->getChoiceActionName($type, (string) $field);
+        } catch (UnrecoverableException) {
             $this->setLastError("Le champ ($field) n'existe pas pour ce document.");
             $this->redirect("/Document/edition?id_d=$id_d&id_e=$id_e");
         }
@@ -1358,7 +1355,7 @@ class DocumentControler extends PastellControler
                 $id_e,
                 $this->getId_u(),
                 $id_d,
-                $theField->getProperties('choice-action'),
+                $choice_action,
                 false,
                 $field,
                 $page
@@ -1377,7 +1374,8 @@ class DocumentControler extends PastellControler
      */
     public function doExternalDataAction(): void
     {
-        $recuperateur = new Recuperateur($_REQUEST);
+        $this->checkPostRequest();
+        $recuperateur = $this->getPostInfo();
         $id_d = (string) $recuperateur->get('id_d');
         $id_e = $recuperateur->getInt('id_e');
         $field = $recuperateur->get('field');
@@ -1386,16 +1384,17 @@ class DocumentControler extends PastellControler
         $type = $this->getDocumentInfoOrRedirect($id_e, $id_d)['type'];
         $this->checkEditionRight($id_e, $type, $id_d);
 
-        $actionPossible = $this->getActionPossible();
-        if (!$actionPossible->isActionPossible($id_e, $this->getId_u(), $id_d, Action::MODIFICATION)) {
-            $this->setLastError("L'action « modification »  n'est pas permise : " . $actionPossible->getLastBadRule());
+        $documentActionService = $this->getInstance(DocumentActionService::class);
+        $not_possible_reason = $documentActionService
+            ->getActionNotPossibleReason($id_e, $this->getId_u(), $id_d, Action::MODIFICATION);
+        if ($not_possible_reason !== null) {
+            $this->setLastError("L'action « modification »  n'est pas permise : $not_possible_reason");
             $this->redirect("/Document/detail?id_d=$id_d&id_e=$id_e&page=$page");
         }
 
-        $formulaire = $this->getDocumentTypeFactory()->getFluxDocumentType($type)->getFormulaire();
-        $formulaire->setTabNumber($page);
-        $theField = $formulaire->getField($field);
-        if (!$theField) {
+        try {
+            $choice_action = $documentActionService->getChoiceActionName($type, (string) $field);
+        } catch (UnrecoverableException) {
             $this->setLastError("Le champ ($field) n'existe pas pour ce document.");
             $this->redirect("/Document/edition?id_d=$id_d&id_e=$id_e&page=$page");
         }
@@ -1404,7 +1403,7 @@ class DocumentControler extends PastellControler
             $id_e,
             $this->getId_u(),
             $id_d,
-            $theField->getProperties('choice-action'),
+            $choice_action,
             false,
             $field,
             $page
@@ -1417,7 +1416,8 @@ class DocumentControler extends PastellControler
      */
     public function doExternalDataApiAction(): void
     {
-        $recuperateur = $this->getPostOrGetInfo();
+        $this->checkPostRequest();
+        $recuperateur = $this->getPostInfo();
         $id_d = (string) $recuperateur->get('id_d');
         $id_e = $recuperateur->getInt('id_e');
         $field = $recuperateur->get('field');
@@ -1432,14 +1432,17 @@ class DocumentControler extends PastellControler
             return;
         }
 
-        $actionPossible = $this->getActionPossible();
-        if (!$actionPossible->isActionPossible($id_e, $this->getId_u(), $id_d, Action::MODIFICATION)) {
-            echo "L'action « modification »  n'est pas permise : " . $actionPossible->getLastBadRule();
+        $documentActionService = $this->getInstance(DocumentActionService::class);
+        $not_possible_reason = $documentActionService
+            ->getActionNotPossibleReason($id_e, $this->getId_u(), $id_d, Action::MODIFICATION);
+        if ($not_possible_reason !== null) {
+            echo "L'action « modification »  n'est pas permise : $not_possible_reason";
             return;
         }
 
-        $theField = $this->getDocumentTypeFactory()->getFluxDocumentType($type)->getFormulaire()->getField($field);
-        if (!$theField) {
+        try {
+            $choice_action = $documentActionService->getChoiceActionName($type, (string) $field);
+        } catch (UnrecoverableException) {
             echo "Le champ ($field) n'existe pas pour ce document.";
             return;
         }
@@ -1448,7 +1451,7 @@ class DocumentControler extends PastellControler
             $id_e,
             $this->getId_u(),
             $id_d,
-            $theField->getProperties('choice-action'),
+            $choice_action,
             true,
             $field
         );
@@ -1561,11 +1564,11 @@ class DocumentControler extends PastellControler
         $field = $this->getPostOrGetInfo()->get('field');
         $donneesFormulaire = $this->getDonneesFormulaireFactory()->get($id_d);
 
-        $info = $this->getDocumentSQL()->getInfo($id_d);
+        $document_info = $this->getInstance(DocumentInfoService::class)->getInfo((string)$id_d);
 
         if (
             !$this->isDocumentEmailChunkUpload()
-            && !$this->getDroitService()->hasDroitFor($this->getId_u(), $id_e, $info['type'], DroitType::EDITION)
+            && !$this->getDroitService()->hasDroitFor($this->getId_u(), $id_e, $document_info['type'], DroitType::EDITION)
         ) {
             echo 'KO';
             exit_wrapper();

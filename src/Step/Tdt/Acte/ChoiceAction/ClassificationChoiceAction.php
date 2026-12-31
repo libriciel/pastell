@@ -8,7 +8,6 @@ use ClassificationActes;
 use ConnecteurTypeChoiceActionExecutor;
 use Exception;
 use NotFoundException;
-use Recuperateur;
 use UnrecoverableException;
 
 class ClassificationChoiceAction extends ConnecteurTypeChoiceActionExecutor
@@ -18,8 +17,7 @@ class ClassificationChoiceAction extends ConnecteurTypeChoiceActionExecutor
      */
     public function go(): void
     {
-        $recuperateur = new Recuperateur($_GET);
-        $classif = $recuperateur->get('classif');
+        $classif = $this->getRecuperateur()->get('classif');
         $this->getDonneesFormulaire()->setData('classification', $classif);
     }
 

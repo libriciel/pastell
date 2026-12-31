@@ -76,6 +76,29 @@ SQL;
         return $this->query($sql, $id_g);
     }
 
+    public function getFirstContacts(array $id_g_list, int $limit): array
+    {
+        if (!$id_g_list) {
+            return [];
+        }
+        $placeholders = $this->getPlaceholders($id_g_list);
+        $sql = <<<SQL
+SELECT * FROM (
+    SELECT annuaire.*, annuaire_groupe_contact.id_g,
+        COUNT(*) OVER (PARTITION BY annuaire_groupe_contact.id_g) AS nb_contacts,
+        ROW_NUMBER() OVER (
+            PARTITION BY annuaire_groupe_contact.id_g ORDER BY annuaire.description, annuaire.id_a
+        ) AS contact_rank
+    FROM annuaire_groupe_contact
+    JOIN annuaire ON annuaire_groupe_contact.id_a=annuaire.id_a
+    WHERE annuaire_groupe_contact.id_g IN ($placeholders)
+) AS ranked_contact
+WHERE contact_rank <= ?
+ORDER BY id_g, contact_rank
+SQL;
+        return $this->query($sql, [...$id_g_list, $limit]);
+    }
+
     public function delete(int $id_e, int $id_g): void
     {
         $sql = <<<SQL
@@ -198,6 +221,9 @@ SQL;
         return (int) $this->queryOne($sql, $id_a);
     }
 
+    /**
+     * @deprecated 4.1.27 Use AnnuaireGroupeSQL::deleteFromAllGroupes() instead
+     */
     public function deleteAllGroupFromContact(int $id_a): void
     {
         $sql = <<<SQL
@@ -215,6 +241,21 @@ WHERE id_a=?
 ORDER BY nom
 SQL;
         return $this->query($sql, $id_a);
+    }
+
+    public function getGroupesFromContacts(array $id_a_list): array
+    {
+        if (!$id_a_list) {
+            return [];
+        }
+        $placeholders = $this->getPlaceholders($id_a_list);
+        $sql = <<<SQL
+SELECT * FROM annuaire_groupe_contact
+JOIN annuaire_groupe ON annuaire_groupe_contact.id_g=annuaire_groupe.id_g
+WHERE id_a IN ($placeholders)
+ORDER BY nom
+SQL;
+        return $this->query($sql, $id_a_list);
     }
 
     public function getGroupeWithHasUtilisateur(int $id_e, int $id_a): array

@@ -12,20 +12,25 @@
 <div class="box">
 <h2>Choix de la nomenclature CDG</h2>
 
+<form action='Connecteur/doExternalData' method='post'>
+<?php $this->displayCSRFInput(); ?>
+<input type='hidden' name='id_ce' value='<?php hecho($id_ce); ?>'/>
+<input type='hidden' name='field' value='<?php hecho($field); ?>'/>
 <table class='table table-striped'>
     <?php
     foreach ($classifCDG as $i => $info) : ?>
         <tr>
             <td class="w30">        
-            <a href='Connecteur/doExternalData?id_ce=<?php echo $id_ce?>&field=<?php echo $field ?>&nomemclature_file=<?php hecho($info) ?>'><?php echo $info?></a>
+            <button type='submit' class='btn btn-link p-0' name='nomemclature_file' value='<?php hecho($info); ?>'><?php hecho($info); ?></button>
             </td>       
         </tr>
     <?php endforeach;?>
     <tr>
         <td class="w30">        
-            <a href='Connecteur/doExternalData?id_ce=<?php echo $id_ce?>&field=<?php echo $field ?>&nomemclature_file='>Supprimer le fichier </a>
+            <button type='submit' class='btn btn-link p-0' name='nomemclature_file' value=''>Supprimer le fichier</button>
         </td>
     </tr>
 </table>
+</form>
 
 </div>

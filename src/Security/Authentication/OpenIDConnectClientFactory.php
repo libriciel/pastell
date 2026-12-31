@@ -10,6 +10,6 @@ class OpenIDConnectClientFactory
 {
     public function getInstance(string $providerUrl, string $clientId, string $clientSecret): OpenIDConnectClient
     {
-        return new OpenIDConnectClient($providerUrl, $clientId, $clientSecret);
+        return new HttpOnlyOpenIDConnectClient($providerUrl, $clientId, $clientSecret);
     }
 }

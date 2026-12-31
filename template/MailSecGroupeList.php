@@ -5,9 +5,9 @@
  * @var int $id_e
  * @var array $infoEntite
  * @var array $listGroupe
- * @var AnnuaireGroupeSQL $annuaireGroupe
  * @var bool $annuaire_edition
  * @var array $groupe_herited
+ * @var int $nb_contacts_preview
  */
 
 ?>
@@ -39,10 +39,10 @@
                     <td>
                         <?php if ($groupe['contactsInfo']['nb_contacts']) : ?>
                             <?php echo $groupe['contactsInfo']['contacts']; ?>
-                            <?php if ($groupe['contactsInfo']['nb_contacts'] > 3) : ?>
+                            <?php if ($groupe['contactsInfo']['nb_contacts'] > $nb_contacts_preview) : ?>
                                 <br/> et <a
                                     href='MailSec/groupe?id_e=<?php echo $id_e; ?>&id_g=<?php echo $groupe['id_g']; ?>'
-                                ><?php echo $groupe['contactsInfo']['nb_contacts'] - 3; ?> autres</a>
+                                ><?php echo $groupe['contactsInfo']['nb_contacts'] - $nb_contacts_preview; ?> autres</a>
                             <?php endif; ?>
                         <?php else : ?>
                             Ce groupe est vide
@@ -76,7 +76,7 @@
                     <th>Nom</th>
                     <td>
                         <input class="form-control col-md-4" type='text' name='nom'
-                               value='<?php echo $this->getLastError()->getLastInput('nom'); ?>'/>
+                               value='<?php hecho($this->getLastError()->getLastInput('nom')); ?>'/>
                     </td>
                 </tr>
 
@@ -118,14 +118,14 @@
                     >
                         <?php if ($groupe['contactsInfo']['contacts']) : ?>
                             <?php echo $groupe['contactsInfo']['contacts']; ?>
-                            <?php if ($groupe['contactsInfo']['nb_contacts'] > 3) : ?>
+                            <?php if ($groupe['contactsInfo']['nb_contacts'] > $nb_contacts_preview) : ?>
                                 <br>
                                 <div id="more-contacts-info-<?php
                                 hecho(str_replace(' ', '-', $groupe['nom'])); ?>">
                                     et <span style="color:#53599a"
                                              onmouseover="this.style.color='#7076b8'; this.style.cursor='pointer';"
                                              onmouseout="this.style.color='#53599a';">
-                                <?php echo $groupe['contactsInfo']['nb_contacts'] - 3; ?> autres
+                                <?php echo $groupe['contactsInfo']['nb_contacts'] - $nb_contacts_preview; ?> autres
                                     </span>
                                 </div>
                                 <div id="collapse-more-contacts-<?php

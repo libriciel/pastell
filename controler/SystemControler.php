@@ -4,13 +4,15 @@ use Pastell\Configuration\ConnectorConfiguration;
 use Pastell\Configuration\ConnectorValidation;
 use Pastell\Configuration\DocumentTypeValidation;
 use Pastell\Mailer\Mailer;
+use Pastell\Service\Connecteur\ConnecteurInfoService;
 use Pastell\Service\Connecteur\MissingConnecteurService;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\RootEntity;
-use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\Service\FeatureToggle\DisplayFeatureToggleInTestPage;
 use Pastell\Service\FeatureToggleService;
+use Pastell\Service\LoginPageConfigurationService;
+use Pastell\Service\Menu\MenuGaucheService;
 use Pastell\Service\Pack\PackService;
 use Pastell\System\HealthCheck;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
@@ -405,7 +407,10 @@ class SystemControler extends PastellControler
      */
     public function loginPageConfigurationAction()
     {
-        $this->setViewParameter('login_page_configuration', $this->getLoginPageConfiguration());
+        $this->setViewParameter(
+            'login_page_configuration',
+            $this->getInstance(LoginPageConfigurationService::class)->getConfiguration()
+        );
         $this->setViewParameter('page_title', '');
         $this->setMenuGaucheSelect(MenuGaucheService::SYSTEM_LOGIN_PAGE_CONFIGURATION);
         $this->setViewParameter('template_milieu', 'LoginPageConfiguration');
@@ -418,19 +423,18 @@ class SystemControler extends PastellControler
      */
     public function doLoginPageConfigurationAction()
     {
+        $configuration = (string)$this->getPostInfo()->get(LOGIN_PAGE_CONFIGURATION);
+
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
 
-        $result = file_put_contents(
-            LOGIN_PAGE_CONFIGURATION_LOCATION,
-            $this->getPostInfo()->get(LOGIN_PAGE_CONFIGURATION)
-        );
-
-        if ($result === false) {
-            $this->setLastError("Impossible d'enregistrer la configuration de la page de connexion");
-        } else {
-            $this->setLastMessage('La configuration de la page de connexion a été enregistrée');
+        try {
+            $this->getInstance(LoginPageConfigurationService::class)->save($configuration);
+        } catch (UnrecoverableException $e) {
+            $this->setLastError($e->getMessage());
+            $this->redirect('System/loginPageConfiguration');
         }
 
+        $this->setLastMessage('La configuration de la page de connexion a été enregistrée');
         $this->redirect('System/loginPageConfiguration');
     }
 
@@ -445,7 +449,7 @@ class SystemControler extends PastellControler
         $detail_manquant_list = [];
         $connecteur_manquant_list = $this->getConnecteurFactory()->getManquant();
         foreach ($connecteur_manquant_list as $id_connecteur) {
-            $id_ce_list = $this->getConnecteurEntiteSQL()->getAllById($id_connecteur);
+            $id_ce_list = $this->getInstance(ConnecteurInfoService::class)->getAllByConnecteurId((string)$id_connecteur);
             foreach ($id_ce_list as $connecteur_info) {
                 $detail_manquant_list[$id_connecteur][] = $connecteur_info;
             }
@@ -514,7 +518,7 @@ class SystemControler extends PastellControler
      */
     public function editAdminEmailAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_SYSTEM, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
         $this->setViewParameter('page_title', 'Modification de la configuration ADMIN_EMAIL');
         $this->setViewParameter('template_milieu', 'SystemEditAdminEmail');
         $this->setViewParameter('admin_email', implode(', ', $this->getConfigurationSQL()->getAdminEmails()));
@@ -528,7 +532,7 @@ class SystemControler extends PastellControler
      */
     public function doEditAdminEmailAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_SYSTEM, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
         $admin_email = array_map('trim', explode(',', $this->getPostInfo()->get('admin_email')));
         try {
             $this->getObjectInstancier()->getInstance(ConfigurationSQL::class)->setAdminEmails($admin_email);
@@ -547,7 +551,7 @@ class SystemControler extends PastellControler
      */
     public function editLibellePlateformeMailAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_SYSTEM, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
         $this->setViewParameter('page_title', 'Modification de la configuration LIBELLE_PLATEFORME_MAIL');
         $this->setViewParameter('template_milieu', 'SystemEditLibellePlateformeEmail');
         $this->setViewParameter('libelle_plateforme_mail', $this->getConfigurationSQL()->getLibellePlateformeMail());
@@ -560,7 +564,7 @@ class SystemControler extends PastellControler
      */
     public function doEditLibellePlateformeMailAction(): void
     {
-        $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_SYSTEM, DroitType::EDITION);
+        $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
         $libelle_plateforme_mail = $this->getPostInfo()->get('libelle_plateforme_mail');
         $this->getConfigurationSQL()->setConfiguration(
             ConfigurationSQL::LIBELLE_PLATEFORME_MAIL,

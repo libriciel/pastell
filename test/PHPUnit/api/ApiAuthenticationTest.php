@@ -87,4 +87,16 @@ class ApiAuthenticationTest extends PastellTestCase
         $this->expectOutputRegex('/401 Unauthorized/');
         $httpApi->dispatch();
     }
+
+    public function testPasswordWithoutRemoteAddress(): void
+    {
+        $loginAttemptLimit = $this->createMock(LoginAttemptLimit::class);
+        $loginAttemptLimit->expects(self::never())->method('consumeLoginAttempt');
+        $this->getObjectInstancier()->setInstance(LoginAttemptLimit::class, $loginAttemptLimit);
+        $httpApi = $this->getObjectInstancier()->getInstance(HttpApi::class);
+        $httpApi->setServerArray(['REQUEST_METHOD' => 'get', 'PHP_AUTH_USER' => 'admin', 'PHP_AUTH_PW' => 'wrong']);
+        $httpApi->setGetArray(['api_function' => 'v2/version']);
+        $this->expectOutputRegex('/401 Unauthorized/');
+        $httpApi->dispatch();
+    }
 }

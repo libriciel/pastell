@@ -15,7 +15,7 @@
  */
 
 ?>
-<a class='btn btn-link' href='<?php echo $lien_retour ?>'><i class="fa fa-arrow-left"></i>&nbsp;Retour à la liste des associations</a>
+<a class='btn btn-link' href='<?php hecho($lien_retour) ?>'><i class="fa fa-arrow-left"></i>&nbsp;Retour à la liste des associations</a>
 
 <div class="box">
 
@@ -67,8 +67,8 @@ aucun connecteur sélectionné
 <form action='<?php $this->url("Flux/doEdition") ?>' method='post' >
     <?php $this->displayCSRFInput() ?>
 <input type='hidden' name='id_e' value='<?php echo $id_e ?>' />
-<input type='hidden' name='flux' value='<?php echo $flux ?>' />
-<input type='hidden' name='type' value='<?php echo $type_connecteur ?>' />
+<input type='hidden' name='flux' value='<?php hecho($flux) ?>' />
+<input type='hidden' name='type' value='<?php hecho($type_connecteur) ?>' />
 <input type='hidden' name='num_same_type' value='<?php echo $num_same_type ?>' />
 
 

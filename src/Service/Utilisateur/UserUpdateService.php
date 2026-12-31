@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pastell\Service\Utilisateur;
 
 use ConflictException;
+use NotFoundException;
 use NotificationDigestSQL;
 use Pastell\Validator\UserValidator;
 use Pastell\Service\Droit\DroitService;
@@ -23,6 +24,7 @@ final class UserUpdateService
         private readonly UserValidator $userValidator,
         private readonly NotificationDigestSQL $notificationDigestSQL,
         private readonly UserPasswordService $userPasswordService,
+        private readonly UserInfoService $userInfoService,
     ) {
     }
 
@@ -70,6 +72,16 @@ final class UserUpdateService
 
         $infoToRetrieve = ['email', 'login', 'nom', 'prenom'];
         return $this->addToJournal($infoToRetrieve, $oldInfo, $newInfo, $entityId, $login, $userId);
+    }
+
+    /**
+     * @throws NotFoundException
+     */
+    public function updateEmail(int $id_u, string $email): void
+    {
+        $user_info = $this->userInfoService->getExistingInfo($id_u);
+        $this->utilisateurSQL->setEmail($id_u, $email);
+        $this->notificationDigestSQL->updateEmail($user_info['email'], $email);
     }
 
     public function enable(int $userId): string

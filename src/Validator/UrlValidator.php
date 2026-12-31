@@ -9,7 +9,7 @@ final class UrlValidator implements UrlValidatorInterface
     public function isValid(string $url): bool
     {
         $scheme = parse_url($url, PHP_URL_SCHEME);
-        if (!\in_array($scheme, ['http', 'https', null], true)) {
+        if ($scheme !== null && !\in_array(strtolower((string)$scheme), ['http', 'https'], true)) {
             return false;
         }
         return true;

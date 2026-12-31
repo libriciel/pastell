@@ -84,6 +84,7 @@ class ChunkRequest
     {
         $params = [
             'file_name' => $this->getFileName(),
+            'flowFilename' => $this->getFileName(),
             'flowChunkNumber' => $this->getChunkNumber(),
             'flowTotalChunks' => $this->getTotalChunks(),
             'flowCurrentChunkSize' => $this->getCurrentChunkSize(),

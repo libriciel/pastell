@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Pastell\Service\Connecteur;
 
+use ConnecteurDefinitionFiles;
 use DocumentType;
 use DocumentTypeFactory;
 use FluxDefinitionFiles;
+use FluxEntiteSQL;
 use Pastell\Service\Entite\RootEntity;
 
 final class FluxConnecteurListService
@@ -18,7 +20,33 @@ final class FluxConnecteurListService
         private readonly FluxInheritanceService $fluxInheritanceService,
         private readonly DocumentTypeFactory $documentTypeFactory,
         private readonly FluxDefinitionFiles $fluxDefinitionFiles,
+        private readonly FluxEntiteSQL $fluxEntiteSQL,
+        private readonly ConnecteurDefinitionFiles $connecteurDefinitionFiles,
     ) {
+    }
+
+    public function getGlobalConnecteurList(): array
+    {
+        $global_association_list = $this->fluxEntiteSQL
+            ->getAllWithSameType(RootEntity::ID_E)[FluxEntiteSQL::FLUX_GLOBAL_NAME] ?? [];
+
+        $available_connecteur_list = $this->connecteurDefinitionFiles->getAllConnecteursGlobaux();
+
+        $connecteur_list = [];
+        foreach ($this->connecteurDefinitionFiles->getAllGlobalType() as $connecteur_type) {
+            $connecteur_info = $global_association_list[$connecteur_type][0] ?? null;
+            if ($connecteur_info && !isset($available_connecteur_list[$connecteur_info['id_connecteur']])) {
+                $connecteur_info = null;
+            }
+            $connecteur_list[$connecteur_type] = $connecteur_info;
+        }
+        return $connecteur_list;
+    }
+
+    public function getAssociatedConnecteur(int $id_e, string $flux, string $connecteur_type, int $num_same_type): ?array
+    {
+        $connecteur_info = $this->fluxEntiteSQL->getConnecteur($id_e, $flux, $connecteur_type, $num_same_type);
+        return $connecteur_info ? RootEntity::addDenomination([$connecteur_info])[0] : null;
     }
 
     public function getConnecteurList(int $id_e, string $flux): array

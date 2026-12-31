@@ -1,97 +1,36 @@
 <?php
 
+use Flow\FileLockException;
+use Flow\FileOpenException;
 use Flow\Request;
-use Pastell\File\Chunk\ChunkUploader;
-use Pastell\Service\Document\DocumentRoleService;
-use Pastell\Service\Droit\DroitService;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireAccessService;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireChunkUploadService;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireFileService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Viewer\ViewerFactory;
+use Symfony\Component\HttpFoundation\Response;
 
 class DonneesFormulaireControler extends PastellControler
 {
     /**
-     * @param $id_e
-     * @param $id_d
-     * @param $id_ce
-     * @throws Exception
-     */
-    private function verifDroitEditionOnDocumentOrConnecteur($id_e, $id_d, $id_ce)
-    {
-        if ($id_d) {
-            // Si l'id_d est un document_email_reponse alors on vérifie les droits sur le document_email, issue #1703
-            $mail_info = $this->getDocumentEmailService()->getDocumentEmailFromIdReponse($id_d);
-            $info = (!empty($mail_info)) ? $mail_info : $this->getDocumentSQL()->getInfo($id_d);
-
-            $isAllowed = $this->getDroitService()->hasDroitFor(
-                $this->getId_u(),
-                $id_e,
-                $info['type'],
-                DroitType::EDITION,
-            ) && $this->getInstance(DocumentRoleService::class)->getRole((int) $id_e, $info['id_d']);
-
-            if (!$isAllowed && !$this->isDocumentEmailChunkUpload()) {
-                echo 'KO';
-                exit_wrapper();
-            }
-        } elseif ($id_ce) {
-            if (!$this->hasDroitOnConnecteur($id_ce, DroitType::EDITION)) {
-                echo 'KO';
-                exit_wrapper();
-            }
-        } else {
-            throw new Exception('id_d ou id_ce est obligatoire');
-        }
-    }
-
-    /**
      * @throws NotFoundException
-     */
-    private function hasDroitOnConnecteur($id_ce, DroitType $droit_type): bool
-    {
-        $connecteur_info = $this->getConnecteurEntiteSQL()->getInfo($id_ce);
-        if (!$connecteur_info) {
-            return false;
-        }
-
-        return $this->getDroitService()->hasDroitFor(
-            $this->getId_u(),
-            (int)$connecteur_info['id_e'],
-            DroitService::DROIT_CONNECTEUR,
-            $droit_type,
-        );
-    }
-
-    /**
-     * @param $id_e
-     * @param $id_d
-     * @param $id_ce
      * @throws Exception
      */
-    private function verifDroitLectureOnDocumentOrConnecteur($id_e, $id_d, $id_ce)
+    private function checkDroit(int $id_e, string $id_d, int $id_ce, DroitType $droitType): void
     {
-        if ($id_d) {
-            // Si l'id_d est un document_email_reponse alors on vérifie les droits sur le document_email, issue #1703
-            $mail_info = $this->getDocumentEmailService()->getDocumentEmailFromIdReponse($id_d);
-            $info = (!empty($mail_info)) ? $mail_info : $this->getDocumentSQL()->getInfo($id_d);
-
-            $isAllowed = $this->getDroitService()->hasDroitFor(
-                $this->getId_u(),
-                $id_e,
-                $info['type'],
-                DroitType::LECTURE,
-            ) && $this->getInstance(DocumentRoleService::class)->getRole((int) $id_e, $info['id_d']);
-
-            if (!$isAllowed && !$this->isDocumentEmailChunkUpload()) {
-                echo 'KO';
-                exit_wrapper();
-            }
+        $id_u = $this->getAuthentification()->isConnected() ? (int) $this->getId_u() : null;
+        $donneesFormulaireAccessService = $this->getInstance(DonneesFormulaireAccessService::class);
+        if ($id_d !== '') {
+            $is_allowed = $donneesFormulaireAccessService->hasDocumentDroit($id_u, $id_e, $id_d, $droitType);
         } elseif ($id_ce) {
-            if (!$this->hasDroitOnConnecteur($id_ce, DroitType::LECTURE)) {
-                echo 'KO';
-                exit_wrapper();
-            }
+            $is_allowed = $donneesFormulaireAccessService->hasConnecteurDroit($id_u, $id_ce, $droitType);
         } else {
             throw new Exception('id_d ou id_ce est obligatoire');
+        }
+
+        if (!$is_allowed) {
+            echo 'KO';
+            exit_wrapper();
         }
     }
 
@@ -102,161 +41,89 @@ class DonneesFormulaireControler extends PastellControler
     {
         $getInfo = $this->getGetInfo();
         $id_e = $getInfo->getInt('id_e');
-        $id_d = $getInfo->get('id_d');
-        $id_ce = $getInfo->get('id_ce');
-        $field = $getInfo->get('field');
+        $id_d = (string) $getInfo->get('id_d');
+        $id_ce = $getInfo->getInt('id_ce');
+        $field = (string) $getInfo->get('field');
 
-        $this->verifDroitEditionOnDocumentOrConnecteur($id_e, $id_d, $id_ce);
-        $this->downloadAll($id_e, $id_d, $id_ce, $field);
+        $this->checkDroit($id_e, $id_d, $id_ce, DroitType::EDITION);
+
+        $this->getInstance(DonneesFormulaireFileService::class)->sendArchive(
+            $this->getDonneesFormulaireFactory()->getFromDocumentOrConnecteur($id_d, $id_ce),
+            $id_e,
+            $id_d !== '' ? $id_d : (string) $id_ce,
+            $field,
+        );
     }
 
     /**
+     * @deprecated 4.1.27 Use DonneesFormulaireFileService::sendArchive() instead
      * @throws Exception
      */
     public function downloadAll($id_e, $id_d, $id_ce, $field)
     {
-        $donneesFormulaire = $this->getDonneesFormulaireFactory()->getFromDocumentOrConnecteur($id_d, $id_ce);
-
-        $tmpFolder = new TmpFolder();
-        $tmp_folder = $tmpFolder->create();
-
-        $zipArchive = new ZipArchive();
-        $zip_filename = $tmp_folder . "/fichier-{$id_e}-" . ($id_d ?: $id_ce) . "-{$field}.zip";
-        if (!$zipArchive->open($zip_filename, ZipArchive::CREATE)) {
-            throw new Exception("Impossible de créer le fichier d'archive $zip_filename");
-        }
-
-        $file_names = [];
-        try {
-            foreach ($donneesFormulaire->get($field) as $i => $fichier) {
-                $file_path = $donneesFormulaire->getFilePath($field, $i);
-                $file_name = $donneesFormulaire->getFileName($field, $i);
-
-                $file_dup = 2;
-                $path_parts = pathinfo($file_name);
-                $base_name = $path_parts['filename'];
-                $extension = isset($path_parts['extension']) ? '.' . $path_parts['extension'] : '';
-
-                while (in_array($file_name, $file_names, true)) {
-                    $file_name = $base_name . '_' . $file_dup . $extension;
-                    $file_dup++;
-                }
-                $file_names[] = $file_name;
-                if (!$zipArchive->addFile($file_path, $file_name)) {
-                    throw new Exception(
-                        "Impossible d'ajouter le fichier $file_path ($file_name) dans l'archive $zip_filename"
-                    );
-                }
-            }
-            $zipArchive->close();
-
-            $sendFileToBrowser = $this->getObjectInstancier()->getInstance(SendFileToBrowser::class);
-            $sendFileToBrowser->send($zip_filename);
-        } finally {
-            $tmpFolder->delete($tmp_folder);
-        }
-    }
-
-
-    private function isDocumentEmailChunkUpload()
-    {
-        /* mailsec ? */
-        $key = $this->getPostOrGetInfo()->get('key');
-        $mailsec_info = $this->getObjectInstancier()->getInstance(DocumentEmailSQL::class)->getByKey($key);
-        if (!$mailsec_info) {
-            return false;
-        }
-        $documentEmailReponseSQL = $this->getObjectInstancier()->getInstance(DocumentEmailReponseSQL::class);
-        $id_d_reponse = $documentEmailReponseSQL->getDocumentReponseId($mailsec_info['id_de']);
-        if ($this->getPostOrGetInfo()->get('id_d') != $id_d_reponse) {
-            return false;
-        }
-
-        return true;
+        $this->getInstance(DonneesFormulaireFileService::class)->sendArchive(
+            $this->getDonneesFormulaireFactory()->getFromDocumentOrConnecteur($id_d, $id_ce),
+            (int) $id_e,
+            (string) ($id_d ?: $id_ce),
+            $field,
+        );
     }
 
     /**
+     * @throws NotFoundException
+     * @throws DonneesFormulaireException
+     * @throws FileLockException
+     * @throws FileOpenException
+     * @throws LogicException
+     * @throws JsonException
      * @throws Exception
      */
     public function chunkUploadAction()
     {
-        $id_e = $this->getPostOrGetInfo()->getInt('id_e');
-        $id_d = $this->getPostOrGetInfo()->get('id_d');
-        $id_ce = $this->getPostOrGetInfo()->getInt('id_ce');
-        $field = $this->getPostOrGetInfo()->get('field');
-
+        $postOrGetInfo = $this->getPostOrGetInfo();
+        $id_e = $postOrGetInfo->getInt('id_e');
+        $id_d = (string) $postOrGetInfo->get('id_d');
+        $id_ce = $postOrGetInfo->getInt('id_ce');
+        $field = (string) $postOrGetInfo->get('field');
         $request = new Request();
-        $this->verifDroitEditionOnDocumentOrConnecteur($id_e, $id_d, $id_ce);
+        $is_chunk_test = $this->getServerInfo('REQUEST_METHOD') === 'GET';
+        $id_u = (int) $this->getId_u();
 
-        if (\preg_match('#[^\w-]#', $field)) {
-            throw new UnrecoverableException("Champ `$field` incorrect");
-        }
+        $this->checkDroit($id_e, $id_d, $id_ce, DroitType::EDITION);
 
-        $chunkUploader = $this->getObjectInstancier()->getInstance(ChunkUploader::class);
-
-        $uploaded_filename = basename($request->getFileName());
-
-        $upload_filepath = \sprintf(
-            '%s/%s_%s_%s_%s_%s_%s',
-            $chunkUploader->getUploadChunkDirectory(),
-            $id_e,
-            $id_d,
-            $id_ce,
-            $field,
-            time(),
-            random_int(0, mt_getrandmax())
-        );
-
-        $this->getLogger()->debug(
-            \sprintf(
-                'Chargement partiel du fichier : %s dans (id_e=%s,id_d=%s,id_ce=%s,field=%s)',
-                $upload_filepath,
-                $id_e,
-                $id_d,
-                $id_ce,
-                $field
-            )
-        );
-
-        if ($chunkUploader->uploadChunk($upload_filepath)) {
-            $donneesFormulaire = $this->getDonneesFormulaireFactory()->getFromDocumentOrConnecteur($id_d, $id_ce);
-
-            if ($donneesFormulaire->getFormulaire()->getField($field)->isMultiple()) {
-                $nb_file = $donneesFormulaire->get($field) ? count($donneesFormulaire->get($field)) : 0;
-                $this->getLogger()->debug("ajout fichier $nb_file");
-                $donneesFormulaire->addFileFromCopy($field, $uploaded_filename, $upload_filepath, $nb_file);
+        $donneesFormulaireChunkUploadService = $this->getInstance(DonneesFormulaireChunkUploadService::class);
+        try {
+            if ($id_d !== '') {
+                $donneesFormulaireChunkUploadResult = $donneesFormulaireChunkUploadService
+                    ->uploadDocumentChunk($id_e, $id_u, $id_d, $field, $request, $is_chunk_test);
             } else {
-                $donneesFormulaire->addFileFromCopy($field, $uploaded_filename, $upload_filepath);
+                $donneesFormulaireChunkUploadResult = $donneesFormulaireChunkUploadService
+                    ->uploadConnecteurChunk($id_u, $id_ce, $field, $request, $is_chunk_test);
             }
-
-            foreach ($donneesFormulaire->getOnChangeAction() as $action_on_change) {
-                if ($id_ce) {
-                    $result = $this->getActionExecutorFactory()->executeOnConnecteur(
-                        $id_ce,
-                        $this->getId_u(),
-                        $action_on_change
-                    );
-                } else {
-                    $result = $this->getActionExecutorFactory()->executeOnDocument(
-                        $id_e,
-                        $this->getId_u(),
-                        $id_d,
-                        $action_on_change
-                    );
-                }
-                if (!$result) {
-                    $this->setLastError($this->getActionExecutorFactory()->getLastMessage());
-                } elseif ($this->getActionExecutorFactory()->getLastMessage()) {
-                    $this->setLastMessage($this->getActionExecutorFactory()->getLastMessage());
-                }
+        } catch (UnrecoverableException $e) {
+            $this->sendChunkUploadError($e->getMessage(), Response::HTTP_BAD_REQUEST);
+        } catch (ForbiddenException $e) {
+            $this->sendChunkUploadError($e->getMessage(), Response::HTTP_FORBIDDEN);
+        }
+        foreach ($donneesFormulaireChunkUploadResult->on_change_action_result_list as $onChangeActionResult) {
+            if (!$onChangeActionResult->success) {
+                $this->setLastError($onChangeActionResult->message);
+            } elseif ($onChangeActionResult->message) {
+                $this->setLastMessage($onChangeActionResult->message);
             }
-            $this->getLogger()->debug('chargement terminé');
-            unlink($upload_filepath);
         }
 
-        $chunkUploader->pruneChunks();
-        $response['csrf_token'] = $this->getInstance(CSRFToken::class)->getCSRFToken();
-        echo json_encode($response);
+        http_response_code($donneesFormulaireChunkUploadResult->chunkUploadStatus->getHttpStatusCode());
+        echo json_encode(['csrf_token' => $this->getInstance(CSRFToken::class)->getCSRFToken()]);
+        exit_wrapper();
+    }
+
+    // Plain text: Flow displays the response body
+    private function sendChunkUploadError(string $message, int $http_status_code): never
+    {
+        http_response_code($http_status_code);
+        header_wrapper('Content-Type: text/plain; charset=UTF-8');
+        echo $message;
         exit_wrapper();
     }
 
@@ -267,19 +134,19 @@ class DonneesFormulaireControler extends PastellControler
     {
         $getInfo = $this->getGetInfo();
         $id_e = $getInfo->getInt('id_e');
-        $id_d = $getInfo->get('id_d');
-        $id_ce = $getInfo->get('id_ce');
-        $field = $getInfo->get('field');
+        $id_d = (string) $getInfo->get('id_d');
+        $id_ce = $getInfo->getInt('id_ce');
+        $field = (string) $getInfo->get('field');
         $num = $getInfo->getInt('num');
 
-        $this->verifDroitLectureOnDocumentOrConnecteur($id_e, $id_d, $id_ce);
+        $this->checkDroit($id_e, $id_d, $id_ce, DroitType::LECTURE);
 
         try {
-            $visionneuseFactory = $this->getObjectInstancier()->getInstance(ViewerFactory::class);
-            if ($id_d) {
-                $visionneuseFactory->display($id_d, $field, $num);
+            $viewerFactory = $this->getInstance(ViewerFactory::class);
+            if ($id_d !== '') {
+                $viewerFactory->display($id_d, $field, $num);
             } else {
-                $visionneuseFactory->displayConnecteur($id_ce, $field, $num);
+                $viewerFactory->displayConnecteur($id_ce, $field, $num);
             }
         } catch (Exception $e) {
             echo 'Une erreur est survenue : ' . $e->getMessage();

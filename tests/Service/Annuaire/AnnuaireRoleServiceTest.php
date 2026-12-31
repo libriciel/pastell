@@ -157,4 +157,41 @@ final class AnnuaireRoleServiceTest extends PastellTestCase
             )
         );
     }
+
+    public function testListRolesWithUsers(): void
+    {
+        $this->getAnnuaireRoleSQL()->add('admin - Bourg-en-Bresse', self::ID_E, self::ID_E, 'admin');
+
+        $role_list = $this->getAnnuaireRoleService()->listRolesWithUsers(self::ID_E);
+
+        self::assertCount(1, $role_list);
+        self::assertNotEmpty($role_list[0]['utilisateur']);
+    }
+
+    public function testListInheritedRolesUsers(): void
+    {
+        $id_r = (int)$this->getAnnuaireRoleSQL()->add('admin - Bourg-en-Bresse', self::ID_E, self::ID_E, 'admin');
+        $this->getAnnuaireRoleSQL()->partage($id_r);
+
+        $role_list = $this->getAnnuaireRoleService()->listInheritedRolesWithUsers(self::ID_E_CHILD);
+
+        self::assertCount(1, $role_list);
+        self::assertSame('Bourg-en-Bresse', $role_list[0]['denomination']);
+        self::assertArrayHasKey('utilisateur', $role_list[0]);
+    }
+
+    public function testSearchRoleLabels(): void
+    {
+        $id_r = (int)$this->getAnnuaireRoleSQL()->add('admin - Bourg-en-Bresse', self::ID_E, self::ID_E, 'admin');
+        $this->getAnnuaireRoleSQL()->partage($id_r);
+
+        self::assertSame(
+            ['role: "admin - Bourg-en-Bresse"'],
+            $this->getAnnuaireRoleService()->searchRoleLabels(self::ID_E, 'adm')
+        );
+        self::assertSame(
+            ['rôle hérité de Bourg-en-Bresse: "admin - Bourg-en-Bresse"'],
+            $this->getAnnuaireRoleService()->searchInheritedRoleLabels(self::ID_E_CHILD, 'adm')
+        );
+    }
 }

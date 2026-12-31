@@ -29,7 +29,7 @@ class UtilisateurControlerTest extends ControlerTestCase
             'password2' => $password,
             'nom' => 'baz',
             'prenom' => 'buz',
-            'email' => 'boz@byz.fr',
+            'email' => 'boz@example.invalid',
         ]);
 
         try {
@@ -39,7 +39,7 @@ class UtilisateurControlerTest extends ControlerTestCase
         }
 
         $utilisateurSQL = $this->getObjectInstancier()->getInstance(UtilisateurSQL::class);
-        static::assertEquals('boz@byz.fr', $utilisateurSQL->getInfo(3)['email']);
+        static::assertEquals('boz@example.invalid', $utilisateurSQL->getInfo(3)['email']);
         // Password cannot be set with web controller
         static::assertFalse(
             $this->getObjectInstancier()->getInstance(UserPasswordService::class)->verifyPassword(3, $password)
@@ -160,6 +160,21 @@ class UtilisateurControlerTest extends ControlerTestCase
         }
     }
 
+    public function testAddTokenWithoutName(): void
+    {
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('Le nom du token est obligatoire');
+        $this->getUtilisateurControler()->doAddTokenAction();
+    }
+
+    public function testAddTokenWithPastDate(): void
+    {
+        $this->setPostInfo(['name' => 'token', 'expiration' => '2022-04-23']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage("La date d'expiration est antérieure à la date d'aujourd'hui");
+        $this->getUtilisateurControler()->doAddTokenAction();
+    }
+
     public function testDeleteToken(): void
     {
         $userTokenService = $this->getObjectInstancier()->getInstance(UserTokenService::class);
@@ -210,7 +225,7 @@ class UtilisateurControlerTest extends ControlerTestCase
         $id_e2 = $entiteCreationService->create('entite2', '000000000');
         $userCreationService = $this->getObjectInstancier()->getInstance(UserCreationService::class);
         $this->api_user_id = $userCreationService->createAPI('api_user', $id_e1, 'api', 'user');
-        $this->admin_inf = $userCreationService->create('admin_inferieur', 'admin@gmail.com', 'admin', 'admin', $id_e2);
+        $this->admin_inf = $userCreationService->create('admin_inferieur', 'admin@example.invalid', 'admin', 'admin', $id_e2);
         $utilisateurRoleService = $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class);
         $utilisateurRoleService->addRole($this->admin_inf, 'admin', $id_e2);
         $this->userTokenService = $this->getObjectInstancier()->getInstance(UserTokenService::class);
@@ -245,6 +260,7 @@ class UtilisateurControlerTest extends ControlerTestCase
     {
         $this->setUpRemoteToken();
         $this->setGetInfo(['id_u' => $this->api_user_id]);
+        $this->setPostInfo(['name' => 'token']);
         try {
             $this->getUtilisateurControler()->doAddTokenAction();
         } catch (Exception $e) {
@@ -355,6 +371,165 @@ class UtilisateurControlerTest extends ControlerTestCase
         }
     }
 
+    public function testDeleteRoleUnknownRole(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => 'foo',
+            'id_e' => 1,
+        ]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage("Le role spécifié n'existe pas {role=foo}");
+        $this->getUtilisateurControler()->supprimeRoleAction();
+    }
+
+    public function testDeleteRoleEmpty(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => '',
+            'id_e' => 1,
+        ]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('Veuillez sélectionner un rôle');
+        $this->getUtilisateurControler()->supprimeRoleAction();
+    }
+
+    public function testAddRole(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => 'autre',
+            'id_e' => 1,
+        ]);
+        try {
+            $this->getUtilisateurControler()->ajoutRoleAction();
+        } catch (LastMessageException $e) {
+            self::assertStringContainsString("a été attribué à l'utilisateur", $e->getMessage());
+        }
+        self::assertTrue(
+            $this->getObjectInstancier()->getInstance(UtilisateurRoleService::class)->hasRole(2, 'autre', 1)
+        );
+    }
+
+    public function testAddRoleEmpty(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => '',
+            'id_e' => 1,
+        ]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('Veuillez sélectionner un rôle');
+        $this->getUtilisateurControler()->ajoutRoleAction();
+    }
+
+    public function testAddRoleAlreadyGranted(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => 'admin',
+            'id_e' => 1,
+        ]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage("Ce droit a déjà été attribué à l'utilisateur");
+        $this->getUtilisateurControler()->ajoutRoleAction();
+    }
+
+    public function testAddRoleUnknownUser(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 42,
+            'role' => 'admin',
+            'id_e' => 1,
+        ]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage("L'utilisateur n'existe pas : {id_u=42}");
+        $this->getUtilisateurControler()->ajoutRoleAction();
+    }
+
+    public function testAddRoleWithoutDroit(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => 'admin',
+            'id_e' => 1,
+        ]);
+        $controller = $this->getUtilisateurControler();
+        $this->authenticateNewUserWithPermission([
+            DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::EDITION),
+        ]);
+
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('(1:utilisateur:edition)');
+        $controller->ajoutRoleAction();
+    }
+
+    public function testAddRoleNotDelegable(): void
+    {
+        $this->setPostInfo([
+            'id_u' => 2,
+            'role' => 'admin',
+            'id_e' => 1,
+        ]);
+        $controller = $this->getUtilisateurControler();
+        $this->authenticateNewUserWithPermission([
+            DroitService::getDroitFor(DroitService::DROIT_UTILISATEUR, DroitType::EDITION),
+        ]);
+
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessage('Vous ne pouvez pas attribuer le rôle admin');
+        $controller->ajoutRoleAction();
+    }
+
+    public function testDetailRoleEntityTree(): void
+    {
+        $controller = $this->getUtilisateurControler();
+        $id_u = $this->authenticateNewUserWithPermission([
+            DroitService::getDroitFor(DroitService::DROIT_UTILISATEUR, DroitType::LECTURE),
+            DroitService::getDroitFor(DroitService::DROIT_UTILISATEUR, DroitType::EDITION),
+        ]);
+
+        $this->displayDetail($controller, $id_u);
+
+        self::assertSame([1, 2], $this->getTreeEntityIds($controller->getViewParameterByKey('tree')));
+    }
+
+    public function testDetailRoleTreeWithoutDroit(): void
+    {
+        $controller = $this->getUtilisateurControler();
+        $id_u = $this->authenticateNewUserWithPermission([
+            DroitService::getDroitFor(DroitService::DROIT_UTILISATEUR, DroitType::LECTURE),
+            DroitService::getDroitFor(DroitService::DROIT_ENTITE, DroitType::EDITION),
+        ]);
+
+        $this->displayDetail($controller, $id_u);
+
+        self::assertSame([], $this->getTreeEntityIds($controller->getViewParameterByKey('tree')));
+        self::assertSame([1, 2], array_column($controller->getViewParameterByKey('arbre'), 'id_e'));
+    }
+
+    private function displayDetail(UtilisateurControler $controller, int $id_u): void
+    {
+        $controller->setGetInfo(new Recuperateur(['id_u' => $id_u]));
+        \ob_start();
+        $controller->detailAction();
+        \ob_get_clean();
+    }
+
+    private function getTreeEntityIds(string $tree): array
+    {
+        $entity_id_list = [];
+        $node_list = \json_decode($tree, true, flags: \JSON_THROW_ON_ERROR);
+        while ($node_list) {
+            $node = array_shift($node_list);
+            $entity_id_list[] = (int)$node['value'];
+            array_push($node_list, ...($node['children'] ?? []));
+        }
+        sort($entity_id_list);
+        return $entity_id_list;
+    }
+
     /**
      * @throws UnrecoverableException
      * @throws NotFoundException
@@ -368,7 +543,7 @@ class UtilisateurControlerTest extends ControlerTestCase
         ]);
         $controller = $this->getUtilisateurControler();
         $user = $this->getObjectInstancier()->getInstance(UserCreationService::class)
-            ->create('tester', 'tester@example.org', 'tester', 'tester');
+            ->create('tester', 'tester@example.invalid', 'tester', 'tester');
         $this->getObjectInstancier()->getInstance(RoleSQL::class)
             ->insert('entiteLectureEdition', 'Droit utilisateur');
         $this->getObjectInstancier()->getInstance(RoleService::class)
@@ -428,7 +603,7 @@ class UtilisateurControlerTest extends ControlerTestCase
             'password' => 'D@iw3DDf41Nl$DXzMJL!Uc2Yo',
             'nom' => 'baz',
             'prenom' => 'buz',
-            'email' => 'boz@byz.fr'
+            'email' => 'boz@example.invalid'
         ]);
         try {
             $this->getUtilisateurControler()->doEditionAction();
@@ -443,7 +618,7 @@ class UtilisateurControlerTest extends ControlerTestCase
             'login' => 'foo',
             'nom' => 'baz',
             'prenom' => 'buz',
-            'email' => 'boz@byz.fr'
+            'email' => 'boz@example.invalid'
         ]);
         try {
             $this->getUtilisateurControler()->doEditionAction();
@@ -705,5 +880,24 @@ class UtilisateurControlerTest extends ControlerTestCase
             1,
             $this->getObjectInstancier()->getInstance(DocumentSQL::class)->getAllIdByType('changement-email')
         );
+    }
+
+    /**
+     * @throws ConflictException
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
+     */
+    public function testModifEmailEscapesInput(): void
+    {
+        unset($_SESSION[LastMessage::DEFAULT_SESSION_KEY]);
+        $_SESSION[LastError::DEFAULT_SESSION_KEY] = 'Erreur';
+        $_SESSION['last_post'] = ['email' => "'><script>alert(1)</script>"];
+        $utilisateurControler = $this->getUtilisateurControler();
+        $this->authenticateNewUserWithPermission(['entite:lecture']);
+
+        $this->expectOutputRegex("/value='&#039;&gt;&lt;script&gt;/");
+        $utilisateurControler->modifEmailAction();
     }
 }

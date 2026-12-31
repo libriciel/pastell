@@ -126,4 +126,11 @@ final class FluxInheritanceServiceTest extends PastellTestCase
         $this->getFluxInheritanceService()->toggleInheritance(2, 'actes-generique');
         self::assertFalse($this->getFluxInheritanceService()->getConnecteurId(2, 'actes-generique', 'signature'));
     }
+
+    public function testHasInheritanceAllFlux(): void
+    {
+        self::assertFalse($this->getFluxInheritanceService()->hasInheritanceAllFlux(2));
+        $this->getFluxInheritanceService()->setInheritanceAllFlux(2);
+        self::assertTrue($this->getFluxInheritanceService()->hasInheritanceAllFlux(2));
+    }
 }
