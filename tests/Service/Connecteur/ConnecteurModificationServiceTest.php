@@ -7,6 +7,7 @@ use Exception;
 use Pastell\Service\Connecteur\ConnecteurActionService;
 use Pastell\Service\Connecteur\ConnecteurModificationService;
 use PastellTestCase;
+use UnrecoverableException;
 
 class ConnecteurModificationServiceTest extends PastellTestCase
 {
@@ -85,5 +86,16 @@ class ConnecteurModificationServiceTest extends PastellTestCase
 
         $connecteur_action_list = $this->getConnecteurActionService()->getByIdCe($id_ce);
         self::assertSame('Libellé modifié', $connecteur_action_list[0]['message']);
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testEditEmptyLibelle(): void
+    {
+        $this->expectException(UnrecoverableException::class);
+        $this->expectExceptionMessage('Le libellé est obligatoire.');
+        $this->getObjectInstancier()->getInstance(ConnecteurModificationService::class)
+            ->editConnecteurLibelle(12, '');
     }
 }

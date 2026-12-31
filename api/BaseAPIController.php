@@ -1,5 +1,8 @@
 <?php
 
+use Pastell\File\Chunk\ChunkUploadStatus;
+use Pastell\Service\DonneesFormulaire\DonneesFormulaireChunkUploadResult;
+use Pastell\Service\DonneesFormulaire\OnChangeActionResult;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Utilities\FileName;
@@ -7,6 +10,7 @@ use Pastell\Utilities\FileName;
 abstract class BaseAPIController
 {
     public const string RESULT_OK = 'ok';
+    protected const string ONCHANGE_ERROR_LIST_KEY = 'onchange_error_list';
 
     private $id_u;
     private array $request = [];
@@ -123,6 +127,83 @@ abstract class BaseAPIController
 
     /**
      * @throws BadRequestException
+     */
+    protected function getIntFromQueryArgs(int $place_number): int
+    {
+        $query_arg = (string)$this->getFromQueryArgs($place_number);
+        if ($query_arg === '') {
+            return 0;
+        }
+        if (!\ctype_digit($query_arg)) {
+            throw new BadRequestException("La valeur « $query_arg » doit être un nombre entier");
+        }
+        return (int)$query_arg;
+    }
+
+    /**
+     * @throws BadRequestException
+     */
+    protected function getStringFromRequest(string $key): string
+    {
+        $request_value = $this->getFromRequest($key, '');
+        if (!\is_scalar($request_value)) {
+            throw new BadRequestException("Le paramètre $key doit être une chaîne de caractères");
+        }
+        return (string)$request_value;
+    }
+
+    /**
+     * @throws BadRequestException
+     */
+    protected function getArrayFromRequest(string $key): array
+    {
+        $request_value = $this->getFromRequest($key, []);
+        if (!\is_array($request_value)) {
+            throw new BadRequestException("Le paramètre $key doit être un tableau");
+        }
+        return $request_value;
+    }
+
+    /**
+     * @throws BadRequestException
+     */
+    protected function getChunkUploadResponse(
+        DonneesFormulaireChunkUploadResult $donneesFormulaireChunkUploadResult,
+    ): array {
+        $chunkUploadStatus = $donneesFormulaireChunkUploadResult->chunkUploadStatus;
+        if ($chunkUploadStatus === ChunkUploadStatus::CHUNK_INVALID) {
+            throw new BadRequestException('Morceau de fichier invalide');
+        }
+        if ($chunkUploadStatus === ChunkUploadStatus::FILE_COMPLETE) {
+            header_wrapper('HTTP/1.1 201 Created');
+            return [
+                'result' => 'success',
+                'message' => 'File uploaded',
+                self::ONCHANGE_ERROR_LIST_KEY => $this->getOnChangeErrorList(
+                    $donneesFormulaireChunkUploadResult->on_change_action_result_list
+                ),
+            ];
+        }
+        header_wrapper('HTTP/1.1 200 Ok');
+        return ['result' => 'success', 'message' => 'Chunk uploaded'];
+    }
+
+    /**
+     * @param OnChangeActionResult[] $on_change_action_result_list
+     */
+    protected function getOnChangeErrorList(array $on_change_action_result_list): array
+    {
+        $onchange_error_list = [];
+        foreach ($on_change_action_result_list as $onChangeActionResult) {
+            if (!$onChangeActionResult->success) {
+                $onchange_error_list[] = $onChangeActionResult->message;
+            }
+        }
+        return $onchange_error_list;
+    }
+
+    /**
+     * @throws BadRequestException
      * @throws JsonException
      * @todo v6: refuse a file name containing a path instead of truncating it.
      */
@@ -135,8 +216,7 @@ abstract class BaseAPIController
         if (!\is_string($file_name)) {
             throw new BadRequestException('Le paramètre file_name doit être une chaîne de caractères');
         }
-        $path_parts = \explode('/', \str_replace('\\', '/', $file_name));
-        $base_name = \end($path_parts);
+        $base_name = FileName::getBaseName($file_name);
         if (!FileName::isPlainName($base_name)) {
             throw new BadRequestException(
                 'Le paramètre file_name doit être un nom de fichier : '

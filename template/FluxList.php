@@ -1,9 +1,11 @@
 <?php
 
+use Pastell\Service\Connecteur\FluxInheritanceService;
+
 /**
  * @var Gabarit $this
  * @var array $flux_list
- * @var array $possibleFluxList
+ * @var array $possible_pack_list
  * @var int $id_e_mere
  * @var array $all_herited
  * @var int $id_e
@@ -19,7 +21,7 @@
                     <form action='<?php $this->url("Flux/toogleHeritage"); ?>' method='post' >
                         <?php $this->displayCSRFInput(); ?>
                         <input type='hidden' name='id_e' value='<?php echo $id_e ?>' />
-                        <input type='hidden' name='flux' value='<?php echo FluxEntiteHeritageSQL::ALL_FLUX?>' />
+                        <input type='hidden' name='flux' value='<?php echo FluxInheritanceService::ALL_FLUX?>' />
                         <?php if ($all_herited) :?>
                             <em>Tous les types de dossier sont hérités de la mère</em>
                             <?php if ($connecteur_edition) : ?>
@@ -81,11 +83,11 @@
                     </th>
                     <td>
                         <select name="flux" id="module_type" class="select2_type_dossier form-select col-md-3">
-                            <?php foreach ($possibleFluxList as $fluxType => $fluxByType) : ?>
-                                <optgroup label="<?php hecho($fluxType) ?>">
-                                <?php foreach ($fluxByType as $fluxId => $fluxNom) : ?>
-                                    <option value="<?php hecho($fluxId); ?>">
-                                        <?php hecho($fluxNom); ?>
+                            <?php foreach ($possible_pack_list as $type => $possible_flux_list) : ?>
+                                <optgroup label="<?php hecho($type) ?>">
+                                <?php foreach ($possible_flux_list as $flux_id => $flux_info) : ?>
+                                    <option value="<?php hecho($flux_id); ?>">
+                                        <?php hecho($flux_info['nom']); ?>
                                     </option>
                                 <?php endforeach ?>
                                 </optgroup>

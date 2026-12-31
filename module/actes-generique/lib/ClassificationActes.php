@@ -3,7 +3,6 @@
 class ClassificationActes
 {
     private $filePath;
-    private $link;
 
     public function __construct($filePath)
     {
@@ -61,10 +60,8 @@ class ClassificationActes
         return $result;
     }
 
-
-    public function affiche($link)
+    public function affiche()
     {
-        $this->link = $link;
         $actes = $this->getActes();
         ?>
          <script>
@@ -91,9 +88,14 @@ class ClassificationActes
             ?>
             <li>
                 <?php if ($niveau == 1) : ?>
-                    <b><?php echo $libelle; ?></b>
+                    <b><?php hecho($libelle); ?></b>
                 <?php else : ?>
-                    <a href='<?php echo $this->link?>&classif=<?php echo $classif . $matiere1['CodeMatiere'] . ' ' . $matiere1['Libelle'] ?>'><?php echo $libelle; ?></a>
+                    <button
+                        type='submit'
+                        class='btn btn-link p-0 text-left'
+                        name='classif'
+                        value='<?php hecho($classif . $matiere1['CodeMatiere'] . ' ' . $matiere1['Libelle']); ?>'
+                    ><?php hecho($libelle); ?></button>
                 <?php endif;?>
                 
                 <?php $this->afficheInternal($matiere1, $niveau + 1, $classif . $matiere1['CodeMatiere'] . "."); ?>

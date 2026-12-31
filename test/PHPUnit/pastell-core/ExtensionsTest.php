@@ -225,4 +225,10 @@ class ExtensionsTest extends PastellTestCase
 
         static::assertFalse($path);
     }
+
+    public function testGetExtensionInfo(): void
+    {
+        self::assertSame($this->getExtensionTestPath(), $this->getExtensionsTest()->getExtensionInfo(42)['path']);
+        self::assertNull($this->getExtensions([])->getExtensionInfo(42));
+    }
 }

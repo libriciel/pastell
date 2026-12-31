@@ -1,6 +1,9 @@
 <?php
 
-use Mailsec\MailsecManager;
+use Libriciel\OfficeClients\Fusion\Exception\InvalidTemplateException;
+use Mailsec\Exception\InvalidKeyException;
+use Mailsec\Exception\UnavailableMailException;
+use Pastell\Service\Mailsec\MailsecReceiptService;
 
 class MailsecRenvoyer extends ConnecteurTypeActionExecutor
 {
@@ -15,9 +18,9 @@ class MailsecRenvoyer extends ConnecteurTypeActionExecutor
         return $connector;
     }
 
-    private function getMailsecManager(): MailsecManager
+    private function getMailsecReceiptService(): MailsecReceiptService
     {
-        return $this->objectInstancier->getInstance(MailsecManager::class);
+        return $this->objectInstancier->getInstance(MailsecReceiptService::class);
     }
 
     /**
@@ -26,6 +29,9 @@ class MailsecRenvoyer extends ConnecteurTypeActionExecutor
      * @throws UnrecoverableException
      * @throws Throwable
      * @throws Exception
+     * @throws InvalidKeyException
+     * @throws UnavailableMailException
+     * @throws InvalidTemplateException
      */
     public function go()
     {
@@ -39,7 +45,7 @@ class MailsecRenvoyer extends ConnecteurTypeActionExecutor
             $this->getMailSecConnecteur()->resendUnopenedEmails($this->id_e, $this->id_d);
             $this->addActionOK("Un email a été renvoyé à tous les destinataires n'ayant pas ouvert le précédent");
         }
-        $this->getMailsecManager()->updateReceipt($this->id_d);
+        $this->getMailsecReceiptService()->updateReceipt($this->id_d);
         return true;
     }
 }

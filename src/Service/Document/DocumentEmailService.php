@@ -80,6 +80,18 @@ class DocumentEmailService
         return $recipient_list;
     }
 
+    public function getRecipientsWithoutKey(string $id_d): array
+    {
+        $recipient_list = $this->documentEmailSQL->getAllByDocument($id_d);
+        foreach ($recipient_list as $i => $recipient_info) {
+            if ($recipient_info['last_error'] !== null) {
+                $recipient_list[$i]['last_error'] = $this->getLastErrorWithoutKey($recipient_info);
+            }
+            unset($recipient_list[$i]['key']);
+        }
+        return $recipient_list;
+    }
+
     public function getRecipient(int $id_de): ?array
     {
         return $this->documentEmailSQL->getById($id_de);

@@ -69,6 +69,27 @@ class FluxControlerTest extends ControlerTestCase
     }
 
     /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws NotFoundException
+     */
+    public function testEditionEscapesFlux(): void
+    {
+        $this->getObjectInstancier()->getInstance(ConnecteurEntiteSQL::class)->addConnecteur(
+            1,
+            'mailsec',
+            'mailsec',
+            'mailsec-test',
+            0
+        );
+        $this->setGetInfo(['id_e' => 1, 'flux' => "'><b>", 'type' => 'mailsec']);
+        $this->expectOutputRegex(
+            "#flux=&\#039;&gt;&lt;b&gt;'>.*name='flux' value='&\#039;&gt;&lt;b&gt;'#s"
+        );
+        $this->fluxControler->editionAction();
+    }
+
+    /**
      * @throws NotFoundException
      */
     public function testEditionActionSelection()

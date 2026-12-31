@@ -23,6 +23,19 @@ class AideControlerTest extends ControlerTestCase
     /**
      * @throws NotFoundException
      */
+    public function testAproposVersion(): void
+    {
+        $version = $this->getObjectInstancier()
+            ->getInstance(ManifestFactory::class)
+            ->getPastellManifest()
+            ->getVersion();
+        $this->expectOutputRegex('#<th class="w140">Version</th>\s*<td>' . preg_quote($version, '#') . '</td>#');
+        $this->aideControler->AProposAction();
+    }
+
+    /**
+     * @throws NotFoundException
+     */
     public function testRGPD()
     {
         $this->expectOutputRegex("#<h2>RESPONSABLE DU TRAITEMENT</h2>#");

@@ -117,14 +117,14 @@
                     <th>Description</th>
                     <td>
                         <input class="form-control col-md-4" type='text' name='description'
-                               value='<?php echo $this->getLastError()->getLastInput('description'); ?>'/>
+                               value='<?php hecho($this->getLastError()->getLastInput('description')); ?>'/>
                     </td>
                 </tr>
                 <tr>
                     <th>Email</th>
                     <td>
                         <input class="form-control col-md-4" type='text' name='email'
-                               value='<?php echo $this->getLastError()->getLastInput('email'); ?>'/>
+                               value='<?php hecho($this->getLastError()->getLastInput('email')); ?>'/>
                     </td>
                 </tr>
 

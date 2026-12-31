@@ -7,6 +7,8 @@ use ParagonIE\Halite\Alerts\InvalidMessage;
 use ParagonIE\Halite\Alerts\InvalidSalt;
 use ParagonIE\Halite\Alerts\InvalidType;
 use Pastell\Service\Connecteur\ConnecteurActionService;
+use Pastell\Service\Connecteur\ConnecteurInfoService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
 
 class ConnecteurControlerTest extends ControlerTestCase
@@ -199,5 +201,186 @@ class ConnecteurControlerTest extends ControlerTestCase
         $this->expectExceptionMessageMatches("/Le champ unknown_field n'existe pas/");
 
         $this->connecteurControler->externalDataAction();
+    }
+
+    /**
+     * @throws LastErrorException
+     */
+    public function testDoEditionLibelle(): void
+    {
+        $this->setPostInfo(['id_ce' => 11, 'libelle' => 'foo']);
+        try {
+            $this->connecteurControler->doEditionLibelleAction();
+        } catch (LastMessageException $e) {
+            self::assertStringEndsWith('Le connecteur « foo » a été modifié.', $e->getMessage());
+        }
+        self::assertSame(
+            'foo',
+            $this->getObjectInstancier()->getInstance(ConnecteurInfoService::class)->getInfo(11)['libelle']
+        );
+    }
+
+    /**
+     * @throws LastMessageException
+     */
+    public function testDoEditionLibelleEmpty(): void
+    {
+        $this->setPostInfo(['id_ce' => 11, 'libelle' => '']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches('/Le libellé est obligatoire./');
+        $this->connecteurControler->doEditionLibelleAction();
+    }
+
+    /**
+     * @throws LastErrorException
+     */
+    public function testDoDelete(): void
+    {
+        $id_ce = (int)$this->createConnector('test', 'to_delete')['id_ce'];
+        $this->setPostInfo(['id_ce' => $id_ce]);
+        try {
+            $this->connecteurControler->doDeleteAction();
+        } catch (LastMessageException $e) {
+            self::assertStringEndsWith('Le connecteur « to_delete » a été supprimé.', $e->getMessage());
+        }
+        self::assertNull($this->getObjectInstancier()->getInstance(ConnecteurInfoService::class)->getInfo($id_ce));
+    }
+
+    /**
+     * @throws LastMessageException
+     * @throws Exception
+     */
+    public function testRecupFileNotFound(): void
+    {
+        $this->setGetInfo(['id_ce' => 12, 'field' => 'champs5', 'num' => 0]);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches("/Ce fichier n'existe pas/");
+        $this->connecteurControler->recupFileAction();
+    }
+
+    /**
+     * @throws LastMessageException
+     * @throws Exception
+     */
+    public function testDoNewRootWithoutDroit(): void
+    {
+        $this->authenticateNewUserWithPermission(['connecteur:edition']);
+        $this->setPostInfo(['id_e' => 0, 'global' => 1, 'id_connecteur' => 'test', 'libelle' => 'foo']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches("/Vous n'avez pas les droits nécessaires/");
+        $this->connecteurControler->doNewAction();
+    }
+
+    /**
+     * @throws LastMessageException
+     */
+    public function testDoNewWithoutLibelle(): void
+    {
+        $this->setPostInfo(['id_e' => self::ID_E_COL, 'global' => 0, 'id_connecteur' => 'test', 'libelle' => '']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches('/Le libellé est obligatoire./');
+        $this->connecteurControler->doNewAction();
+    }
+
+    /**
+     * @throws LastErrorException
+     */
+    public function testAction(): void
+    {
+        $this->setPostInfo(['id_ce' => 12, 'action' => 'ok']);
+        $this->expectException(LastMessageException::class);
+        $this->expectExceptionMessageMatches('/OK !/');
+        $this->connecteurControler->actionAction();
+    }
+
+    /**
+     * @throws LastMessageException
+     */
+    public function testActionFailed(): void
+    {
+        $this->setPostInfo(['id_ce' => 12, 'action' => 'fail']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches('/Fail !/');
+        $this->connecteurControler->actionAction();
+    }
+
+    /**
+     * @throws LastMessageException
+     */
+    public function testActionNotExists(): void
+    {
+        $this->setPostInfo(['id_ce' => 12, 'action' => 'foo']);
+        $this->expectException(LastErrorException::class);
+        $this->expectExceptionMessageMatches("/L'action foo n'existe pas/");
+        $this->connecteurControler->actionAction();
+    }
+
+    public static function externalDataActionProvider(): iterable
+    {
+        yield 'web' => ['doExternalDataAction'];
+        yield 'ajax' => ['doExternalDataApiAction'];
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function createGlobalPurgeConnector(): int
+    {
+        $id_ce = (int)$this->createConnector('purge', 'Purge', 0)['id_ce'];
+        $connecteurConfig = $this->getConnecteurFactory()->getConnecteurConfig($id_ce);
+        $connecteurConfig->setData('entity_id', (string)self::ID_E_COL);
+        $connecteurConfig->setData('entity_label', 'Bourg-en-Bresse');
+        return $id_ce;
+    }
+
+    /**
+     * @throws Exception
+     */
+    #[DataProvider('externalDataActionProvider')]
+    public function testExternalDataIsRefusedOnGet(string $action): void
+    {
+        $id_ce = $this->createGlobalPurgeConnector();
+        $params = ['id_ce' => $id_ce, 'field' => 'entity_label', 'entity_id' => 0];
+        $this->setGetInfo($params);
+        $this->setPostInfo($params);
+        $this->connecteurControler->setServerInfo(['REQUEST_METHOD' => 'GET']);
+
+        $message = '';
+        ob_start();
+        try {
+            $this->connecteurControler->$action();
+        } catch (Exception $e) {
+            $message = $e->getMessage();
+        } finally {
+            ob_end_clean();
+        }
+
+        $connecteurConfig = $this->getConnecteurFactory()->getConnecteurConfig($id_ce);
+        static::assertSame((string)self::ID_E_COL, (string)$connecteurConfig->get('entity_id'));
+        static::assertSame('Bourg-en-Bresse', $connecteurConfig->get('entity_label'));
+        static::assertStringContainsString("Cette action n'est possible que depuis le formulaire", $message);
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testExternalDataIsSavedOnPost(): void
+    {
+        $id_ce = $this->createGlobalPurgeConnector();
+        $params = ['id_ce' => $id_ce, 'field' => 'entity_label', 'entity_id' => self::ID_E_SERVICE];
+        $_POST = $params;
+        $this->setPostInfo($params);
+        $this->connecteurControler->setServerInfo(['REQUEST_METHOD' => 'POST']);
+
+        try {
+            $this->connecteurControler->doExternalDataApiAction();
+        } finally {
+            $_POST = [];
+        }
+
+        static::assertSame(
+            (string)self::ID_E_SERVICE,
+            (string)$this->getConnecteurFactory()->getConnecteurConfig($id_ce)->get('entity_id')
+        );
     }
 }

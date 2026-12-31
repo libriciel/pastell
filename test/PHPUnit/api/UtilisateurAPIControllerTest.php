@@ -205,6 +205,52 @@ class UtilisateurAPIControllerTest extends PastellTestCase
         );
     }
 
+    public function testEditByLogin(): void
+    {
+        $user_info = $this->getInternalAPI()->patch('/utilisateur', ['login' => 'admin', 'nom' => 'Dupont']);
+        self::assertSame('1', $user_info['id_u']);
+        self::assertSame('admin', $user_info['login']);
+        self::assertSame('Dupont', $user_info['nom']);
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConflictException
+     */
+    public function testEditApiByLogin(): void
+    {
+        $id_u = $this->createApiUser();
+        $user_info = $this->getInternalAPI()->patch('/utilisateur', ['login' => 'api-bot', 'nom' => 'Robot']);
+        self::assertSame((string)$id_u, $user_info['id_u']);
+        self::assertSame('api-bot', $user_info['login']);
+        self::assertSame('Robot', $user_info['nom']);
+        self::assertSame('', $user_info['email']);
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConflictException
+     */
+    public function testEditApiUser(): void
+    {
+        $id_u = $this->createApiUser();
+        $info = $this->getInternalAPI()->patch("/utilisateur/$id_u", ['login' => 'api-bot-2']);
+        self::assertSame('api-bot-2', $info['login']);
+        self::assertSame('', $info['email']);
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConflictException
+     */
+    public function testPatchIgnoresIsApi(): void
+    {
+        $id_u = $this->createApiUser();
+        $info = $this->getInternalAPI()->patch("/utilisateur/$id_u", ['login' => 'api-bot-2', 'is_api' => 0]);
+        self::assertSame('api-bot-2', $info['login']);
+        self::assertSame('', $info['email']);
+    }
+
     public function testEditEntiteDeBase(): void
     {
         $info = $this->getInternalAPI()->patch('/utilisateur/1', ['id_e' => '2']);

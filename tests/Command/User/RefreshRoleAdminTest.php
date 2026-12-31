@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Pastell\Tests\Command\User;
 
-use AdminControler;
 use Pastell\Command\User\RefreshRoleAdmin;
+use Pastell\Service\Utilisateur\AdminUserService;
 use PastellTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -17,7 +17,7 @@ class RefreshRoleAdminTest extends PastellTestCase
     {
         parent::setUp();
         $command = new RefreshRoleAdmin(
-            $this->getObjectInstancier()->getInstance(AdminControler::class),
+            $this->getObjectInstancier()->getInstance(AdminUserService::class),
         );
         $this->commandTester = new CommandTester($command);
     }

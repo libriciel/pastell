@@ -47,7 +47,7 @@
                         <?php if ($connecteur_info['connecteur_info']['id_e'] != $id_e) : ?>
                             <em> de
                                 <a href='Entite/detail?id_e=<?php echo $connecteur_info['connecteur_info']['id_e'];?>'>
-                                    <?php echo $connecteur_info['connecteur_info']['denomination']; ?>
+                                    <?php hecho($connecteur_info['connecteur_info']['denomination']); ?>
                                 </a>
                             </em>
                         <?php endif;?>

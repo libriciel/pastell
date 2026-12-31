@@ -106,10 +106,11 @@ final class EntityHierarchyService
     private function collectChildren(int $id_e): array
     {
         $children = $this->entiteSQL->getFille($id_e);
+        $subtree_list = [$children];
         foreach ($children as $child_info) {
-            $children = array_merge($children, $this->collectChildren((int)$child_info['id_e']));
+            $subtree_list[] = $this->collectChildren((int)$child_info['id_e']);
         }
-        return $children;
+        return array_merge(...$subtree_list);
     }
 
     private function getStrictAncestors(int $id_e): array
@@ -117,5 +118,10 @@ final class EntityHierarchyService
         $ancestor_list = $this->entiteSQL->getAncetre($id_e);
         array_pop($ancestor_list);
         return $ancestor_list;
+    }
+
+    public function getChildren(int $id_e): array
+    {
+        return $this->entiteSQL->getFille($id_e);
     }
 }

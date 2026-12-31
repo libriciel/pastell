@@ -4,42 +4,48 @@ declare(strict_types=1);
 
 namespace Pastell\Tests\Service\Utilisateur;
 
-use Pastell\Mailer\Mailer;
+use Exception;
+use MailerTransportTestingTrait;
+use NotFoundException;
 use Pastell\Service\Utilisateur\PasswordResetMailService;
-use Pastell\Tests\MailerTransportTesting;
 use PastellTestCase;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use UtilisateurSQL;
 
-class PasswordResetMailServiceTest extends PastellTestCase
+final class PasswordResetMailServiceTest extends PastellTestCase
 {
+    use MailerTransportTestingTrait;
+
+    private function getPasswordResetMailService(): PasswordResetMailService
+    {
+        return $this->getObjectInstancier()->getInstance(PasswordResetMailService::class);
+    }
+
     /**
-     * @throws TransportExceptionInterface
+     * @throws Exception
      */
     public function testSendResetMail(): void
     {
-        $passwordResetMailService = $this->getObjectInstancier()->getInstance(PasswordResetMailService::class);
-        $pastellMailer = $this->getObjectInstancier()->getInstance(Mailer::class);
+        $this->setMailerTransportForTesting();
 
-        $mailerTransportTesting = new MailerTransportTesting();
-        $mailer = new \Symfony\Component\Mailer\Mailer($mailerTransportTesting);
-        $pastellMailer->setMailer($mailer);
+        $this->getPasswordResetMailService()->sendResetMail(self::ID_U_ADMIN);
 
-        $passwordResetMailService->sendResetMail(self::ID_U_ADMIN);
-
-        $sentMessage = $mailerTransportTesting->getSentMessage();
-        $messageString = $sentMessage->getMessage()->toString();
-
-        self::assertStringContainsString(
-            'Subject: [Pastell]',
-            $messageString
+        $this->assertMessageContainsString('Subject: [Pastell]');
+        $this->assertMessageContainsString('To: eric@sigmalis.com');
+        $this->assertMessageContainsString('From: Pastell <test@libriciel.invalid>');
+        $this->assertMessageContainsString('mail_verif=3D');
+        $this->assertMessageContainsString('<strong>admin</strong>');
+        self::assertNotEmpty(
+            $this->getObjectInstancier()->getInstance(UtilisateurSQL::class)
+                ->getInfo(self::ID_U_ADMIN)['mail_verif_password']
         );
-        self::assertStringContainsString(
-            '/Connexion/changementMdp?mail_verif=',
-            $messageString
-        );
-        self::assertStringContainsString(
-            '<strong>admin</strong>',
-            $messageString
-        );
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testSendResetMailUnknownUser(): void
+    {
+        $this->expectException(NotFoundException::class);
+        $this->getPasswordResetMailService()->sendResetMail(999);
     }
 }

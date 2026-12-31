@@ -4,9 +4,9 @@ use Pastell\File\Chunk\ChunkRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Pastell\Service\Document\DocumentEmailRecipientType;
 use Pastell\Service\Document\DocumentEmailService;
+use Pastell\Service\Mailsec\MailsecResponseService;
 use Pastell\Service\Utilisateur\UserCreationService;
 use Pastell\Service\Utilisateur\UtilisateurRoleService;
-use Mailsec\MailsecManager;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Utilisateur\RoleService;
@@ -147,6 +147,33 @@ class DocumentAPIControllerTest extends PastellTestCase
         $this->assertEquals('foo', $info['data']['test_external_data']);
     }
 
+    public function testExternalDataPassesField(): void
+    {
+        $id_d = $this->createTestDocument();
+        $actionExecutorFactory = $this->createMock(ActionExecutorFactory::class);
+        $actionExecutorFactory->expects(self::once())
+            ->method('goChoice')
+            ->with(
+                1,
+                self::ID_U_ADMIN,
+                $id_d,
+                'test-external-data',
+                self::identicalTo(true),
+                self::identicalTo('test_external_data'),
+                0
+            );
+        $this->getObjectInstancier()->setInstance(ActionExecutorFactory::class, $actionExecutorFactory);
+        $this->getObjectInstancier()->setInstance(
+            DocumentAPIController::class,
+            $this->getObjectInstancier()->newInstance(DocumentAPIController::class)
+        );
+
+        $this->getInternalAPI()->patch(
+            "entite/1/document/$id_d/externalData/test_external_data",
+            ['choix' => 'foo']
+        );
+    }
+
     public function testPatchExternalDataFailed()
     {
         $id_d = $this->createTestDocument();
@@ -155,6 +182,20 @@ class DocumentAPIControllerTest extends PastellTestCase
         $this->getInternalAPI()->patch(
             "entite/1/document/$id_d/externalData/test_external_data_not_existing",
             ['choix' => 'foo']
+        );
+    }
+
+    public function testExternalDataNotModifiable(): void
+    {
+        $id_d = $this->createDocument('actes-generique')['id_d'];
+        $this->getObjectInstancier()->getInstance(ActionChange::class)
+            ->addAction($id_d, self::ID_E_COL, 0, 'send-tdt', 'test');
+
+        $this->expectException(ForbiddenException::class);
+        $this->expectExceptionMessage("L'action « modification »  n'est pas permise : ");
+        $this->getInternalAPI()->patch(
+            "entite/1/document/$id_d/externalData/type_piece",
+            ['type_pj' => '[]']
         );
     }
 
@@ -182,6 +223,33 @@ class DocumentAPIControllerTest extends PastellTestCase
         $id_d = $this->createTestDocument();
         $info = $this->sendFile($id_d);
         $this->assertEquals("toto.txt", $info['content']['data']['fichier'][0]);
+        self::assertSame([], $info['onchange_error_list']);
+    }
+
+    public function testSendFileUnknownField(): void
+    {
+        $id_d = $this->createTestDocument();
+
+        $info = $this->getInternalAPI()->post(
+            "entite/1/document/$id_d/file/inexistant",
+            ['file_name' => 'toto.txt', 'file_content' => 'xxxx']
+        );
+
+        self::assertSame(['toto.txt'], $info['content']['data']['inexistant']);
+    }
+
+    public function testSendFileOnChangeError(): void
+    {
+        $id_d = $this->createDocument('actes-automatique')['id_d'];
+
+        $info = $this->getInternalAPI()->post(
+            "entite/1/document/$id_d/file/arrete",
+            ['file_name' => 'toto.txt', 'file_content' => 'xxxx']
+        );
+
+        self::assertSame('toto.txt', $info['content']['data']['arrete'][0]);
+        self::assertCount(1, $info['onchange_error_list']);
+        self::assertStringStartsWith('Le document toto.txt est au format text/plain', $info['onchange_error_list'][0]);
     }
 
     public function testReceiveFile()
@@ -406,7 +474,7 @@ class DocumentAPIControllerTest extends PastellTestCase
         $mailSecInfo->id_e = self::ID_E_COL;
         $mailSecInfo->flux_reponse = 'mailsec-bidir-reponse';
         $mailSecInfo = $this->getObjectInstancier()
-            ->getInstance(MailsecManager::class)
+            ->getInstance(MailsecResponseService::class)
             ->createDocumentResponse($mailSecInfo);
         $id_d_reponse = $mailSecInfo->id_d_reponse;
 
@@ -769,9 +837,51 @@ class DocumentAPIControllerTest extends PastellTestCase
 
         $_SERVER['REQUEST_METHOD'] = 'POST';
         $_REQUEST['file_name'] = 'toto.txt';
+        $_REQUEST['chunk_number'] = 1;
+        $_REQUEST['total_chunks'] = 1;
+        $_REQUEST['total_size'] = 1;
+        $_FILES['file'] = [
+            'name' => 'chunk1',
+            'type' => 'text/plain',
+            'error' => UPLOAD_ERR_OK,
+            'size' => 1,
+            'tmp_name' => (new TmpFile())->copyToTmpDir(__DIR__ . '/fixtures/chunk1', 'chunk1'),
+        ];
         $this->expectException(ForbiddenException::class);
         $this->expectExceptionMessage("L'action « modification »  n'est pas permise");
-        $this->getInternalAPI()->post("entite/1/document/$documentId/chunk/arrete/0");
+        try {
+            $this->getInternalAPI()->post(
+                "entite/1/document/$documentId/chunk/arrete/0",
+                ['file_name' => 'toto.txt']
+            );
+        } finally {
+            unset($_FILES['file']);
+        }
+    }
+
+    public function testPostInvalidChunk(): void
+    {
+        $id_d = $this->createTestDocument();
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_REQUEST['file_name'] = 'toto.txt';
+        $_REQUEST['chunk_number'] = 1;
+        $_REQUEST['total_chunks'] = 1;
+        $_REQUEST['total_size'] = 1;
+        $_FILES['file'] = [
+            'name' => 'chunk1',
+            'type' => 'text/plain',
+            'error' => UPLOAD_ERR_PARTIAL,
+            'size' => 1,
+            'tmp_name' => '/nonexistent',
+        ];
+
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage('Morceau de fichier invalide');
+        try {
+            $this->getInternalAPI()->post("entite/1/document/$id_d/chunk/fichier/0", ['file_name' => 'toto.txt']);
+        } finally {
+            unset($_FILES['file']);
+        }
     }
 
     public static function fileNameWithPathProvider(): iterable
@@ -836,5 +946,69 @@ class DocumentAPIControllerTest extends PastellTestCase
             "entite/1/document/$id_d/file/fichier/0",
             ['file_name' => ['acte.pdf'], 'file_content' => 'xxxx']
         );
+    }
+
+    public static function invalidFileNumberProvider(): iterable
+    {
+        yield 'get' => ['get', '', NotFoundException::class];
+        yield 'receive' => ['get', '?receive=true', NotFoundException::class];
+        yield 'post' => ['post', '', BadRequestException::class];
+        yield 'delete' => ['delete', '', BadRequestException::class];
+    }
+
+    #[DataProvider('invalidFileNumberProvider')]
+    public function testInvalidFileNumber(string $method, string $query, string $exception_class): void
+    {
+        $id_d = $this->createTestDocument();
+        $this->sendFile($id_d);
+        $exception = null;
+        try {
+            $this->getInternalAPI()->$method(
+                "entite/1/document/$id_d/file/fichier/abc$query",
+                ['file_name' => 'other.txt', 'file_content' => 'other content']
+            );
+        } catch (Exception $exception) {
+        }
+        $file_info = $this->getInternalAPI()->get("entite/1/document/$id_d/file/fichier?receive=true");
+        self::assertSame(['file_name' => 'toto.txt', 'file_content' => 'xxxx'], $file_info);
+        self::assertInstanceOf($exception_class, $exception);
+    }
+
+    public static function invalidParameterProvider(): iterable
+    {
+        yield 'file_content' => ['file/fichier', ['file_name' => 'other.txt', 'file_content' => ['x']]];
+        yield 'action_params' => ['action/ok', ['action_params' => 'x']];
+        yield 'id_destinataire' => ['action/ok', ['id_destinataire' => 'x']];
+    }
+
+    #[DataProvider('invalidParameterProvider')]
+    public function testInvalidParameter(string $resource, array $request): void
+    {
+        $id_d = $this->createTestDocument();
+        $this->sendFile($id_d);
+        $exception = null;
+        try {
+            $this->getInternalAPI()->post("entite/1/document/$id_d/$resource", $request);
+        } catch (Exception $exception) {
+        }
+        $file_info = $this->getInternalAPI()->get("entite/1/document/$id_d/file/fichier?receive=true");
+        self::assertSame(['file_name' => 'toto.txt', 'file_content' => 'xxxx'], $file_info);
+        self::assertInstanceOf(BadRequestException::class, $exception);
+        self::assertStringStartsWith('Le paramètre ', $exception->getMessage());
+    }
+
+    public function testCreateInvalidType(): void
+    {
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage('Le paramètre type doit être une chaîne de caractères');
+        $this->getInternalAPI()->post('entite/1/document', ['type' => ['test']]);
+    }
+
+    public function testDeleteInvalidEntityId(): void
+    {
+        $id_d = $this->createTestDocument();
+        $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessage("L'entité 1abc n'existe pas");
+        $this->getInternalAPI()->delete("entite/1abc/document/$id_d");
     }
 }

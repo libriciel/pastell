@@ -45,7 +45,8 @@ class S2lowGlobalTest extends ControlerTestCase
 
         $connecteurControler = $this->getControlerInstance(ConnecteurControler::class);
 
-        $this->setGetInfo(['id_ce' => $id_ce, 'field' => 'changement_certificat', 'id_ce_list' => [$id_ce_entite]]);
+        $connecteurControler->setServerInfo(['REQUEST_METHOD' => 'POST']);
+        $this->setPostInfo(['id_ce' => $id_ce, 'field' => 'changement_certificat', 'id_ce_list' => [$id_ce_entite]]);
 
         $this->expectOutputRegex('#Location: ' . $this->getSiteBase() . "(.*)editionModif\?id_ce=$id_ce#");
         try {

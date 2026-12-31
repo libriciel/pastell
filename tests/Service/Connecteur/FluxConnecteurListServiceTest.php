@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Pastell\Tests\Service\Connecteur;
 
+use ConnecteurEntiteSQL;
 use DocumentType;
+use FluxEntiteSQL;
 use Pastell\Service\Connecteur\FluxConnecteurListService;
 use Pastell\Service\Connecteur\FluxInheritanceService;
+use Pastell\Service\Entite\RootEntity;
 use PastellTestCase;
 
 final class FluxConnecteurListServiceTest extends PastellTestCase
@@ -83,5 +86,49 @@ final class FluxConnecteurListServiceTest extends PastellTestCase
             ['Mails sécurisés' => ['mailsec' => $module_list['mailsec']]],
             $this->getFluxConnecteurListService()->getPossiblePackList($module_list)
         );
+    }
+
+    public function testGetAssociatedConnecteur(): void
+    {
+        $id_ce = (int)$this->createConnector('test', 'Connecteur de test')['id_ce'];
+        $this->associateFluxWithConnector($id_ce, 'test', 'test');
+
+        $connecteur_info = $this->getFluxConnecteurListService()->getAssociatedConnecteur(
+            self::ID_E_COL,
+            'test',
+            'test',
+            0
+        );
+        self::assertSame($id_ce, (int)$connecteur_info['id_ce']);
+        self::assertNull($this->getFluxConnecteurListService()->getAssociatedConnecteur(self::ID_E_COL, 'test', 'unknown', 0));
+    }
+
+    public function testGetGlobalConnecteurList(): void
+    {
+        $connecteur_list = $this->getFluxConnecteurListService()->getGlobalConnecteurList();
+        self::assertSame('horodateur-interne', $connecteur_list['horodateur']['id_connecteur']);
+        self::assertContains(null, $connecteur_list);
+    }
+
+    public function testGlobalListUnavailableConnecteur(): void
+    {
+        $id_ce = $this->getObjectInstancier()->getInstance(ConnecteurEntiteSQL::class)
+            ->addConnecteur(RootEntity::ID_E, 'unknown-connecteur', 'horodateur', 'Inconnu', 1);
+        $this->getObjectInstancier()->getInstance(FluxEntiteSQL::class)
+            ->addConnecteur(RootEntity::ID_E, FluxEntiteSQL::FLUX_GLOBAL_NAME, 'horodateur', $id_ce);
+
+        $connecteur_list = $this->getFluxConnecteurListService()->getGlobalConnecteurList();
+        self::assertNull($connecteur_list['horodateur']);
+    }
+
+    public function testAssociatedConnecteurRootDenomination(): void
+    {
+        $connecteur_info = $this->getFluxConnecteurListService()->getAssociatedConnecteur(
+            RootEntity::ID_E,
+            FluxEntiteSQL::FLUX_GLOBAL_NAME,
+            'horodateur',
+            0
+        );
+        self::assertSame(RootEntity::DENOMINATION, $connecteur_info['denomination']);
     }
 }

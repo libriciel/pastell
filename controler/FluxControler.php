@@ -5,15 +5,20 @@ use Pastell\Service\Connecteur\ConnecteurAvailabilityService;
 use Pastell\Service\Connecteur\FluxConnecteurListService;
 use Pastell\Service\Connecteur\FluxInheritanceService;
 use Pastell\Service\Menu\MenuGaucheService;
+use Pastell\Service\Module\ModuleListService;
 use Pastell\Service\Entite\EntityInfoService;
 use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Droit\DroitService;
-use Pastell\Service\Module\ModuleListService;
 
 class FluxControler extends PastellControler
 {
-    public function _beforeAction()
+    /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws NotFoundException
+     */
+    public function _beforeAction(): void
     {
         parent::_beforeAction();
         $id_e = $this->getPostOrGetInfo()->getInt('id_e');
@@ -47,146 +52,86 @@ class FluxControler extends PastellControler
     }
 
     /**
+     * @throws LastErrorException
+     * @throws LastMessageException
      * @throws NotFoundException
      */
-    public function indexAction()
+    public function indexAction(): void
     {
         $id_e = $this->getGetInfo()->getInt('id_e', 0);
         $this->checkDroitFor($id_e, DroitService::DROIT_CONNECTEUR, DroitType::LECTURE);
+
+        $entityInfoService = $this->getInstance(EntityInfoService::class);
+        $fluxConnecteurListService = $this->getFluxConnecteurListService();
+        $entite_denomination = $entityInfoService->getDenomination($id_e);
+
         $this->setViewParameter('id_e', $id_e);
-
-        if ($id_e) {
-            /** @var FluxEntiteHeritageSQL $fluxEntiteHeritageSQL */
-            $fluxEntiteHeritageSQL = $this->getInstance(FluxEntiteHeritageSQL::class);
-            $this->setViewParameter('id_e_mere', $this->getEntiteSQL()->getEntiteMere($id_e));
-            $this->setViewParameter('all_herited', $fluxEntiteHeritageSQL->hasInheritanceAllFlux($id_e));
-
-            $fluxList = $this->getFluxDefinitionFiles()->getAll();
-            foreach ($fluxList as $fluxId => $fluxInfo) {
-                $fluxList[$fluxId]['nb_connector'] = 0;
-                foreach ($this->getConnectorForFlux($id_e, $fluxId) as $connectorInfo) {
-                    if ($connectorInfo['connecteur_info']) {
-                        $fluxList[$fluxId]['nb_connector']++;
-                        $fluxList[$fluxId]['famille_associe'][$fluxList[$fluxId]['nb_connector']] =
-                            $connectorInfo['connecteur_info']['type'];
-                    }
-                }
-                unset($fluxList[$fluxId]['formulaire'], $fluxList[$fluxId]['action']);
-            }
-
-            $moduleListByType = $this->getInstance(ModuleListService::class)
-                ->getModuleListOrderByType($this->getId_u());
-            foreach ($moduleListByType as $fluxType => $fluxByType) {
-                foreach ($fluxByType as $fluxId => $fluxNom) {
-                    if (empty($fluxList[$fluxId]['connecteur'])) {
-                        unset($moduleListByType[$fluxType][$fluxId]);
-                    }
-                }
-            }
-            $moduleListByType = array_filter($moduleListByType);
-
-            foreach ($fluxList as $fluxId => $fluxInfo) {
-                if ($fluxInfo['nb_connector'] === 0) {
-                    unset($fluxList[$fluxId]);
-                }
-            }
-
-            foreach ($fluxList as $fluxId => $fluxInfo) {
-                $fluxList[$fluxId]['affiche_hover'] = false;
-
-                if (count($fluxInfo['famille_associe']) > 4) {
-                    $fluxList[$fluxId]['affiche_hover'] = true;
-                    $hover = '';
-                    foreach ($fluxInfo['famille_associe'] as $key => $connecteur) {
-                        $hover .= $connecteur;
-                        if ($key !== count($fluxInfo['famille_associe'])) {
-                            $hover .= ', ';
-                        }
-                    }
-                    $fluxList[$fluxId]['hover'] = $hover;
-                }
-
-                $fluxList[$fluxId]['famille_associe_affiche'] = '';
-                foreach ($fluxInfo['famille_associe'] as $key => $connecteur) {
-                    $fluxList[$fluxId]['famille_associe_affiche'] .= $connecteur;
-                    if ($key !== count($fluxInfo['famille_associe'])) {
-                        $fluxList[$fluxId]['famille_associe_affiche'] .= ', ';
-                    }
-                    if ($fluxList[$fluxId]['affiche_hover'] && $key === 4) {
-                        $fluxList[$fluxId]['famille_associe_affiche'] .= '...';
-                        break;
-                    }
-                }
-            }
-            $this->setViewParameter('flux_list', $fluxList);
-            $this->setViewParameter('possibleFluxList', $moduleListByType);
-            $this->setViewParameter('template_milieu', "FluxList");
-        } else {
-            $all_connecteur_type = $this->getConnecteurDefinitionFiles()->getAllGlobalType();
-            $all_type = [];
-            foreach ($all_connecteur_type as $connecteur_type) {
-                try {
-                    $global_connecteur = $this->getConnecteurFactory()->getGlobalConnecteur($connecteur_type);
-                } catch (Throwable $e) {
-                    $global_connecteur =  false;
-                }
-                $all_type[$connecteur_type] = $global_connecteur;
-            }
-
-            $this->setViewParameter('all_connecteur_type', $all_type);
-            $this->setViewParameter('all_flux_entite', $this->getFluxEntiteSQL()->getAllWithSameType($id_e));
-            if (isset($this->getViewParameterByKey('all_flux_entite')['global'])) {
-                $this->setViewParameter('all_flux_global', $this->getViewParameterByKey('all_flux_entite')['global']);
-            } else {
-                $this->setViewParameter('all_flux_global', []);
-            }
-            $this->setViewParameter('template_milieu', 'FluxGlobalList');
-        }
+        $this->setViewParameter('entite_denomination', $entite_denomination);
         $this->setDroitViewParameter($id_e, DroitService::DROIT_CONNECTEUR, DroitType::EDITION);
-        $this->setViewParameter('entite_denomination', $this->getInstance(EntityInfoService::class)->getDenomination($id_e));
-        $this->setViewParameter('page_title', "{$this->getViewParameterByKey('entite_denomination')} : " . ($id_e ? 'Liste des types de dossier' : 'Associations connecteurs globaux'));
 
+        if ($id_e === RootEntity::ID_E) {
+            $this->setViewParameter('global_connecteur_list', $fluxConnecteurListService->getGlobalConnecteurList());
+            $this->setViewParameter('page_title', "$entite_denomination : Associations connecteurs globaux");
+            $this->setViewParameter('template_milieu', 'FluxGlobalList');
+            $this->renderDefault();
+            return;
+        }
+
+        $module_list = $this->getInstance(ModuleListService::class)->getModuleListOrderByNom($this->getId_u());
+        $this->setViewParameter('id_e_mere', $entityInfoService->getParentId($id_e));
+        $this->setViewParameter(
+            'all_herited',
+            $this->getInstance(FluxInheritanceService::class)->hasInheritanceAllFlux($id_e)
+        );
+        $this->setViewParameter('flux_list', $fluxConnecteurListService->getFluxListWithConnecteur($id_e));
+        $this->setViewParameter('possible_pack_list', $fluxConnecteurListService->getPossiblePackList($module_list));
+        $this->setViewParameter('page_title', "$entite_denomination : Liste des types de dossier");
+        $this->setViewParameter('template_milieu', 'FluxList');
         $this->renderDefault();
     }
 
+    /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     * @throws NotFoundException
+     */
     public function detailAction(): void
     {
         $id_e = $this->getGetInfo()->getInt('id_e', 0);
+        $flux = (string)$this->getGetInfo()->get('flux', '');
         if ($id_e === RootEntity::ID_E) {
-            $this->redirect("/Flux/index?id_e=0");
+            $this->redirect('/Flux/index?id_e=0');
         }
         $this->checkDroitFor($id_e, DroitService::DROIT_CONNECTEUR, DroitType::LECTURE);
-        $this->setViewParameter('id_e', $id_e);
-
-        $flux = $this->getGetInfo()->get('flux', '');
         if ($flux === '') {
             $this->redirect("/Flux/index?id_e=$id_e");
         }
 
-        $fluxEntiteHeritageSQL = $this->getInstance(FluxEntiteHeritageSQL::class);
-        $this->setViewParameter('id_e_mere', $this->getEntiteSQL()->getEntiteMere($id_e));
-        $this->setViewParameter('all_herited', $fluxEntiteHeritageSQL->hasInheritanceAllFlux($id_e));
+        $entityInfoService = $this->getInstance(EntityInfoService::class);
+        $entite_denomination = $entityInfoService->getDenomination($id_e);
+        $documentType = $this->getDocumentTypeFactory()->getFluxDocumentType($flux);
+
+        $this->setViewParameter('id_e', $id_e);
+        $this->setViewParameter('id_e_mere', $entityInfoService->getParentId($id_e));
+        $this->setViewParameter(
+            'all_herited',
+            $this->getInstance(FluxInheritanceService::class)->hasInheritanceAllFlux($id_e)
+        );
         $this->setViewParameter(
             'flux_connecteur_list',
             $this->getFluxConnecteurListService()->getConnecteurList($id_e, $flux)
         );
-        $this->setViewParameter('template_milieu', "FluxDetail");
         $this->setDroitViewParameter($id_e, DroitService::DROIT_CONNECTEUR, DroitType::EDITION);
-        $this->setViewParameter('entite_denomination', $this->getInstance(EntityInfoService::class)->getDenomination($id_e));
-
-        $documentType = $this->getDocumentTypeFactory()->getFluxDocumentType($flux);
-
-        $this->setViewParameter('subtitle', sprintf("Type de dossier « %s » (%s)", $documentType->getName(), $documentType->getModuleId()));
-
+        $this->setViewParameter('entite_denomination', $entite_denomination);
+        $this->setViewParameter(
+            'subtitle',
+            sprintf('Type de dossier « %s » (%s)', $documentType->getName(), $documentType->getModuleId())
+        );
         $this->setViewParameter(
             'page_title',
-            sprintf(
-                '%s : Association pour le type de dossier %s',
-                $this->getViewParameterByKey('entite_denomination'),
-                $documentType->getName()
-            )
+            sprintf('%s : Association pour le type de dossier %s', $entite_denomination, $documentType->getName())
         );
-
+        $this->setViewParameter('template_milieu', 'FluxDetail');
         $this->renderDefault();
     }
 
@@ -198,8 +143,8 @@ class FluxControler extends PastellControler
     public function editionAction(): void
     {
         $id_e = $this->getGetInfo()->getInt('id_e', 0);
-        $flux = $this->getGetInfo()->get('flux', '');
-        $type_connecteur = $this->getGetInfo()->get('type');
+        $flux = (string)$this->getGetInfo()->get('flux', '');
+        $type_connecteur = (string)$this->getGetInfo()->get('type');
         $num_same_type = $this->getGetInfo()->getInt('num_same_type');
 
         $this->checkDroitFor($id_e, DroitService::DROIT_CONNECTEUR, DroitType::EDITION);
@@ -216,10 +161,12 @@ class FluxControler extends PastellControler
         }
 
         $entite_denomination = $this->getInstance(EntityInfoService::class)->getDenomination($id_e);
-        $connecteur_info = $this->getFluxEntiteSQL()->getConnecteur($id_e, $flux, $type_connecteur, $num_same_type);
-        if ($connecteur_info) {
-            $connecteur_info = RootEntity::addDenomination([$connecteur_info])[0];
-        }
+        $connecteur_info = $this->getFluxConnecteurListService()->getAssociatedConnecteur(
+            $id_e,
+            $flux,
+            $type_connecteur,
+            $num_same_type
+        );
         $fluxDocumentType = $this->getDocumentTypeFactory()->getFluxDocumentType($flux);
         $flux_name = $flux ? $fluxDocumentType->getName() : 'global';
 
@@ -251,11 +198,15 @@ class FluxControler extends PastellControler
         $this->renderDefault();
     }
 
-    public function doEditionAction()
+    /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     */
+    public function doEditionAction(): void
     {
         $id_e = $this->getPostInfo()->getInt('id_e');
-        $flux = $this->getPostInfo()->get('flux');
-        $type = $this->getPostInfo()->get('type');
+        $flux = (string)$this->getPostInfo()->get('flux');
+        $type = (string)$this->getPostInfo()->get('type');
         $id_ce = $this->getPostInfo()->getInt('id_ce');
         $num_same_type = $this->getPostInfo()->getInt('num_same_type');
 
@@ -270,7 +221,7 @@ class FluxControler extends PastellControler
                     $flux,
                     $num_same_type
                 );
-                $this->setLastMessage("Connecteur associé avec succès");
+                $this->setLastMessage('Connecteur associé avec succès');
             } else {
                 $this->getConnecteurAssociationService()->deleteConnecteurAssociation(
                     $id_e,
@@ -279,7 +230,7 @@ class FluxControler extends PastellControler
                     $flux,
                     $num_same_type
                 );
-                $this->setLastMessage("Connecteur dissocié avec succès");
+                $this->setLastMessage('Connecteur dissocié avec succès');
             }
         } catch (Exception $ex) {
             $this->setLastError($ex->getMessage());
@@ -299,14 +250,18 @@ class FluxControler extends PastellControler
         return $this->getFluxConnecteurListService()->getConnecteurList($id_e, $id_flux);
     }
 
-    public function toogleHeritageAction()
+    /**
+     * @throws LastErrorException
+     * @throws LastMessageException
+     */
+    public function toogleHeritageAction(): void
     {
         $id_e = $this->getPostInfo()->getInt('id_e');
-        $flux = $this->getPostInfo()->get('flux');
+        $flux = (string)$this->getPostInfo()->get('flux');
         $this->checkDroitFor($id_e, DroitService::DROIT_CONNECTEUR, DroitType::EDITION);
-        $this->getInstance(FluxInheritanceService::class)->toggleInheritance($id_e, (string)$flux);
+        $this->getInstance(FluxInheritanceService::class)->toggleInheritance($id_e, $flux);
         $this->setLastMessage("L'héritage a été modifié");
-        if ($flux === FluxEntiteHeritageSQL::ALL_FLUX) {
+        if ($flux === FluxInheritanceService::ALL_FLUX) {
             $this->redirect("/Flux/index?id_e=$id_e");
         }
         $this->redirect("/Flux/detail?id_e=$id_e&flux=$flux");

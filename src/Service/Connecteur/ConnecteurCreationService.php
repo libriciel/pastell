@@ -8,6 +8,7 @@ use ConnecteurFactory;
 use DonneesFormulaireFactory;
 use Exception;
 use Pastell\Service\Entite\RootEntity;
+use UnrecoverableException;
 
 class ConnecteurCreationService
 {
@@ -17,7 +18,45 @@ class ConnecteurCreationService
         private readonly ConnecteurActionService $connecteurActionService,
         private readonly ConnecteurAssociationService $connecteurAssociationService,
         private readonly DonneesFormulaireFactory $donneesFormulaireFactory,
+        private readonly ConnecteurDefinitionService $connecteurDefinitionService,
     ) {
+    }
+
+    /**
+     * @throws UnrecoverableException
+     * @throws ConnecteurException
+     * @throws Exception
+     */
+    public function createFromDefinition(
+        string $id_connecteur,
+        int $global,
+        int $id_e,
+        int $id_u,
+        string $libelle,
+    ): int {
+        if ($libelle === '') {
+            throw new UnrecoverableException('Le libellé est obligatoire.');
+        }
+        $type = $this->connecteurDefinitionService->getType($id_connecteur, (bool)$global);
+        if (
+            !$global
+            && $id_e === RootEntity::ID_E
+            && !$this->connecteurDefinitionService->isAllowedOnEntiteRacine($id_connecteur)
+        ) {
+            throw new UnrecoverableException(
+                "Le connecteur « $id_connecteur » ne peut pas être ajouté sur l'entité racine."
+            );
+        }
+        return $this->createConnecteur(
+            $id_connecteur,
+            $type,
+            $global,
+            $id_e,
+            $id_u,
+            $libelle,
+            [],
+            "Le connecteur $id_connecteur « $libelle » a été créé"
+        );
     }
 
     /**

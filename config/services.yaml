@@ -22,6 +22,7 @@ services:
             - '../src/Kernel.php'
             - '../src/functions.php'
             - '../src/Command'
+            - '../src/Security/Authentication/HttpOnlyOpenIDConnectClient.php'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

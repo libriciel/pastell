@@ -1,5 +1,185 @@
 # Changelog
 
+## [5.0.15] - 2027-01-04
+
+### Ajouts
+
+- Commande `app:user:invalidate-password` pour invalider le mot de passe, les sessions (et optionnellement les jetons
+  API) d'un utilisateur, des utilisateurs d'une entité (et de ses entités filles) ou de tous les utilisateurs #2659
+
+### Évolutions
+
+- Configuration de la page de connexion : une configuration qui n'est pas un JSON valide est refusée #2653
+- Logique métier de `UtilisateurControler` déplacée dans des services #2655
+- Logique métier du `RecipientController` du mail sécurisé déplacée dans des services #2656
+- Envoi de fichier par morceaux : la gestion des morceaux est centralisée dans `ChunkUploader::receiveChunk()` #2656
+- Logique métier de `EntiteControler` et `EntiteAPIController` déplacée dans des services #2660
+- Import de collectivités, suppression d'entité et import/export de configuration : les erreurs (fichier
+  incorrect, mot de passe invalide ou expiré, entité non supprimable) sont affichées avec leur cause au lieu d'une
+  page d'erreur ou d'un message générique #2660
+- Logique métier de `DocumentAPIController` déplacée dans des services #2648
+- Logique métier de `UtilisateurAPIController` déplacée dans des services #2664
+- `MailsecManager` découpé dans les services `MailsecAccessService`, `MailsecReceiptService` et
+  `MailsecResponseService` #2661
+- Envoi de fichier par morceaux : l'interface web, le mail sécurisé et l'API passent par le même service
+  `DonneesFormulaireChunkUploadService` ; depuis l'interface web et l'API, l'ajout est journalisé, et les actions
+  onchange d'un connecteur sont aussi exécutées depuis l'API #2662
+- API : l'ajout d'un fichier sur un dossier, et l'envoi d'un fichier par morceaux sur un connecteur, renvoient les
+  erreurs des actions onchange dans `onchange_error_list` #2662
+- Logique métier de `RoleControler` déplacée dans `RoleService` #2665
+- Logique métier de `UtilisateurRoleAPIController` déplacée dans `RoleDelegationService` : l'interface web et l'API
+  appliquent les mêmes contrôles à l'ajout et au retrait d'un rôle (utilisateur et rôle existants, rôle délégable)
+  #2668
+- Logique métier de `ConnecteurControler` déplacée dans des services #2666
+- Logique métier de `ConnecteurAPIController` déplacée dans des services : l'interface web et l'API appliquent les
+  mêmes contrôles à l'exécution d'une action, à la création d'un connecteur, à la modification de son libellé et à la
+  consultation de ses données externes #2670
+- Interface web : le libellé est obligatoire à la création d'un connecteur, comme dans l'API #2670
+- Logique métier de `MailSecControler` (carnet d'adresses) déplacée dans les services `AnnuaireContactService`,
+  `AnnuaireGroupeService`, `AnnuaireRoleService` et `AnnuaireSuggestionService` #2671
+- Logique métier de `FluxControler` déplacée dans des services #2669
+- Logique métier de `AideControler` déplacée dans `HelpContentService` #2672
+
+### Corrections
+
+- Connexion externe : le message d'erreur d'un login inconnu inversait le login et le système d'authentification #2658
+- API : la modification d'un utilisateur de type API échouait faute d'adresse email #2664
+- API : la modification d'un utilisateur identifié par son seul login (`PATCH /utilisateur`) échouait #2667
+- Interface web : la création d'un jeton vérifie désormais le nom et la date d'expiration, comme l'API #2664
+- API : un morceau de fichier invalide envoyé sur `/chunk` renvoie une erreur 400 au lieu d'un succès #2656
+- Envoi de fichier par morceaux : l'envoi sur un champ qui n'est pas un champ fichier est refusé #2656
+- Détail d'une entité : le centre de gestion n'était jamais affiché sous forme de lien #2660
+- Import CSV : la liste des centres de gestion était vide à l'ouverture de l'onglet par défaut, et l'import des grades
+  ne revenait pas sur l'onglet « grades » #2660
+- API : à la création ou à la modification d'une entité, un paramètre `entite_mere` ou `centre_de_gestion` qui n'est
+  pas un identifiant d'entité est refusé avec un message explicite au lieu d'une erreur interne #2660
+- Passage d'un dossier en erreur fatale (`fatal-error`) : ses travaux programmés ne sont plus supprimés lorsque
+  l'action échoue, et le sont désormais aussi via l'API #2648
+- API : un fichier dont le nom est vide ou vaut « 0 » peut désormais être téléchargé #2648
+- Récupération des réponses de la préfecture (S2low) : un échec de téléchargement ne crée plus de dossier vide #2663
+- Récupération des réponses de la préfecture (S2low) : une réponse sans identifiant unique d'acte ne crée plus de
+  dossier vide et ne bloque plus les suivantes #2663
+- Tâches automatiques : l'arrêt d'un worker sur une erreur PHP est désormais journalisé #2663
+- API : l'ajout d'un fichier renvoie désormais une erreur lorsque le fichier n'a pas pu être ajouté (par exemple si
+  une action est déjà en cours sur le dossier) #2648
+- API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648
+- API : un identifiant d'entité, un numéro de fichier ou un paramètre de dossier mal typé est refusé avec une erreur 400
+  ou 404 au lieu d'une erreur interne #2670
+- API : l'envoi d'un fichier par morceaux sur un connecteur enregistrait l'identifiant de l'utilisateur à la place de
+  celui de l'entité dans l'historique du connecteur #2662
+- Envoi de fichier par morceaux depuis l'interface web : une erreur est renvoyée lorsque le fichier n'a pas pu être
+  ajouté (par exemple si une action est déjà en cours sur le dossier) #2662
+- Envoi de fichier par morceaux depuis l'interface web et le mail sécurisé : un nom de fichier vide, `.` ou `..` est
+  refusé, comme dans l'API #2662
+- API : l'ajout d'un fichier sur un champ qui n'est pas un champ fichier est refusé ; un champ absent de la définition
+  reste accepté #2662
+- Interface web : l'ajout ou le retrait d'un rôle pour un utilisateur ou un rôle inexistant affiche un message
+  d'erreur au lieu d'être effectué ou d'afficher un message incomplet #2668
+- API : le rôle « aucun droit » peut être retiré d'un utilisateur, comme dans l'interface web #2668
+- Interface web : l'ajout d'un rôle ne propose que les entités sur lesquelles on peut modifier les utilisateurs #2668
+- Connecteur : le téléchargement d'un fichier absent affiche une erreur au lieu d'un fichier vide #2666
+- API : les actions d'un connecteur global qui n'a pas de définition pour les entités (par exemple l'horodateur
+  interne) peuvent être exécutées au lieu de renvoyer « Impossible de trouver le connecteur » #2670
+- API : un fichier de connecteur dont le nom vaut « 0 » peut désormais être téléchargé #2670
+- API : la consultation des données externes d'un connecteur exige le droit d'édition sur les connecteurs, comme dans
+  l'interface web #2670
+- API : le libellé d'un connecteur peut valoir « 0 », comme dans l'interface web #2670
+- API : l'envoi par morceaux d'un fichier de connecteur sans nom de champ est refusé #2670
+- API : une valeur non numérique du paramètre `global` à la création d'un connecteur renvoie une erreur 400 au lieu
+  d'une erreur interne #2670
+- API : un identifiant, un numéro de fichier ou un paramètre de connecteur mal typé est refusé avec une erreur 400 ou
+  404 au lieu d'une erreur interne #2670
+- Carnet d'adresses : l'affichage d'un groupe ou d'un contact inexistant affiche un message d'erreur au lieu d'une page
+  incomplète #2671
+- Carnet d'adresses : retirer des contacts d'un groupe sans en sélectionner affiche un message d'erreur au lieu d'une
+  confirmation #2671
+- Journal des modifications d'une extension : les balises de titre du HTML généré étaient mal fermées #2672
+
+### Dépréciations
+
+- Méthodes de `PastellControler` dépréciées #2653 :
+  - `getEntiteSQL()` au profit de `EntityInfoService`, `EntityHierarchyService` et `EntityUpdateService`
+  - `getConnecteurEntiteSQL()` au profit de `ConnecteurInfoService`
+  - `getWorkerSQL()` au profit de `WorkerManagementService`
+  - `getUtilisateur()` au profit de `UserInfoService`, `UserUpdateService` et `UtilisateurListService`
+  - `getDocumentSQL()` au profit de `DocumentInfoService`
+  - `getRoleSQL()` au profit de `RoleService`
+  - `getFluxEntiteSQL()` au profit de `FluxConnecteurListService` et `ConnecteurInfoService`
+- Méthode `getSQLQuery()` de `PastellControler` dépréciée au profit de `getInstance()` sur la classe SQL voulue #2653
+- Méthode `getExtensionSQL()` de `PastellControler` dépréciée au profit de `Extensions` #2653
+- Méthode `getLoginPageConfiguration()` de `PastellControler` dépréciée au profit du service
+  `LoginPageConfigurationService` #2653
+- Classe `AdminControler` et ses méthodes `createAdmin()`, `fixDroit()` et `createOrUpdateAdmin()` dépréciées au
+  profit du service `AdminUserService` #2657
+- Méthode `downloadAll()` de `DonneesFormulaireControler` dépréciée au profit du service
+  `DonneesFormulaireFileService` #2652
+- Méthodes `apiExternalConnexion()` et `connexionActionRedirect()` de `ConnexionControler` dépréciées au profit des
+  services `ExternalAuthenticationService` et `UserLoginService` #2658
+- Méthode `isFieldExposed()` de `MailsecManager` dépréciée au profit du service `MailsecFileService` #2656
+- Méthode `checkRecipientAccess()` de `MailsecManager` dépréciée au profit de
+  `MailsecAccessService::peekMailsecInfo()` #2656
+- Classe `MailsecManager` dépréciée #2661 :
+  - `getMailsecInfo()`, `peekMailsecInfo()` et `verifyPassword()` au profit de `MailsecAccessService`
+  - `generateReceipt()` et `updateReceipt()` au profit de `MailsecReceiptService`
+  - `checkResponseCanBeEdited()`, `createDocumentResponse()` et `validateResponse()` au profit de
+    `MailsecResponseService`
+- Méthodes `setRequest()`, `getUploadChunkDirectory()`, `getConfig()`, `getRequest()` et `uploadChunk()` de
+  `ChunkUploader` dépréciées au profit de `ChunkUploader::receiveChunk()` #2656
+- Méthodes `detailEntite()` et `listEntite()` de `EntiteControler` dépréciées au profit de `detailAction()` #2660
+- Méthode `hasManyCollectivite()` de `EntiteControler` dépréciée au profit de
+  `UtilisateurEntiteService::hasSeveralEntities()` #2660
+- Méthodes `getAll()`, `externalDataAction()`, `patchExternalData()`, `getFichier()`, `postFile()`,
+  `receiveFileAction()`, `actionAction()` et `postChunk()` de `DocumentAPIController` dépréciées au profit de `get()`,
+  `post()` et `patch()` #2648
+- Méthodes `addSeveralAction()` et `deleteSeveralAction()` de `UtilisateurRoleAPIController` dépréciées au profit
+  de `compatV1Edition()` #2668
+- Méthode `getConnecteurDefinitionFile()` de `ConnecteurControler` dépréciée au profit du service
+  `ConnecteurDefinitionService` #2666
+- Méthodes `listAllConnecteur()`, `detail()`, `getExternalData()`, `patchExternalData()`, `readFichier()`,
+  `patchContent()`, `postFile()`, `postAction()` et `postChunk()` de `ConnecteurAPIController` dépréciées au profit de
+  `get()`, `post()` et `patch()` #2670
+- Méthode `getFichier()` de `ConnecteurAPIController` dépréciée au profit du service `ConnecteurFileService` et
+  méthode `checkedConnecteur()` au profit de `ConnecteurInfoService::getInfoForEntity()` #2670
+- Méthode `deleteAllGroupFromContact()` de `AnnuaireGroupeSQL` dépréciée au profit de `deleteFromAllGroupes()` #2671
+- Méthode `hasInheritanceAllFlux()` de `FluxEntiteHeritageSQL` dépréciée au profit du service `FluxInheritanceService`
+  #2669
+
+### Sécurité
+
+- Faille de contrôle d'accès sur l'ajout de fichier à la réponse d'un mail sécurisé
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2656
+- Faille de contrôle d'accès sur la liste des entités
+  (CVSS 3.1 - criticité FAIBLE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:N/A:N) #2660
+- Divulgation d'information dans le détail d'un dossier via l'API
+  (CVSS 4.2 - criticité MOYENNE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N) #2648
+- Renforcement des contrôles sur la modification d'un dossier via l'API
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2648
+- Faille de contrôle d'accès sur l'envoi de fichier par morceaux depuis l'interface web : champ non modifiable ou
+  dossier qui ne peut plus être modifié
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2662
+- Faille de contrôle d'accès sur l'ajout et le retrait des rôles d'un utilisateur depuis l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2668
+- Faille de contrôle d'accès sur la création d'un connecteur global ou d'un connecteur de l'entité racine depuis
+  l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2666
+- Faille de contrôle d'accès sur le téléchargement d'un fichier de connecteur via l'API : le droit d'édition sur les
+  connecteurs est désormais exigé, comme dans l'interface web
+  (CVSS 6.5 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N) #2670
+- Faille de contrôle d'accès sur la gestion du carnet d'adresses depuis l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2671
+- Divulgation d'information dans le carnet d'adresses depuis l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N) #2671
+- Faille XSS sur les formulaires réaffichés après une erreur : carnet d'adresses, entité et changement d'email
+  (CVSS 3.7 - criticité FAIBLE - CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N) #2671
+- Faille XSS sur les pages d'association des connecteurs
+  (CVSS 5.4 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N) #2669
+- Faille SSRF
+  (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2678
+- Faille XSRF
+  (CVSS 8.1 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:H) #2676
+- Faille de traversée de répertoire
+  (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2677
+
 ## [5.0.14] - 2026-12-07
 
 ### Corrections
@@ -578,6 +758,188 @@
   Seules les factures importées de Chorus Pro seront traitées. #1856
 - Connecteur iparapheur soap #2268
 - Connecteur `chorus-par-csv` ChorusPro par CSV #2356
+## [4.1.27] - 2027-01-04
+
+### Ajouts
+
+- Commande `app:user:invalidate-password` pour invalider le mot de passe, les sessions (et optionnellement les jetons
+  API) d'un utilisateur, des utilisateurs d'une entité (et de ses entités filles) ou de tous les utilisateurs #2659
+
+### Évolutions
+
+- Configuration de la page de connexion : une configuration qui n'est pas un JSON valide est refusée #2653
+- Logique métier de `UtilisateurControler` déplacée dans des services #2655
+- Logique métier du `RecipientController` du mail sécurisé déplacée dans des services #2656
+- Envoi de fichier par morceaux : la gestion des morceaux est centralisée dans `ChunkUploader::receiveChunk()` #2656
+- Logique métier de `EntiteControler` et `EntiteAPIController` déplacée dans des services #2660
+- Import de collectivités, suppression d'entité et import/export de configuration : les erreurs (fichier
+  incorrect, mot de passe invalide ou expiré, entité non supprimable) sont affichées avec leur cause au lieu d'une
+  page d'erreur ou d'un message générique #2660
+- Logique métier de `DocumentAPIController` déplacée dans des services #2648
+- Logique métier de `UtilisateurAPIController` déplacée dans des services #2664
+- `MailsecManager` découpé dans les services `MailsecAccessService`, `MailsecReceiptService` et
+  `MailsecResponseService` #2661
+- Envoi de fichier par morceaux : l'interface web, le mail sécurisé et l'API passent par le même service
+  `DonneesFormulaireChunkUploadService` ; depuis l'interface web et l'API, l'ajout est journalisé, et les actions
+  onchange d'un connecteur sont aussi exécutées depuis l'API #2662
+- API : l'ajout d'un fichier sur un dossier, et l'envoi d'un fichier par morceaux sur un connecteur, renvoient les
+  erreurs des actions onchange dans `onchange_error_list` #2662
+- Logique métier de `RoleControler` déplacée dans `RoleService` #2665
+- Logique métier de `UtilisateurRoleAPIController` déplacée dans `RoleDelegationService` : l'interface web et l'API
+  appliquent les mêmes contrôles à l'ajout et au retrait d'un rôle (utilisateur et rôle existants, rôle délégable)
+  #2668
+- Logique métier de `ConnecteurControler` déplacée dans des services #2666
+- Logique métier de `ConnecteurAPIController` déplacée dans des services : l'interface web et l'API appliquent les
+  mêmes contrôles à l'exécution d'une action, à la création d'un connecteur, à la modification de son libellé et à la
+  consultation de ses données externes #2670
+- Interface web : le libellé est obligatoire à la création d'un connecteur, comme dans l'API #2670
+- Logique métier de `MailSecControler` (carnet d'adresses) déplacée dans les services `AnnuaireContactService`,
+  `AnnuaireGroupeService`, `AnnuaireRoleService` et `AnnuaireSuggestionService` #2671
+- Logique métier de `FluxControler` déplacée dans des services #2669
+- Logique métier de `AideControler` déplacée dans `HelpContentService` #2672
+
+### Corrections
+
+- Connexion externe : le message d'erreur d'un login inconnu inversait le login et le système d'authentification #2658
+- API : la modification d'un utilisateur de type API échouait faute d'adresse email #2664
+- API : la modification d'un utilisateur identifié par son seul login (`PATCH /utilisateur`) échouait #2667
+- Interface web : la création d'un jeton vérifie désormais le nom et la date d'expiration, comme l'API #2664
+- API : un morceau de fichier invalide envoyé sur `/chunk` renvoie une erreur 400 au lieu d'un succès #2656
+- Envoi de fichier par morceaux : l'envoi sur un champ qui n'est pas un champ fichier est refusé #2656
+- Détail d'une entité : le centre de gestion n'était jamais affiché sous forme de lien #2660
+- Import CSV : la liste des centres de gestion était vide à l'ouverture de l'onglet par défaut, et l'import des grades
+  ne revenait pas sur l'onglet « grades » #2660
+- API : à la création ou à la modification d'une entité, un paramètre `entite_mere` ou `centre_de_gestion` qui n'est
+  pas un identifiant d'entité est refusé avec un message explicite au lieu d'une erreur interne #2660
+- Passage d'un dossier en erreur fatale (`fatal-error`) : ses travaux programmés ne sont plus supprimés lorsque
+  l'action échoue, et le sont désormais aussi via l'API #2648
+- API : un fichier dont le nom est vide ou vaut « 0 » peut désormais être téléchargé #2648
+- Récupération des réponses de la préfecture (S2low) : un échec de téléchargement ne crée plus de dossier vide #2663
+- Récupération des réponses de la préfecture (S2low) : une réponse sans identifiant unique d'acte ne crée plus de
+  dossier vide et ne bloque plus les suivantes #2663
+- Tâches automatiques : l'arrêt d'un worker sur une erreur PHP est désormais journalisé #2663
+- API : l'ajout d'un fichier renvoie désormais une erreur lorsque le fichier n'a pas pu être ajouté (par exemple si
+  une action est déjà en cours sur le dossier) #2648
+- API : la modification d'une donnée externe transmettait un nom de champ erroné à l'action de choix #2648
+- API : un identifiant d'entité, un numéro de fichier ou un paramètre de dossier mal typé est refusé avec une erreur 400
+  ou 404 au lieu d'une erreur interne #2670
+- API : l'envoi d'un fichier par morceaux sur un connecteur enregistrait l'identifiant de l'utilisateur à la place de
+  celui de l'entité dans l'historique du connecteur #2662
+- Envoi de fichier par morceaux depuis l'interface web : une erreur est renvoyée lorsque le fichier n'a pas pu être
+  ajouté (par exemple si une action est déjà en cours sur le dossier) #2662
+- Envoi de fichier par morceaux depuis l'interface web et le mail sécurisé : un nom de fichier vide, `.` ou `..` est
+  refusé, comme dans l'API #2662
+- API : l'ajout d'un fichier sur un champ qui n'est pas un champ fichier est refusé ; un champ absent de la définition
+  reste accepté #2662
+- Interface web : l'ajout ou le retrait d'un rôle pour un utilisateur ou un rôle inexistant affiche un message
+  d'erreur au lieu d'être effectué ou d'afficher un message incomplet #2668
+- API : le rôle « aucun droit » peut être retiré d'un utilisateur, comme dans l'interface web #2668
+- Interface web : l'ajout d'un rôle ne propose que les entités sur lesquelles on peut modifier les utilisateurs #2668
+- Connecteur : le téléchargement d'un fichier absent affiche une erreur au lieu d'un fichier vide #2666
+- API : les actions d'un connecteur global qui n'a pas de définition pour les entités (par exemple l'horodateur
+  interne) peuvent être exécutées au lieu de renvoyer « Impossible de trouver le connecteur » #2670
+- API : un fichier de connecteur dont le nom vaut « 0 » peut désormais être téléchargé #2670
+- API : la consultation des données externes d'un connecteur exige le droit d'édition sur les connecteurs, comme dans
+  l'interface web #2670
+- API : le libellé d'un connecteur peut valoir « 0 », comme dans l'interface web #2670
+- API : l'envoi par morceaux d'un fichier de connecteur sans nom de champ est refusé #2670
+- API : une valeur non numérique du paramètre `global` à la création d'un connecteur renvoie une erreur 400 au lieu
+  d'une erreur interne #2670
+- API : un identifiant, un numéro de fichier ou un paramètre de connecteur mal typé est refusé avec une erreur 400 ou
+  404 au lieu d'une erreur interne #2670
+- Carnet d'adresses : l'affichage d'un groupe ou d'un contact inexistant affiche un message d'erreur au lieu d'une page
+  incomplète #2671
+- Carnet d'adresses : retirer des contacts d'un groupe sans en sélectionner affiche un message d'erreur au lieu d'une
+  confirmation #2671
+- Journal des modifications d'une extension : les balises de titre du HTML généré étaient mal fermées #2672
+
+### Dépréciations
+
+- Méthodes de `PastellControler` dépréciées #2653 :
+  - `getEntiteSQL()` au profit de `EntityInfoService`, `EntityHierarchyService` et `EntityUpdateService`
+  - `getConnecteurEntiteSQL()` au profit de `ConnecteurInfoService`
+  - `getWorkerSQL()` au profit de `JobConsultationService` et `WorkerManagementService`
+  - `getUtilisateur()` au profit de `UserInfoService`, `UserUpdateService`, `UserCertificateService` et
+    `UtilisateurListService`
+  - `getDocumentSQL()` au profit de `DocumentInfoService`
+  - `getRoleSQL()` au profit de `RoleService`
+  - `getFluxEntiteSQL()` au profit de `FluxConnecteurListService` et `ConnecteurInfoService`
+- Méthode `getSQLQuery()` de `PastellControler` dépréciée au profit de `getInstance()` sur la classe SQL voulue #2653
+- Méthode `getExtensionSQL()` de `PastellControler` dépréciée au profit de `Extensions` #2653
+- Méthode `getLoginPageConfiguration()` de `PastellControler` dépréciée au profit du service
+  `LoginPageConfigurationService` #2653
+- Classe `AdminControler` et ses méthodes `createAdmin()`, `fixDroit()` et `createOrUpdateAdmin()` dépréciées au
+  profit du service `AdminUserService` #2657
+- Méthode `downloadAll()` de `DonneesFormulaireControler` dépréciée au profit du service
+  `DonneesFormulaireFileService` #2652
+- Méthodes `apiExternalConnexion()` et `connexionActionRedirect()` de `ConnexionControler` dépréciées au profit des
+  services `ExternalAuthenticationService` et `UserLoginService` #2658
+- Méthode `isFieldExposed()` de `MailsecManager` dépréciée au profit du service `MailsecFileService` #2656
+- Méthode `checkRecipientAccess()` de `MailsecManager` dépréciée au profit de
+  `MailsecAccessService::peekMailsecInfo()` #2656
+- Classe `MailsecManager` dépréciée #2661 :
+  - `getMailsecInfo()`, `peekMailsecInfo()` et `verifyPassword()` au profit de `MailsecAccessService`
+  - `generateReceipt()` et `updateReceipt()` au profit de `MailsecReceiptService`
+  - `checkResponseCanBeEdited()`, `createDocumentResponse()` et `validateResponse()` au profit de
+    `MailsecResponseService`
+- Méthodes `setRequest()`, `getUploadChunkDirectory()`, `getConfig()`, `getRequest()` et `uploadChunk()` de
+  `ChunkUploader` dépréciées au profit de `ChunkUploader::receiveChunk()` #2656
+- Méthodes `detailEntite()` et `listEntite()` de `EntiteControler` dépréciées au profit de `detailAction()` #2660
+- Méthode `hasManyCollectivite()` de `EntiteControler` dépréciée au profit de
+  `UtilisateurEntiteService::hasSeveralEntities()` #2660
+- Méthodes `getAll()`, `externalDataAction()`, `patchExternalData()`, `getFichier()`, `postFile()`,
+  `receiveFileAction()`, `actionAction()` et `postChunk()` de `DocumentAPIController` dépréciées au profit de `get()`,
+  `post()` et `patch()` #2648
+- Méthodes `addSeveralAction()` et `deleteSeveralAction()` de `UtilisateurRoleAPIController` dépréciées au profit
+  de `compatV1Edition()` #2668
+- Méthode `getConnecteurDefinitionFile()` de `ConnecteurControler` dépréciée au profit du service
+  `ConnecteurDefinitionService` #2666
+- Méthodes `listAllConnecteur()`, `detail()`, `getExternalData()`, `patchExternalData()`, `readFichier()`,
+  `patchContent()`, `postFile()`, `postAction()` et `postChunk()` de `ConnecteurAPIController` dépréciées au profit de
+  `get()`, `post()` et `patch()` #2670
+- Méthode `getFichier()` de `ConnecteurAPIController` dépréciée au profit du service `ConnecteurFileService` et
+  méthode `checkedConnecteur()` au profit de `ConnecteurInfoService::getInfoForEntity()` #2670
+- Méthode `deleteAllGroupFromContact()` de `AnnuaireGroupeSQL` dépréciée au profit de `deleteFromAllGroupes()` #2671
+- Méthode `hasInheritanceAllFlux()` de `FluxEntiteHeritageSQL` dépréciée au profit du service `FluxInheritanceService`
+  #2669
+
+### Sécurité
+
+- Faille de contrôle d'accès sur le déverrouillage de l'ensemble des travaux du démon
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2653
+- Faille de contrôle d'accès sur l'ajout de fichier à la réponse d'un mail sécurisé
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2656
+- Faille de contrôle d'accès sur la liste des entités
+  (CVSS 3.1 - criticité FAIBLE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:N/A:N) #2660
+- Divulgation d'information dans le détail d'un dossier via l'API
+  (CVSS 4.2 - criticité MOYENNE - CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N) #2648
+- Renforcement des contrôles sur la modification d'un dossier via l'API
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2648
+- Faille de contrôle d'accès sur l'envoi de fichier par morceaux depuis l'interface web : champ non modifiable ou
+  dossier qui ne peut plus être modifié
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2662
+- Faille de contrôle d'accès sur l'ajout et le retrait des rôles d'un utilisateur depuis l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2668
+- Faille de contrôle d'accès sur la création d'un connecteur global ou d'un connecteur de l'entité racine depuis
+  l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2666
+- Faille de contrôle d'accès sur le téléchargement d'un fichier de connecteur via l'API : le droit d'édition sur les
+  connecteurs est désormais exigé, comme dans l'interface web
+  (CVSS 6.5 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N) #2670
+- Faille de contrôle d'accès sur la gestion du carnet d'adresses depuis l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) #2671
+- Divulgation d'information dans le carnet d'adresses depuis l'interface web
+  (CVSS 4.3 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N) #2671
+- Faille XSS sur les formulaires réaffichés après une erreur : carnet d'adresses, entité et changement d'email
+  (CVSS 3.7 - criticité FAIBLE - CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N) #2671
+- Faille XSS sur les pages d'association des connecteurs
+  (CVSS 5.4 - criticité MOYENNE - CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N) #2669
+- Faille SSRF
+  (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2678
+- Faille XSRF
+  (CVSS 8.1 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:H) #2676
+- Faille de traversée de répertoire
+  (CVSS 7.2 - criticité HAUTE - CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H) #2677
 
 ## [4.1.26] - 2026-12-07
 

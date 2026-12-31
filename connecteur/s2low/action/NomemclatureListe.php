@@ -6,8 +6,7 @@ class NomemclatureListe extends ChoiceActionExecutor
 {
     public function go()
     {
-        $recuperateur = new Recuperateur($_GET);
-        $fieldValue = $recuperateur->get($this->field);
+        $fieldValue = $this->getRecuperateur()->get($this->field);
 
         $donneesFormulaire = $this->objectInstancier
             ->getInstance(ConnecteurFactory::class)

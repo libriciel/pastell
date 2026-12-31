@@ -30,4 +30,15 @@ final class DocumentInfoServiceTest extends PastellTestCase
         self::assertNull($this->documentInfoService->getInfo('unknown'));
         self::assertNull($this->documentInfoService->getType('unknown'));
     }
+
+    public function testDocumentTypeUsage(): void
+    {
+        self::assertFalse($this->documentInfoService->isTypePresent('test'));
+        $id_d = $this->createDocument('test')['id_d'];
+
+        self::assertTrue($this->documentInfoService->isTypePresent('test'));
+        self::assertSame([$id_d], array_column($this->documentInfoService->getAllByType('test'), 'id_d'));
+        $entity_list = $this->documentInfoService->getEntitiesUsingType('test');
+        self::assertSame(self::ID_E_COL, (int)$entity_list[0]['id_e']);
+    }
 }

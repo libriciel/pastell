@@ -81,7 +81,7 @@ abstract class ChoiceActionExecutor extends ActionExecutor
 
             $global_connector = $this->isGlobalConnecteur($this->id_ce);
             $pastellController->setEntiteMenuGauche((int) $this->id_e);
-            $pastellController->setNavigationInfo($this->id_e, "/Entite/connecteur?global=$global_connector");
+            $pastellController->setNavigationInfo((int) $this->id_e, "/Entite/connecteur?global=$global_connector");
             $pastellController->setMenuGaucheSelect(
                 $global_connector ?
                     MenuGaucheService::ENTITE_CONNECTEUR_GLOBAL :
@@ -93,7 +93,7 @@ abstract class ChoiceActionExecutor extends ActionExecutor
         if ($this->id_d) {
             $documentInfo = $this->objectInstancier->getInstance(DocumentSQL::class)->getInfo($this->id_d);
             if ($documentInfo) {
-                $pastellController->setNavigationInfo($this->id_e, "Document/list?type=$this->type");
+                $pastellController->setNavigationInfo((int) $this->id_e, "Document/list?type=$this->type");
                 $pastellController->setMenuGaucheSelect(MenuGaucheOption::buildUrl(MenuGaucheService::DOCUMENT_LIST, ['type' => $this->type]));
                 $pastellController->setDocumentMenuGauche((int) $this->id_e);
             }

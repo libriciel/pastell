@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 use Pastell\Service\Connecteur\Frequence\ConnecteurFrequenceData;
 use Pastell\Service\Connecteur\Frequence\ConnecteurFrequenceService;
+use Pastell\Service\Daemon\WorkerManagementService;
+use Pastell\Service\Droit\DroitService;
+use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\RootEntity;
 use Pastell\Service\Menu\MenuGaucheService;
-use Pastell\Service\Droit\DroitType;
-use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Module\ModuleListService;
 use Pastell\Service\Utilisateur\UtilisateurEntiteService;
 use Pastell\ViewModel\DeleteConfirmation;
@@ -182,7 +183,7 @@ class DaemonControler extends PastellControler
         $etat_cible = $this->getGetInfo()->get('etat_cible');
         $return_url = $this->getGetInfo()->get('return_url', 'Daemon/index');
 
-        $this->getWorkerSQL()->menageAll();
+        $this->getInstance(WorkerManagementService::class)->cleanAll();
 
         if ($id_job) {
             $job = $this->getJobQueueSQL()->getJob($id_job);
@@ -211,7 +212,7 @@ class DaemonControler extends PastellControler
     public function unlockAllAction(): void
     {
         $this->checkDroitFor(EntiteSQL::ID_E_ENTITE_RACINE, DroitService::DROIT_DAEMON, DroitType::EDITION);
-        $this->getWorkerSQL()->menageAll();
+        $this->getInstance(WorkerManagementService::class)->cleanAll();
         $this->getJobQueueSQL()->unlockAll();
         $this->redirect('Daemon/index');
     }
@@ -244,7 +245,7 @@ class DaemonControler extends PastellControler
         $process->run();
 
         if ($process->isSuccessful()) {
-            $this->getWorkerSQL()->error($id_worker, 'Processus tué manuellement');
+            $this->getInstance(WorkerManagementService::class)->markAsKilled($id_worker);
             $this->setLastMessage('Le processus a été tué');
         } else {
             $this->setLastError("Le processus n'a pas été tué : " . $process->getErrorOutput());
