@@ -1,5 +1,7 @@
 <?php
 
+use PHPUnit\Framework\Attributes\DataProvider;
+
 class ExtensionAPIControllerTest extends PastellTestCase
 {
     public function testList(): void
@@ -98,6 +100,21 @@ class ExtensionAPIControllerTest extends PastellTestCase
         $this->expectException(Exception::class);
         $this->expectExceptionMessage('Extension #42 non trouvée');
         $this->getInternalAPI()->delete('/extension/42');
+    }
+
+    #[DataProvider('invalidIdProvider')]
+    public function testInvalidId(string $method, array $data): void
+    {
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage('La valeur « 1.9 » doit être un nombre entier');
+        $this->getInternalAPI()->$method('/extension/1.9', $data);
+    }
+
+    public static function invalidIdProvider(): iterable
+    {
+        yield 'get' => ['get', []];
+        yield 'patch' => ['patch', ['path' => '/tmp']];
+        yield 'delete' => ['delete', []];
     }
 
     public function testV1list()

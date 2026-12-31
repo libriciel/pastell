@@ -3,113 +3,94 @@
 use Pastell\Service\Droit\DroitService;
 use Pastell\Service\Droit\DroitType;
 use Pastell\Service\Entite\RootEntity;
+use Pastell\Service\Extension\ExtensionEditionService;
+use Pastell\Service\Extension\ExtensionInfoService;
 
 class ExtensionAPIController extends BaseAPIController
 {
     public function __construct(
-        private readonly Extensions $extensions,
-        private readonly ExtensionSQL $extensionSQL,
+        private readonly ExtensionInfoService $extensionInfoService,
+        private readonly ExtensionEditionService $extensionEditionService,
     ) {
     }
 
     /**
+     * @throws BadRequestException
      * @throws ForbiddenException
      * @throws NotFoundException
+     * @throws Exception
      */
     public function get(): array
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::LECTURE);
-        $id_extension = $this->getFromQueryArgs(0);
+        $id_extension = $this->getIntFromQueryArgs(0);
         if ($id_extension) {
-            if (! $this->extensionSQL->getInfo($id_extension)) {
-                throw new NotFoundException("L'extension #{$id_extension} n'existe pas.");
-            }
-            return $this->extensions->getInfo($id_extension);
+            return $this->formatExtensionInfo($this->extensionInfoService->getInfo($id_extension));
         }
-        $extensions = $this->extensions->getAll();
-        foreach ($extensions as &$extension) {
-            $extension['id_e'] = (string)$extension['id_e'];
-        }
-        $result['result'] = $extensions;
-        return $result;
+        return ['result' => array_map($this->formatExtensionInfo(...), $this->extensionInfoService->getAll())];
     }
 
     /**
+     * @throws BadRequestException
      * @throws ConflictException
      * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
      * @throws Exception
      */
     public function post(): array
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
-        $path = $this->getFromRequest('path');
-        if (! file_exists($path)) {
-            throw new Exception("Le chemin « $path » n'existe pas sur le système de fichier");
-        }
-        $detail_extension = $this->extensions->getInfo(0, $path);
-        $extension_list = $this->extensions->getAll();
-
-        foreach ($extension_list as $extension) {
-            if (($extension['id'] == $detail_extension['id']) && !($extension['id_e'] == $detail_extension['id_e'])) {
-                throw new ConflictException("L'extension #{$detail_extension['id']} est déja présente");
-            }
-        }
-        $id_extension = $this->extensionSQL->edit(0, $path);
-        $detail_extension['id_e'] = (string)$detail_extension['id_e'];
-        return ['id_extension' => (string)$id_extension,'detail' => $detail_extension];
+        $extensionEditionResult = $this->extensionEditionService->create($this->getStringFromRequest('path'));
+        return [
+            'id_extension' => (string)$extensionEditionResult->id_extension,
+            'detail' => $this->formatExtensionInfo($extensionEditionResult->extension_info),
+        ];
     }
 
     /**
      * @return array
+     * @throws BadRequestException
+     * @throws ForbiddenException
      * @throws NotFoundException
+     * @throws UnrecoverableException
      * @throws Exception
      */
     public function patch()
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
-        $id_extension = $this->getFromQueryArgs(0);
-        if (! $id_extension || ! $this->extensionSQL->getInfo($id_extension)) {
-            throw new NotFoundException("Extension #$id_extension non trouvée");
+        $id_extension = $this->getIntFromQueryArgs(0);
+        $path = $this->getStringFromRequest('path');
+        try {
+            $extensionEditionResult = $this->extensionEditionService->update($id_extension, $path);
+        } catch (ConflictException $e) {
+            throw new UnrecoverableException($e->getMessage(), 0, $e);
         }
-        $path = $this->getFromRequest('path');
-        if (! file_exists($path)) {
-            throw new Exception("Le chemin « $path » n'existe pas sur le système de fichier");
-        }
-
-        $detail_extension = $this->extensions->getInfo($id_extension, $path);
-        $extension_list = $this->extensions->getAll();
-
-        foreach ($extension_list as $id_e => $extension) {
-            if (($extension['id'] == $detail_extension['id']) && !($extension['id_e'] == $detail_extension['id_e'])) {
-                throw new Exception("L'extension #{$detail_extension['id']} est déja présente");
-            }
-        }
-        $this->extensionSQL->edit($id_extension, $path); // ajout ou modification
-
-        return ['id_extension' => $id_extension,'detail' => $detail_extension];
+        return [
+            'id_extension' => (string)$extensionEditionResult->id_extension,
+            'detail' => $this->formatExtensionInfo($extensionEditionResult->extension_info),
+        ];
     }
 
     /**
      * @return mixed
+     * @throws BadRequestException
      * @throws ForbiddenException
      * @throws NotFoundException
      */
     public function delete()
     {
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
-        $id_extension = $this->getFromQueryArgs(0);
-        if (! $id_extension || ! $this->extensionSQL->getInfo($id_extension)) {
-            throw new NotFoundException("Extension #$id_extension non trouvée");
-        }
-        $this->extensionSQL->delete($id_extension);
-        $result['result'] = self::RESULT_OK;
-        return $result;
+        $this->extensionEditionService->delete($this->getIntFromQueryArgs(0));
+        return ['result' => self::RESULT_OK];
     }
-
 
     /**
      * @return mixed
+     * @throws BadRequestException
      * @throws ForbiddenException
+     * @throws NotFoundException
+     * @throws UnrecoverableException
      * @throws Exception
      */
     public function compatV1Edition()
@@ -117,30 +98,27 @@ class ExtensionAPIController extends BaseAPIController
         $this->checkDroitFor(RootEntity::ID_E, DroitService::DROIT_SYSTEM, DroitType::EDITION);
 
         $id_extension = $this->getFromRequest('id_extension');
-        $path = $this->getFromRequest('path');
+        $path = $this->getStringFromRequest('path');
 
-        if (! file_exists($path)) {
-            throw new Exception("Le chemin « $path » n'existe pas sur le système de fichier");
+        if ($id_extension && !$this->extensionInfoService->exists((int)$id_extension)) {
+            throw new UnrecoverableException("L'extension #{$id_extension} est introuvable");
         }
-        if ($id_extension) {
-            $info_extension = $this->extensionSQL->getInfo($id_extension);
-            if (!$info_extension) {
-                throw new Exception("L'extension #{$id_extension} est introuvable");
-            }
+        try {
+            $extensionEditionResult = $id_extension
+                ? $this->extensionEditionService->update((int)$id_extension, $path)
+                : $this->extensionEditionService->create($path);
+        } catch (ConflictException $e) {
+            throw new UnrecoverableException($e->getMessage(), 0, $e);
         }
 
-        $detail_extension = $this->extensions->getInfo($id_extension, $path);
-        $extension_list = $this->extensions->getAll();
+        $extension_info = $extensionEditionResult->extension_info;
+        $extension_info['id_e'] = $id_extension;
+        return ['detail_extension' => $extension_info, 'result' => self::RESULT_OK];
+    }
 
-        foreach ($extension_list as $id_e => $extension) {
-            if (($extension['id'] == $detail_extension['id']) && !($extension['id_e'] == $detail_extension['id_e'])) {
-                throw new Exception("L'extension #{$detail_extension['id']} est déja présente");
-            }
-        }
-        $this->extensionSQL->edit($id_extension, $path); // ajout ou modification
-
-        $result['detail_extension'] = $detail_extension;
-        $result['result'] = self::RESULT_OK;
-        return $result;
+    private function formatExtensionInfo(array $extension_info): array
+    {
+        $extension_info['id_e'] = (string)$extension_info['id_e'];
+        return $extension_info;
     }
 }

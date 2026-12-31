@@ -554,6 +554,9 @@ class PastellControler extends Controler
         return $this->getInstance(ManifestFactory::class);
     }
 
+    /**
+     * @deprecated 4.1.27 Use ExtensionInfoService instead
+     */
     public function getExtensions(): Extensions
     {
         return $this->getInstance(Extensions::class);

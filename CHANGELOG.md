@@ -39,6 +39,8 @@
   `AnnuaireGroupeService`, `AnnuaireRoleService` et `AnnuaireSuggestionService` #2671
 - Logique métier de `FluxControler` déplacée dans des services #2669
 - Logique métier de `AideControler` déplacée dans `HelpContentService` #2672
+- Logique métier de `ExtensionControler` et `ExtensionAPIController` déplacée dans `ExtensionInfoService` et
+  `ExtensionEditionService` #2680
 
 ### Corrections
 
@@ -94,6 +96,7 @@
 - Carnet d'adresses : retirer des contacts d'un groupe sans en sélectionner affiche un message d'erreur au lieu d'une
   confirmation #2671
 - Journal des modifications d'une extension : les balises de titre du HTML généré étaient mal fermées #2672
+- Interface web : l'affichage ou la modification d'une extension inexistante affiche un message d'erreur #2680
 
 ### Dépréciations
 
@@ -144,6 +147,8 @@
 - Méthode `deleteAllGroupFromContact()` de `AnnuaireGroupeSQL` dépréciée au profit de `deleteFromAllGroupes()` #2671
 - Méthode `hasInheritanceAllFlux()` de `FluxEntiteHeritageSQL` dépréciée au profit du service `FluxInheritanceService`
   #2669
+- Méthodes `extensionList()` de `ExtensionControler` et `getExtensions()` de `PastellControler` dépréciées au profit du
+  service `ExtensionInfoService` #2680
 
 ### Sécurité
 
