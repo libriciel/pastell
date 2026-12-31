@@ -5,9 +5,8 @@
   "branchPrefix": "renovate-",
   "rangeStrategy": "update-lockfile",
   "separateMajorMinor": true,
-  "separateMinorPatch": true,
   "major": {
-    "enabled": false
+    "dependencyDashboardApproval": true
   },
   "constraintsFiltering": "strict",
   "constraints": {
@@ -15,8 +14,12 @@
   },
   "packageRules": [
     {
+      "matchManagers": ["composer", "renovate-config"],
+      "matchDepNames": ["php"],
+      "enabled": false
+    },
+    {
       "matchManagers": ["composer"],
-      "ignoreDeps": ["php"],
       "groupName": "composer dependencies"
     },
     {
